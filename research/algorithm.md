@@ -224,13 +224,15 @@ The paired selection invokes the prelude then the fugue. The profiler measures t
 
 ## 6. Two recursive searches
 
+A candidate can fit the current chord yet still make a poor melodic continuation. For example, the recovered contour scorer gives the voice-zero sequence C–D–E–F in C major a score of +8 before scaling, but assigns C–C–C–C a score of −18. The two recursive searches described below combine musical preferences with harmonic membership, register and other considerations; the contour score alone does not determine the winning notes.
+
 ### Voicing and register
 
 `0x23460` calls `0x234fc` with a location, starting depth zero, a budget derived using integer division and an initial flag. The routine accesses harmony at `0x6010c` and local key at `0x5fea4`. It can call the diatonic step and chord membership helpers, read other positions in a voice, and classify a candidate via `0x36e34`. At `0x23c40–0x23cb8` it uses a register target and part of an earlier pitch deviation when lifting a pitch class by octaves. At `0x23cd0` it writes a trial byte into a voice lane. It recurses with depth +1 at `0x23ce4`. A separate path can advance at `0x23d14`. The resulting local texture is constrained by harmonic membership and physical register. The evaluation path also calls `0x243a4` and compares with a running value at `0x541d0`. The caller multiplies the result of that helper by the weight at `0x540d8` and adds it to the candidate score. A strict improvement at `0x235b8` leads to a save via `0x37ccc`.
 
 ### What counts as a good melodic contour, reconstructed
 
-The seed-42 fugue called `0x243a4` **25,668 times**. It rewards some repeated melodic intervals without requiring identical pitches. At unit boundaries from the starting index through the inclusive end, it reads four lanes. For a positive pitch, `0x24660` computes `octave, pc = divmod(pitch − keyRoot + 12, 12)` and returns `7 × octave + [0,0,1,2,2,3,3,4,5,5,6,6][pc]`. Other entries become zero. Only the root matters in this conversion, even in minor.
+During generation of the seed-42 fugue, the program called the contour scorer at `0x243a4` **25,668 times**. The scorer rewards some repeated melodic intervals without requiring identical pitches. At unit boundaries from the starting index through the inclusive end, it reads four lanes. For a positive pitch, `0x24660` computes `octave, pc = divmod(pitch − keyRoot + 12, 12)` and returns `7 × octave + [0,0,1,2,2,3,3,4,5,5,6,6][pc]`. Other entries become zero. Only the root matters in this conversion, even in minor.
 
 The setup around `0x227bc–0x2286c` writes triples of voice, local unit offset and group into `0x54154`. A voice byte of −1 ends the list. The scorer keeps up to eight independent group histories. It gives voice zero twice the weight of the others.
 
@@ -238,7 +240,7 @@ The setup around `0x227bc–0x2286c` writes triples of voice, local unit offset 
 2. If there is no pending interval, store this change. Otherwise a mismatch or zero clears the pending interval. The mismatch itself is not kept as the start of another pair.
 3. A matching nonzero interval of magnitude one or two earns `weight × (3 − magnitude)` unless bit zero of `0x524b4` requires ascending motion and the change is downward. A matching change remains pending, allowing a longer sequence to keep earning points.
 
-With one group on voice zero in C major, C–D–E–F has steps +1, +1, +1 and earns 8 before scaling. C–C–C–C loses 18. A chromatic shift within one mapped degree can also count as zero. See [contour](harmony.py) for a direct implementation.
+In the opening example, C–D–E–F has steps +1, +1, +1 in one group, whereas C–C–C–C has three zero changes. A chromatic shift within one mapped degree can also count as zero. See [contour](harmony.py) for a direct implementation.
 
 ### Note-level search
 
@@ -305,7 +307,7 @@ For example, halfway through a span of four units at width four, a non-bass voic
 
 All measured paths reached `0x129c0` via `0xfc00`. Finalization can reinforce the tonic, sustain an ending for additional ticks and clear subsequent material. The playback loop around `0x40e5c` treats a positive signed byte as an attack, −1 as continuation and zero as release. The ending check at `0x40f38` uses `(length + 2) × width`. In a voice lane the address for tick `t` is `0x5c2bc + 1840 × voice + t`. Ignore scratch entries beyond the playback window. Each attack lasts its initial tick plus the run of following −1 bytes.
 
-The measured seed-42 fugue has 192 harmonic units, width 4, 22 section records, 55,991 draws since reset and 1,078 attacks. SHA-256 of all eight raw lanes including unused cells is `ab09b7023d65ddceb79d0a8f904a778447c24b622b030320aaa9cfb6c64e3da0`. This fingerprint permits regression testing without publishing the note grid.
+The measured seed-42 fugue has 192 harmonic units, width 4, 22 section records, 55,991 draws since reset and 1,078 attacks. SHA-256 of all eight raw lanes including unused cells is `ab09b7023d65ddceb79d0a8f904a778447c24b622b030320aaa9cfb6c64e3da0`. This fingerprint supports exact regression comparisons of the raw grid, including cells outside the playback window. The published MIDI represents the active musical events after Partita's conversion; it does not preserve the complete internal grid.
 
 Partita maps each harmonic unit to a quarter note at 24 pulses per quarter, adds 24 semitones to internal pitches, accents onsets at unit boundaries, reduces velocity by voice index, groups four units per displayed bar and rounds the ending up to a full bar. These are modern rendering choices. The labels in the roll are simplified readings of the key and chord lanes. The historical games have their own meters. SoundFont instrument programs, stereo audio, playback rate and visuals are local replacements. The original's live instrument scheduling, ornaments and display commentary have not been reconstructed.
 
