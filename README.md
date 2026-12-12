@@ -2,15 +2,15 @@
 
 A Qt 6 music composer for KDE/Linux and a reverse-engineering study of Sid Meier's C.P.U. Bach for the 3DO.
 
-## [Reverse engineering report — How C.P.U. Bach composes](research/algorithm.md)
+## [Reverse engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
-How does a single seed become a four-voice fugue? Follow seed 42 through the original 3DO program as it chooses keys, tries competing melodies and scores how well the voices fit together. The report includes the recovered formulas, tests against the original ARM code and open questions.
+How does a single seed become a four-voice fugue? Follow seed 42 through the original 3DO program as it chooses keys, tries competing melodies and scores how well the voices fit together. See which rules we verified against the original ARM code and which questions remain open.
 
-**[Read the report on GitHub](research/algorithm.md)** · [Save the illustrated HTML edition](https://github.com/long-programming/cpu-bach/raw/refs/heads/main/research/CPU-Bach.html) · [Sources and historical editions](research/sources.md)
+**[Read the illustrated report online →](https://long-programming.github.io/cpu-bach/)** · [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
 ## Fugue in G major · Seed 42
 
-[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid) · [Read the analysis](research/algorithm.md)
+[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid) · [Read the analysis](https://long-programming.github.io/cpu-bach/)
 
 The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · 3DO**, select **Fugue** explicitly and set the seed to **42**.
 
@@ -22,7 +22,7 @@ Partita lets you compare historical games that assemble prepared measures, moder
 
 Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
-* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. Keep the explicit Fugue selection and seed 42 for the [worked example](research/algorithm.md). The first run takes several seconds. Changing composer cancels a pending job.
+* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. Keep the explicit Fugue selection and seed 42 for the [worked example](https://long-programming.github.io/cpu-bach/). The first run takes several seconds. Changing composer cancels a pending job.
 * Choose **Studio variations** for fast, disc-independent music. The key planner and weighted selection have been independently matched against the original. The subjects, accompaniments, patterns and arrangements here are new.
 * Try **C. P. E. Bach**, **Kirnberger Minuet**, **Kirnberger Trio** and the **dice waltz attributed to Mozart**. See [the selection rules and editions](research/sources.md). Each is playable without the 3DO disc.
 
@@ -44,7 +44,7 @@ Rerun the launcher installer if the checkout moves. It writes `org.longprogrammi
 
 ### Enable the original 3DO composer
 
-Supply your own recognized US pressing as a single BIN in MODE1/2352 format, or a ZIP containing one such BIN. The hashes and layout are in the [disc identification section](research/algorithm.md#1-locating-the-program). In the project directory, set `DISC` to the actual file path.
+Supply your own recognized US pressing as a single BIN in MODE1/2352 format, or a ZIP containing one such BIN. The hashes and layout are in the [disc identification section](https://long-programming.github.io/cpu-bach/#s2). In the project directory, set `DISC` to the actual file path.
 
 ```sh
 DISC="/path/to/your/3DO-disc.zip"
@@ -70,7 +70,7 @@ The import writes a local path and seven concert banks under ignored `local/`. K
 | Picture gallery | Installed KDE wallpapers. Geometric fallback if no suitable files are found. |
 | Optical medley | Cycles through views every three bars. |
 
-These are modern interpretations of the controls. The 3DO mode executes original note generation with a supplied seed and playback disabled. It captures one generation per form, with two for Prelude & fugue. A full live console concert may carry additional state between movements. Instrument rendering, tempo, dynamics, timing, bar grouping and visual presentation are Partita's. The original analysis narration and artwork are outside this implementation. [The report](research/algorithm.md#8-reproduction-and-limits) identifies the remaining gaps in the independent reconstruction.
+These are modern interpretations of the controls. The 3DO mode executes original note generation with a supplied seed and playback disabled. It captures one generation per form, with two for Prelude & fugue. A full live console concert may carry additional state between movements. Instrument rendering, tempo, dynamics, timing, bar grouping and visual presentation are Partita's. The original analysis narration and artwork are outside this implementation. [The report](https://long-programming.github.io/cpu-bach/#s9) identifies the remaining gaps in the independent reconstruction.
 
 ## Performance and tests
 
@@ -86,4 +86,4 @@ The UI sleeps between events when stopped. It caches the score image, refreshes 
 
 The desktop test uses temporary Qt settings, offscreen Qt and SDL dummy output. It exercises play, pause, seeking, five views, mixer reset and saved queue transitions. The optional disc test also checks cancellation, the known fugue and weighted selection. One five-second sample on the development workstation measured 0.002% of one core idle, 0.814% playing Studio and 0.828% playing the 3DO fugue. Measurements exclude initial synthesis, emulation, the desktop compositor and a physical audio device. On this installation the system audio libraries log SDL3 and GLib/libinstpatch initialization warnings. SDL2 queued playback and WAV rendering passed the tests.
 
-For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](research/algorithm.md#8-reproduction-and-limits). Converted historical note data retain their [attribution and terms](research/sources.md).
+For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](https://long-programming.github.io/cpu-bach/#s9). Converted historical note data retain their [attribution and terms](research/sources.md).
