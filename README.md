@@ -6,6 +6,14 @@ A Qt 6 music composer for KDE/Linux and a reverse-engineering study of Sid Meier
 
 Partita lets you hear the difference between a historical game that assembles prepared measures, a modern arrangement guided by a recovered key plan, and the original 3DO program searching for notes. All modes share a score display, transport, saved library and MIDI/WAV export.
 
+## Fugue in G major · Seed 42
+
+[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid) · [Read the analysis](research/algorithm.md)
+
+The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · 3DO**, select **Fugue** explicitly and set the seed to **42**.
+
+![Partita showing the four voices of the seed-42 fugue](examples/Partita.png)
+
 ## First listen
 
 Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
