@@ -22,6 +22,12 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 [Partita for Android](android/README.md) includes Studio variations, the four historical games and an optional C.P.U. Bach engine for owners of the US disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
 
+<p align="center">
+  <a href="examples/Partita-Android.png">
+    <img src="examples/Partita-Android.png" width="320" alt="Partita for Android playing the seed-42 fugue in G major, with continuous play and Battery saver enabled">
+  </a>
+</p>
+
 ## First listen on KDE/Linux
 
 Partita lets you compare historical games that assemble prepared measures, modern arrangements built with the [recovered key planner](partita/planner.py), and the original 3DO program searching for notes. The [harmony models](research/harmony.py) show how the program evaluates individual pitches and melodic patterns.
