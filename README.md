@@ -1,6 +1,8 @@
 # Partita
 
-Partita composes and plays algorithmic music offline on KDE/Linux and [Android](android/README.md).
+Partita composes and plays algorithmic music offline on KDE/Linux and Android.
+
+**[⬇ Download the Android APK](https://github.com/long-programming/cpu-bach/releases/latest/download/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)
 
 ## [Reverse engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
