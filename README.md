@@ -1,16 +1,16 @@
 # Partita
 
-A Qt 6 music composer for KDE/Linux and a reverse-engineering study of Sid Meier's C.P.U. Bach for the 3DO.
+Partita is a Qt 6 app for composing and playing algorithmic music on KDE/Linux.
 
 ## [Reverse engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
-How does a single seed become a four-voice fugue? Follow seed 42 through the original 3DO program as it chooses keys, tries competing melodies and scores how well the voices fit together. See which rules we verified against the original ARM code and which questions remain open.
+We traced Sid Meier’s original 3DO program as it composed the fugue below. The illustrated report shows how it chose keys, tested melodies and scored how well the four voices fit together.
 
-**[Read the illustrated report online →](https://long-programming.github.io/cpu-bach/)** · [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
+[Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
 ## Fugue in G major · Seed 42
 
-[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid) · [Read the analysis](https://long-programming.github.io/cpu-bach/)
+[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid)
 
 The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · 3DO**, select **Fugue** explicitly and set the seed to **42**.
 
@@ -22,7 +22,7 @@ Partita lets you compare historical games that assemble prepared measures, moder
 
 Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
-* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. Keep the explicit Fugue selection and seed 42 for the [worked example](https://long-programming.github.io/cpu-bach/). The first run takes several seconds. Changing composer cancels a pending job.
+* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.
 * Choose **Studio variations** for fast, disc-independent music. The key planner and weighted selection have been independently matched against the original. The subjects, accompaniments, patterns and arrangements here are new.
 * Try **C. P. E. Bach**, **Kirnberger Minuet**, **Kirnberger Trio** and the **dice waltz attributed to Mozart**. See [the selection rules and editions](research/sources.md). Each is playable without the 3DO disc.
 
