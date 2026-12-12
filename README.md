@@ -2,9 +2,11 @@
 
 A Qt 6 music composer for KDE/Linux and a reverse-engineering study of Sid Meier's C.P.U. Bach for the 3DO.
 
-**[How the original composes](research/algorithm.md)** · [Sources and historical editions](research/sources.md) · [Independent planner](partita/planner.py) · [Harmony models](research/harmony.py)
+## [Reverse engineering report — How C.P.U. Bach composes](research/algorithm.md)
 
-Partita lets you hear the difference between a historical game that assembles prepared measures, a modern arrangement guided by a recovered key plan, and the original 3DO program searching for notes. All modes share a score display, transport, saved library and MIDI/WAV export.
+How does a single seed become a four-voice fugue? Follow seed 42 through the original 3DO program as it chooses keys, tries competing melodies and scores how well the voices fit together. The report includes the recovered formulas, tests against the original ARM code and open questions.
+
+**[Read the report on GitHub](research/algorithm.md)** · [Save the illustrated HTML edition](https://github.com/long-programming/cpu-bach/raw/refs/heads/main/research/CPU-Bach.html) · [Sources and historical editions](research/sources.md)
 
 ## Fugue in G major · Seed 42
 
@@ -15,6 +17,8 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 ![Partita showing the four voices of the seed-42 fugue](examples/Partita.png)
 
 ## First listen
+
+Partita lets you compare historical games that assemble prepared measures, modern arrangements built with the [recovered key planner](partita/planner.py), and the original 3DO program searching for notes. The [harmony models](research/harmony.py) show how the program evaluates individual pitches and melodic patterns.
 
 Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
