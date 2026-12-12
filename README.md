@@ -10,7 +10,7 @@ We traced Sid Meier’s original 3DO program as it composed the fugue below. The
 
 ## Fugue in G major · Seed 42
 
-[Listen to the MP3](examples/Fugue-42.mp3) · [Download the MIDI score](examples/Fugue-42.mid)
+[Listen in your browser](https://long-programming.github.io/cpu-bach/#listen) · [Download the MIDI score](https://long-programming.github.io/cpu-bach/examples/Fugue-42.mid)
 
 The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · 3DO**, select **Fugue** explicitly and set the seed to **42**.
 
