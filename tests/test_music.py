@@ -2,7 +2,7 @@ import unittest
 from struct import unpack
 
 from partita import concert, midi, music, planner
-from research.harmony import chord_role, vertical, next_harmony, contour
+from research.harmony import chord_role, vertical, next_harmony, contour, diatonic
 
 
 class Scores(unittest.TestCase):
@@ -75,6 +75,10 @@ class Scores(unittest.TestCase):
             self.assertEqual(len(plan.rows),8)
             self.assertEqual(len(plan.values),32)
             self.assertEqual([r[0] for r in plan.rows[:4]],[r[0] for r in plan.rows[4:]])
+
+    def test_diatonic_steps(self):
+        self.assertEqual([diatonic(61,s,0) for s in (-1,0,1)],[59,61,62])
+        self.assertEqual([diatonic(60,6,32,m) for m in range(3)],[71,71,70])
 
     def test_grouped_contour(self):
         entries = [(0,t,0) for t in range(4)]

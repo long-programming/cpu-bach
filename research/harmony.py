@@ -117,3 +117,16 @@ def contour(grid, entries, key, ascending_only):
         elif abs(step) <= 2 and (not ascending_only or step > 0):
             points += (3-abs(step))*weight
     return points
+
+
+def diatonic(pitch, steps, key, minor_mode=0):
+    """0x36c44. Scale-relative displacement, assuming the ordinary register range."""
+    if not steps:
+        return pitch
+    root = key & 15
+    mask = (0x9ad, 0xaad, 0x5ad)[minor_mode] if key & 32 else 0xab5
+    scale = [i for i in range(12) if mask & (1 << i)]
+    octave, pc = divmod(pitch-root,12)
+    degree = (0,0,1,2,2,3,3,4,5,5,6,6)[pc]
+    octaves, index = divmod(degree+steps,7)
+    return root + 12*(octave+octaves) + scale[index]
