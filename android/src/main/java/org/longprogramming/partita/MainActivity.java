@@ -1,0 +1,460 @@
+package org.longprogramming.partita;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.util.Locale;
+import java.util.function.IntConsumer;
+import org.json.*;
+
+public final class MainActivity extends Activity {
+    private static final int INK=0xff163e37, GOLD=0xffffd38d, MUTED=0xff57706a, LIGHT=0xfff9f8ef,
+            PAPER=0xfffffef9, GREEN=0xff20634f;
+    private static final String[] MODES={"Studio variations","C.P.U. Bach · 3DO","C. P. E. Bach · Einfall",
+            "Kirnberger · Minuet","Kirnberger · Trio","Dice waltz · attr. Mozart"};
+    private ConcertService service;
+    private LinearLayout root, options;
+    private TextView engine,title,subtitle,decision,play,elapsed,length,status,form,instrument,
+            tempo,seed,preset,star,queue;
+    private Switch saver,continuous;
+    private Roll roll;
+    private SeekBar slider;
+    private boolean dragging, updating;
+    private byte[] export;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final ServiceConnection connection=new ServiceConnection() {
+        public void onServiceConnected(ComponentName name,IBinder b) {
+            service=((ConcertService.Link)b).get();
+            service.listener=MainActivity.this::refresh;
+            Music.progress=MainActivity.this::queueInfo;
+            refresh();
+        }
+        public void onServiceDisconnected(ComponentName name) { service=null; }
+    };
+    @Override protected void onStart() {
+        super.onStart();
+        IntentFilter power = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
+        power.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        if (Build.VERSION.SDK_INT>=33) registerReceiver(powerChanged,power,RECEIVER_NOT_EXPORTED);
+        else registerReceiver(powerChanged,power);
+        bindService(new Intent(this,ConcertService.class),connection,BIND_AUTO_CREATE);
+    }
+    @Override protected void onStop() {
+        if (service!=null) service.listener=null;
+        Music.progress=null;
+        service=null;
+        handler.removeCallbacks(pulse);
+        unregisterReceiver(powerChanged);
+        unbindService(connection);
+        super.onStop();
+    }
+    private int dp(float n) { return Math.round(n*getResources().getDisplayMetrics().density); }
+    private GradientDrawable box(int color,int radius) {
+        GradientDrawable b=new GradientDrawable();
+        b.setCornerRadius(dp(radius)); b.setColor(color);
+        return b;
+    }
+    private void add(LinearLayout parent, View v, int height, float weight) {
+        boolean row=parent.getOrientation()==LinearLayout.HORIZONTAL;
+        parent.addView(v,new LinearLayout.LayoutParams(row?(weight==0?-2:0):-1,height<0?-2:dp(height),weight));
+    }
+    private LinearLayout group(LinearLayout parent,boolean row,int pad,float weight) {
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(row?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setPadding(dp(pad),dp(pad),dp(pad),dp(pad));
+        if (parent!=null) add(parent,l,-1,weight);
+        return l;
+    }
+    private void gap(LinearLayout parent,int size) {
+        parent.addView(new Space(this),dp(size),dp(size));
+    }
+    private TextView text(LinearLayout parent,String label,int size,int color,float w) {
+        TextView v=new TextView(this);
+        v.setText(label); v.setTextSize(size); v.setTextColor(color);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        add(parent,v,-1,w);
+        return v;
+    }
+    private TextView button(LinearLayout p,String label,float w,Runnable action) {
+        TextView v=text(p,label,15,GREEN,w);
+        v.setGravity(Gravity.CENTER);
+        v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        v.setPadding(dp(8),0,dp(8),0);
+        v.setMinHeight(dp(48)); v.setMinWidth(dp(48));
+        v.setBackgroundResource(android.R.drawable.list_selector_background);
+        v.setOnClickListener(x -> { if (service!=null) action.run(); });
+        return v;
+    }
+    private TextView field(LinearLayout row,String caption,Runnable action) {
+        LinearLayout box=group(row,false,12,1);
+        box.setBackground(box(PAPER,14));
+        text(box,caption,11,MUTED,0).setLetterSpacing(.1f);
+        LinearLayout line=group(box,true,0,0);
+        TextView value=text(line,"—",16,INK,1);
+        value.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        text(line,"⌄",16,MUTED,0);
+        box.setOnClickListener(v -> { if (ready()) action.run(); });
+        return value;
+    }
+    private boolean ready() { return service!=null && service.catalog!=null && !service.importing; }
+    private Switch toggle(LinearLayout parent,String name,String key) {
+        Switch sw=new Switch(this);
+        sw.setText(name); sw.setTextColor(INK); sw.setTextSize(16);
+        add(parent,sw,48,0);
+        sw.setOnCheckedChangeListener((v,on) -> {
+            if (updating || service==null) return;
+            service.prefs.edit().putBoolean(key,on).apply();
+            if (key.equals("saver")) {
+                FillJob.schedule(this,service.choice);
+                queueInfo();
+            }
+        });
+        return sw;
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOnApplyWindowInsetsListener((v,i) -> {
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                    i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i.consumeSystemWindowInsets();
+        });
+        if (Build.VERSION.SDK_INT>=30) getWindow().setDecorFitsSystemWindows(false);
+        root=group(null,false,18,0);
+        root.setPadding(dp(18),dp(6),dp(18),dp(24));
+        scroll.addView(root);
+        setContentView(scroll);
+        LinearLayout top=group(root,true,0,0);
+        ImageView logo=new ImageView(this);
+        logo.setImageResource(R.drawable.partita);
+        top.addView(logo,dp(34),dp(34));
+        gap(top,10);
+        text(top,"Partita",27,INK,1).setTypeface(Typeface.SERIF);
+        button(top,"Classics",0,this::classics);
+        TextView more=button(top,"⋮",0,this::more);
+        more.setTextSize(27);
+        more.setContentDescription("More options");
+        gap(root,10);
+        LinearLayout card=group(root,false,18,0);
+        card.setBackground(box(INK,23));
+        card.setPadding(dp(18),dp(5),dp(18),dp(16));
+        LinearLayout line=group(card,true,0,0);
+        engine=button(line,"Studio variations   ▾",1,this::engines);
+        engine.setTextColor(GOLD); engine.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        engine.setPadding(0,0,0,0);
+        star=button(line,"☆",0,this::save);
+        star.setTextSize(28); star.setTextColor(GOLD);
+        star.setContentDescription("Save to Classics");
+        title=text(card,"Composing…",28,LIGHT,0); title.setTypeface(Typeface.SERIF);
+        subtitle=text(card,"",14,0xffc3dcd3,0);
+        gap(card,14);
+        roll=new Roll(this);
+        roll.seek=f -> { if (ready()) service.seek((int)(f*service.length())); };
+        add(card,roll,117,0);
+        gap(card,12);
+        decision=text(card,"",13,0xffc3dcd3,0);
+        decision.setSingleLine(); decision.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout time=group(root,true,0,0);
+        elapsed=text(time,"0:00",13,MUTED,0);
+        slider=new SeekBar(this);
+        slider.setMax(10000); slider.setContentDescription("Playback position");
+        add(time,slider,48,1);
+        length=text(time,"0:00",13,MUTED,0);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar bar) { dragging=true; }
+            public void onStopTrackingTouch(SeekBar bar) {
+                dragging=false;
+                if (ready()) service.seek(Math.round(service.length()*(bar.getProgress()/10000f)));
+            }
+            public void onProgressChanged(SeekBar b,int n,boolean user) {
+                if (user && ready()) {
+                    showPosition(n/10000f);
+                    if (!dragging) service.seek((int)(service.length()*(n/10000f)));
+                }
+            }
+        });
+        LinearLayout transport=group(root,true,0,0);
+        button(transport,"Restart",1,() -> service.seek(0));
+        play=button(transport,"Play",1.2f,() -> {
+            if (service.error!=null && service.length()==0) service.select(service.choice);
+            else if (service.playing) service.pause(); else service.play();
+        });
+        play.setBackground(box(GREEN,32)); play.setTextColor(LIGHT); play.setMinHeight(dp(55));
+        play.setTextSize(18);
+        button(transport,"New piece",1,() -> { if (!service.busy) service.next(service.playing); });
+        status=text(root,"",14,0xff963e29,0);
+        gap(root,11);
+        options=group(root,true,0,0);
+        form=field(options,"FORM",() -> choose("forms","Form",service.choice.form,true,
+                n -> edit(s -> { s.form=n; s.tempo=0; })));
+        gap(options,10);
+        preset=field(options,"CONCERT",() -> choose("presets","Concert · weighted choices",
+                service.choice.preset,false,n -> edit(s -> { s.preset=n; s.form=-1; s.instrument=-1; s.tempo=0; })));
+        LinearLayout pair=group(root,true,0,0);
+        pair.setPadding(0,dp(10),0,0);
+        instrument=field(pair,"INSTRUMENT",() -> choose("instruments","Instrument",service.choice.instrument,
+                true,n -> edit(s -> s.instrument=n)));
+        gap(pair,10);
+        seed=field(pair,"SEED",() -> number(false));
+        LinearLayout footer=group(root,true,0,0);
+        footer.setPadding(0,dp(10),0,0);
+        tempo=field(footer,"TEMPO",() -> number(true));
+        gap(footer,10);
+        button(footer,"Export MIDI",1,this::exportMidi).setBackground(box(0xffe0ece5,15));
+        gap(root,5);
+        continuous=toggle(root,"Continuous play","continuous");
+        saver=toggle(root,"Battery saver","saver");
+        queue=text(root,"",14,MUTED,0);
+        queue.setOnClickListener(v -> { if (ready()) queueMenu(); });
+        queue.setMinHeight(dp(48));
+    }
+    private String clock(int ms) { return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60); }
+    private void showPosition(float fraction) {
+        JSONObject score=service.score;
+        if (score==null) return;
+        elapsed.setText(clock((int)(fraction*service.length())));
+        JSONArray bars=score.optJSONArray("bars");
+        int bar=Math.min(bars.length()-1,(int)(fraction*bars.length()));
+        String label="Bar "+(bar+1)+"    /    "+bars.optString(bar);
+        if (!label.contentEquals(decision.getText())) decision.setText(label);
+        roll.display(score,fraction);
+    }
+    private final Runnable pulse=new Runnable() {
+        @Override public void run() {
+            if (service==null || service.busy) return;
+            if (!dragging) {
+                float f=Math.min(1f,service.position()/(float)Math.max(1,service.length()));
+                slider.setProgress((int)(f*10000));
+                showPosition(f);
+            }
+            if (service.playing) handler.postDelayed(this,150);
+        }
+    };
+    private void refresh() {
+        ConcertService c=service;
+        if (c==null) return;
+        updating=true;
+        saver.setChecked(c.prefs.getBoolean("saver",false));
+        continuous.setChecked(c.prefs.getBoolean("continuous",false));
+        updating=false;
+        status.setText(c.error);
+        status.setVisibility(c.error==null?View.GONE:View.VISIBLE);
+        Selection s=c.choice;
+        engine.setText(getString(R.string.composer,MODES[s.mode]));
+        play.setEnabled(!c.busy);
+        play.setText(c.busy?"Wait…":c.error!=null && c.length()==0?"Retry":c.playing?"Ⅱ   Pause":"▶   Play");
+        slider.setEnabled(!c.busy);
+        options.setVisibility(s.mode<2?View.VISIBLE:View.GONE);
+        seed.setText(String.valueOf(s.seed));
+        if (c.catalog!=null) {
+            form.setText(s.form<0?"Weighted":label("forms",s.form));
+            instrument.setText(s.instrument<0?(s.mode<2?"Weighted":"Auto"):label("instruments",s.instrument));
+            preset.setText(label("presets",s.preset));
+        }
+        if (c.busy) {
+            title.setText(c.importing?"Reading disc…":"Composing…");
+            subtitle.setText(c.importing?"Checking the US edition":"Seed "+s.seed);
+            roll.setVisibility(View.INVISIBLE);
+            decision.setText("");
+        } else if (c.score!=null) {
+            JSONObject score=c.score;
+            title.setText(score.optString("title"));
+            subtitle.setText(getString(R.string.info,label("instruments",score.optInt("inst")),
+                    score.optJSONArray("bars").length(),score.optInt("bpm")));
+            tempo.setText(getString(R.string.tempo,score.optInt("bpm")));
+            length.setText(clock(c.length()));
+            roll.setVisibility(View.VISIBLE);
+            star.setText(findClassic(classicList(),s)>=0?"★":"☆");
+        } else title.setText(R.string.unavailable);
+        queueInfo();
+        handler.removeCallbacks(pulse);
+        pulse.run();
+        startImport();
+    }
+    private final BroadcastReceiver powerChanged=new BroadcastReceiver() {
+        @Override public void onReceive(Context c,Intent intent) { queueInfo(); }
+    };
+    private void queueInfo() {
+        if (service==null) return;
+        if (!saver.isChecked()) {
+            queue.setText(R.string.saver_off);
+            return;
+        }
+        JSONArray a=Music.queue(this);
+        String detail=Music.full(this)?"Ready":Music.charging(this)?"Charging queue":"Waiting for charge";
+        String msg=service.prefs.getString("issue",detail);
+        queue.setText(getString(R.string.queue_info,msg,a.length(),Music.duration(a)/60000,
+                a.length()==0?"On battery this piece will repeat. Tap for details.":
+                        "New piece uses saved scores on battery. Tap for details."));
+    }
+    private void queueMenu() {
+        new AlertDialog.Builder(this).setTitle("Battery saver")
+                .setMessage("Partita prepares up to two hours or 240 scores for the current settings while charging. Android decides when to start.\n\nOn battery, New piece and continuous play cycle through the queue, or repeat this piece if empty. Changing settings or loading a Classic can still compose immediately and changing the concert setup replaces the queue.")
+                .setPositiveButton("Done",null)
+                .setNeutralButton("Refresh queue",(d,i) -> {
+                    if (!ready()) return;
+                    Music.reset(this);
+                    saver.setChecked(true);
+                    FillJob.schedule(this,service.choice);
+                    queueInfo();
+                }).show();
+    }
+    private String label(String key,int index) { return service.catalog.optJSONArray(key).optString(index); }
+    private interface Edit { void apply(Selection selection); }
+    private void edit(Edit edit) {
+        if (!ready()) return;
+        Selection s=new Selection(service.choice.array());
+        s.index=0; s.previous=-1;
+        edit.apply(s);
+        service.select(s);
+    }
+    private void choose(String key,String name,int current,boolean auto,IntConsumer select) {
+        JSONArray list=service.catalog.optJSONArray(key);
+        int offset=auto?1:0;
+        String[] items=new String[list.length()+offset];
+        if (auto) items[0]=service.choice.mode<2?"Weighted choice":"Harpsichord (auto)";
+        for (int i=0;i<list.length();i++) items[i+offset]=list.optString(i);
+        new AlertDialog.Builder(this).setTitle(name).setSingleChoiceItems(items,current+offset,
+                (d,i) -> { d.dismiss(); select.accept(i-offset); }).show();
+    }
+    private void engines() {
+        if (!ready()) return;
+        String[] names=MODES.clone();
+        if (!Music.disc(this).exists()) names[1]+="   ·   Import…";
+        new AlertDialog.Builder(this).setTitle("Composer").setSingleChoiceItems(names,service.choice.mode,
+            (d,i) -> {
+                d.dismiss();
+                if (i==1 && !Music.disc(this).exists()) importPrompt();
+                else edit(s -> { s.mode=i; s.tempo=0; });
+            }).show();
+    }
+    private void number(boolean speed) {
+        EditText field=new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(String.valueOf(speed?service.score.optInt("bpm"):service.choice.seed));
+        field.selectAll();
+        int lo=speed?36:0, hi=speed?200:65535;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(speed?"Tempo in bpm":"Seed").setView(field)
+                .setPositiveButton("Apply",null).setNegativeButton("Cancel",null).create();
+        dialog.show();
+        dialog.getButton(-1).setOnClickListener(v -> {
+            try {
+                int n=Integer.parseInt(field.getText().toString());
+                if (n>=lo && n<=hi) {
+                    dialog.dismiss();
+                    edit(s -> { if (speed) s.tempo=n; else s.seed=n; });
+                    return;
+                }
+            } catch (NumberFormatException ignored) {}
+            field.setError("Enter "+lo+" to "+hi);
+        });
+    }
+    private void more() {
+        String[] items={Music.disc(this).exists()?"Remove imported 3DO music data":"Import 3DO disc…",
+                "Battery saver settings","About Partita"};
+        new AlertDialog.Builder(this).setItems(items,(d,i) -> {
+            if (!ready()) return;
+            if (i==0 && service.busy) { toast("Wait for the current piece to finish composing."); return; }
+            if (i==0 && !Music.disc(this).exists()) importPrompt();
+            else if (i==0) new AlertDialog.Builder(this).setTitle("Remove 3DO data?")
+                .setMessage("Removes the imported program, presets and playback queue. Saved seeds remain in Classics.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Remove",(a,n) -> {
+                    if (service==null || service.busy) return;
+                    if (!Music.disc(this).delete()) { toast("Could not remove the import."); return; }
+                    Music.reset(this);
+                    Music.file(this,"current").delete();
+                    edit(s -> s.mode=0);
+                }).show();
+            if (i==1) queueMenu();
+            if (i==2) new AlertDialog.Builder(this).setTitle("Partita")
+                .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. The 3DO engine runs the original music routines from your import. Android supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
+                .setPositiveButton("Done",null).show();
+        }).show();
+    }
+    private void importPrompt() {
+        new AlertDialog.Builder(this).setTitle("C.P.U. Bach · 3DO")
+            .setMessage("Select your own US disc image (MODE1/2352 BIN or ZIP). Partita keeps only the verified program and concert presets in private storage on this device. No BIOS is needed.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose file",(d,i) ->
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE),1)).show();
+    }
+    private void exportMidi() {
+        if (service.busy || service.midi==null) return;
+        export=service.midi;
+        // Some providers append .rtx for audio/midi. Use their .mid mapping.
+        String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension("mid");
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .setType(mime==null?"application/octet-stream":mime)
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,
+                        "Partita-"+service.choice.seed+".mid"),2);
+    }
+    @Override protected void onActivityResult(int req,int result,Intent data) {
+        super.onActivityResult(req,result,data);
+        if (result!=RESULT_OK || data==null || data.getData()==null) return;
+        if (req==1) { pending=data.getData(); startImport(); }
+        if (req==2) {
+            byte[] bytes=export;
+            export=null;
+            if (bytes==null) { toast("Select Export MIDI again."); return; }
+            new Thread(() -> {
+                try (OutputStream out=getContentResolver().openOutputStream(data.getData())) {
+                    out.write(bytes);
+                    runOnUiThread(() -> toast("MIDI saved"));
+                } catch (Exception e) { runOnUiThread(() -> toast("Could not write this file.")); }
+            }).start();
+        }
+    }
+    private android.net.Uri pending;
+    private void startImport() {
+        if (pending!=null && service!=null && !service.busy) {
+            android.net.Uri uri=pending;
+            pending=null;
+            service.importDisc(uri);
+        }
+    }
+    private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_SHORT).show(); }
+    private JSONArray classicList() {
+        try { return new JSONArray(service.prefs.getString("classics","[]")); }
+        catch (JSONException e) { return new JSONArray(); }
+    }
+    private int findClassic(JSONArray entries, Selection s) {
+        for (int i=0;i<entries.length();i++)
+            if (entries.optJSONArray(i).optJSONArray(0).toString().equals(s.array().toString())) return i;
+        return -1;
+    }
+    private void save() {
+        if (!ready() || service.busy || service.score==null) return;
+        JSONArray entries=classicList();
+        Selection s=service.choice;
+        int i=findClassic(entries,s);
+        if (i>=0) { entries.remove(i); toast("Removed from Classics"); }
+        else {
+            entries.put(new JSONArray().put(s.array()).put(service.score.optString("title")+" · #"+s.seed+
+                    "\n"+MODES[s.mode]+" · "+label("instruments",service.score.optInt("inst"))));
+            toast("Saved to Classics");
+        }
+        service.prefs.edit().putString("classics",entries.toString()).apply();
+        refresh();
+    }
+    private void classics() {
+        JSONArray entries=classicList();
+        if (entries.length()==0) { toast("Tap the star to save your first piece."); return; }
+        String[] labels=new String[entries.length()];
+        for (int i=0;i<labels.length;i++) labels[i]=entries.optJSONArray(i).optString(1);
+        new AlertDialog.Builder(this).setTitle("Classics").setItems(labels,(d,i) -> {
+            Selection s=new Selection(entries.optJSONArray(i).optJSONArray(0));
+            if (s.mode==1 && !Music.disc(this).exists()) importPrompt();
+            else if (ready()) service.select(s);
+        }).show();
+    }
+}

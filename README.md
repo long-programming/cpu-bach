@@ -1,6 +1,6 @@
 # Partita
 
-Partita is a Qt 6 app for composing and playing algorithmic music on KDE/Linux.
+Partita composes and plays algorithmic music offline on KDE/Linux and [Android](android/README.md).
 
 ## [Reverse engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
@@ -16,7 +16,11 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 ![Partita showing the four voices of the seed-42 fugue](examples/Partita.png)
 
-## First listen
+## Android
+
+[Partita for Android](android/README.md) includes Studio variations, the four historical games and an optional C.P.U. Bach engine for owners of the US disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
+
+## First listen on KDE/Linux
 
 Partita lets you compare historical games that assemble prepared measures, modern arrangements built with the [recovered key planner](partita/planner.py), and the original 3DO program searching for notes. The [harmony models](research/harmony.py) show how the program evaluates individual pitches and melodic patterns.
 
@@ -36,7 +40,7 @@ Closing the window hides Partita in the system tray. Music, continuous play and 
 
 On desktops without a system tray, closing the window exits normally. Reopening the existing window from the launcher uses Qt D-Bus on the desktop session.
 
-## Installation
+## KDE/Linux installation
 
 The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and a General MIDI SoundFont. The tested workstation uses Ubuntu 26.04, Python 3.14 and TimGM6mb. Set `PARTITA_SF2` to another GM SoundFont if `/usr/share/sounds/sf2/default-GM.sf2` is unavailable. The application needs no network service.
 

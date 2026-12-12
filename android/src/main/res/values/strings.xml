@@ -1,0 +1,8 @@
+<resources>
+    <string name="composer">%1$s\u00a0\u00a0 ▾</string>
+    <string name="info">%1$s   ·   %2$d bars   ·   %3$d bpm</string>
+    <string name="tempo">%1$d bpm</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="saver_off">Prepare music while charging for playback on battery.</string>
+    <string name="queue_info">%1$s   ·   %2$d saved   ·   %3$d min\n%4$s</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <style name="PartitaBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#1B6557</item>
+        <item name="android:colorPrimary">#163E37</item>
+        <item name="android:windowBackground">#F7F5ED</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F7F5ED</item>
+        <item name="android:navigationBarColor">#163E37</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="Partita" parent="PartitaBase" />
+</resources>

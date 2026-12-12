@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application' version '8.10.1'
+    id 'com.chaquo.python' version '17.2.0'
+}
+
+android {
+    namespace 'org.longprogramming.partita'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.longprogramming.partita'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    sourceSets.main.jniLibs.srcDir('build/native')
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        extractPackages 'partita'
+        pyc { src = false }
+    }
+    sourceSets {
+        main { srcDir 'build/shared' }
+    }
+}
+
+tasks.register('copyMusic', Sync) {
+    from('..') {
+        include 'partita/__init__.py', 'partita/data/*', 'partita/music.py',
+                'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
+                'research/__init__.py', 'research/disc.py', 'research/score.py'
+    }
+    into 'build/shared'
+}
+tasks.configureEach { t ->
+    if (t.name.startsWith('merge') && t.name.endsWith('PythonSources')) {
+        t.dependsOn 'copyMusic'
+    }
+}
+tasks.register('buildInterpreter', Exec) {
+    inputs.files('build-native', 'src/main/c/notes.c')
+    outputs.dir('build/native')
+    commandLine './build-native'
+}
+preBuild.dependsOn 'buildInterpreter'

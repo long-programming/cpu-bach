@@ -2,20 +2,8 @@
 import json
 from pathlib import Path
 import sys
-from .check import executable
+from .disc import executable, unpack
 from partita.concert import BANK
-
-
-def unpack(data):
-    result = []
-    for i in range(7):
-        rows = []
-        for j in range(17):
-            offset = i*136 + j*8
-            nibbles = [w for b in data[offset:offset+8] for w in (b & 15, b >> 4)]
-            rows.append(nibbles[:12] if j else nibbles)
-        result.append(rows)
-    return result
 
 
 if __name__ == '__main__':

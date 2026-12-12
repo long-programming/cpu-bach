@@ -1,0 +1,78 @@
+"""Phone interface. Only the app's private directory holds imported data."""
+import base64
+import json
+import os
+from pathlib import Path
+import zipfile
+
+from partita import concert, midi, music
+from research.disc import executable, unpack
+from phonearm import generate
+
+MODES = ('studio', 'arm', 'einfall', 'minuet', 'trio', 'waltz')
+
+
+def catalogue():
+    return json.dumps(dict(forms=concert.FORMS, instruments=concert.INSTRUMENTS,
+                           presets=concert.PRESETS))
+
+
+def import_disc(root, source):
+    path = Path(source)
+    # Only read the two individually SHA-256 checked resources from a bounded
+    # image. Never unpack arbitrary archive paths into the filesystem.
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            member, = [m for m in z.infolist() if m.filename.lower().endswith('.bin')]
+            if member.file_size > 320 * 1024**2:
+                raise ValueError('Unexpected disc size')
+    image = executable(path)
+    presets = executable(path, presets=True)
+    target = Path(root) / 'music.dat'
+    temp = target.with_suffix('.tmp')
+    temp.write_bytes(image + presets)
+    os.replace(temp, target)
+
+
+def score_for(mode, seed, form, home, root, library, cancel):
+    if mode == 'studio':
+        return concert.arrange(seed, form)
+    if mode != 'arm':
+        return music.compose(mode, seed)
+    image = (Path(root) / 'music.dat').read_bytes()[:-1088]
+    data = generate(image, seed, form, home, library, cancel)['score']
+    data['notes'] = [music.Note(**n) for n in data['notes']]
+    return music.Score(**data)
+
+
+def render(root, library, request, stop):
+    mode_id, seed, form, inst, preset, bpm, index, previous = json.loads(request)
+    mode = MODES[mode_id]
+    home = None
+    if mode_id < 2:
+        if mode == 'arm':
+            bank = unpack((Path(root) / 'music.dat').read_bytes()[-1088:])
+        else:
+            bank = concert.defaults()
+        weighted = form < 0
+        form, patch, tonic = concert.concert_choice(
+            seed, bank[preset], previous, None if weighted else form, index)
+        if weighted and mode == 'arm':
+            home = tonic
+        if inst < 0:
+            inst = patch
+        name = concert.FORMS[form]
+        bpm = bpm or concert.TEMPOS[form]
+    else:
+        name = music.MODES[mode][0]
+        bpm = bpm or music.MODES[mode][4]
+        form = 2
+        if inst < 0:
+            inst = 1
+    score = score_for(mode, seed, form, home, root, library, stop.get)
+    audio = midi.encode(score, bpm, concert.programs(inst, form))
+    return json.dumps(dict(request=json.loads(request), form=form, inst=inst, bpm=bpm,
+                           title=f'{name} in {score.tonic}', bars=score.decisions,
+                           total=score.total, ms=round(score.total*60000/(music.PPQ*bpm)),
+                           notes=[[n.start,n.duration,n.pitch,n.voice] for n in score.notes],
+                           midi=base64.b64encode(audio).decode('ascii')), separators=(',', ':'))

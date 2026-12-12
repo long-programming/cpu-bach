@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+for abi in arm64-v8a x86_64; do
+    arch=$abi
+    if [ "$abi" = arm64-v8a ]; then arch=aarch64; fi
+    mkdir -p "build/native/$abi"
+    clang --target="$arch-linux-android26" -std=c11 -O3 -Wall -Wextra -Werror \
+        -ffreestanding -fPIC -fuse-ld=lld -shared -nostdlib -Wl,-soname,libpartita.so \
+        -Wl,-z,defs,-z,max-page-size=16384,-z,relro,-z,now \
+        src/main/c/notes.c -o "build/native/$abi/libpartita.so"
+done
