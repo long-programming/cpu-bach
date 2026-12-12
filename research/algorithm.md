@@ -139,6 +139,8 @@ At seed 42 the planner consumes 283 primary draws to this checkpoint. Width is 4
 
 ## 4. The shared score and musical vocabulary
 
+The form generators share a common representation of music. Think of it as a score with eight voice lanes: each lane records attacks, continuations and releases at successive ticks. Parallel structures record the local key, harmony and other information at the coarser harmonic-unit level. The distinction matters because a melody may change several times while its underlying chord stays the same. Section records and the construction cursor keep track of larger-scale work. The following table identifies the principal structures observed in the executable; some metadata fields remain only partly understood.
+
 | Address | Role in the examined paths |
 |---|---|
 | `0x52478 / 0x5247c` | Local span and temporal subdivision |
@@ -155,7 +157,9 @@ At seed 42 the planner consumes 283 primary draws to this checkpoint. Width is 4
 
 ### Pitch, chord and scale arithmetic
 
-`0x22360`, called during initialization, builds a 128-entry pitch-class table at `0x6518c` and 256 harmony masks at `0x67f10`. It classifies pitches 12 through 23 using `0x36e34`. `0x22408` uses a mask for membership. `0x36f94` subtracts roots, complementing the addition helper. These operations let a form move its harmonic material to a different key.
+To reuse the same musical material in different keys, the program needs to distinguish absolute pitch from a note's position within a chord. A chord can be represented by its root and a set of flags, while a pitch class is independent of octave. These representations support chord membership tests and transposition.
+
+During initialization, `0x22360` builds a 128-entry pitch-class table at `0x6518c` and 256 harmony masks at `0x67f10`, classifying pitches 12 through 23 with `0x36e34`. Membership tests at `0x22408` use a mask. The root-subtraction helper at `0x36f94` complements the addition helper, allowing the form generators to express harmonic material relative to a key.
 
 For a positive pitch take `d = (pitch − (chord & 15)) mod 12`. The following tests are ordered. Return the first applicable role. Nonpositive pitches and unmatched intervals have role 0.
 
@@ -170,17 +174,25 @@ For a positive pitch take `d = (pitch − (chord & 15)) mod 12`. The following t
 
 For example, 66 is D with the seventh flag, so D, F♯, A and C have roles 1 through 4. The direct classifier supports bit 256 even though the startup mask table has only 256 entries. [chord_role](harmony.py) was compared on every combination of 32 flag patterns, 12 roots and 12 pitch classes.
 
-`0x36c44` implements diatonic movement. A zero step can return immediately. For off-scale pitches it uses chromatic/degree mappings including `0x524d4`, `0x524b8` and `0x556c0`. For movement it walks semitones, counting scale members through `0x36d3c`. The masks around `0x55730–0x5573c` encode major `0xab5`, harmonic minor `0x9ad`, ascending melodic minor `0xaad` and natural minor `0x5ad`. Bit zero is the tonic. The key for this routine comes from `0x54550`. Minor mode 0, 1 or 2 selects the respective minor mask. The caller selects that mode. The step direction alone does not switch the mask.
+Melodic movement introduces a different problem: a step along a scale need not be a fixed number of semitones. The composer can ask for a signed number of scale steps, starting even from a pitch outside the selected scale. The routine at `0x36c44` handles this operation, with a zero step able to return immediately. For off-scale pitches it uses chromatic/degree mappings including `0x524d4`, `0x524b8` and `0x556c0`; for movement it walks semitones, counting scale members through `0x36d3c`.
+
+The scale is determined by the key at `0x54550` and, for minor keys, a mode chosen by the caller. The masks around `0x55730–0x5573c` encode major `0xab5`, harmonic minor `0x9ad`, ascending melodic minor `0xaad` and natural minor `0x5ad`, with bit zero representing the tonic. Minor mode 0, 1 or 2 selects the respective minor mask. Moving downward does not by itself select a different mask.
 
 The independent [diatonic function](harmony.py) reaches the same answers using direct indexing. For a nonzero displacement, divide pitch minus root by 12 to get octave and pitch class. Map the pitch class through `[0,0,1,2,2,3,3,4,5,5,6,6]`. Add the signed step count, then use quotient and remainder on division by seven to compute the octave shift and the index in the selected scale. For instance C♯ in C major maps to degree zero. A step up yields D, a step down yields the B below, and a zero step keeps C♯. We checked 12 roots × 12 starting pitch classes × 15 displacements from −7 through +7 × four scales against the original.
 
 ## 5. How the forms write music
 
+A common score representation does not imply a common composition strategy. The fugue constructs opening material and works through a tonal plan, while the plain chorale can produce a four-part texture by a more direct path. The form-specific routines decide when to create sections and when to call the shared musical helpers. The examples below show how these choices affect the structure of the resulting piece.
+
 ### Fugue
 
-`0x1296c` clears ten scratch words, a sentinel and the construction cursor. Around `0xf928` the program prepares 64 section slots, marking the first word and eight trailing words with −1. Type 7 builds its route, then calls `0x11044` for opening material. Around `0xfd24` a coin flip affects which of the first two voices enters. Flags including `0x10` or `0x80` are written to the metadata at `0x64418`. The program can request playback at `0x40470` while it is still composing. Later a transition helper at `0xe114` and the section constructors alternate between local material and planned destinations.
+The fugue begins by choosing an opening and establishing the tonal route described in Section 3. Even the choice of which voice enters can depend on the random stream. Before composing, `0x1296c` clears ten scratch words, a sentinel and the construction cursor; around `0xf928` the program prepares 64 section slots, marking the first word and eight trailing words with −1.
 
-`0x12618` and `0x127b8` are important because recording a section also triggers work. In the latter, a record contains the encoded key in word 0, another parameter in word 1, length in word 3, and the cursor at creation in word 4. Words 5–8 can carry individual voice instructions. Word 2 and remaining fields should be treated as opaque unless the caller is known. `0x12d94` processes a record immediately. It updates the local context and can invoke `0x27688`, `0x1e550` and `0x14e6c` among other helpers.
+Type 7 builds its route and calls `0x11044` for opening material. Around `0xfd24` a coin flip affects which of the first two voices enters, and flags including `0x10` or `0x80` are written to the metadata at `0x64418`. Later, the transition helper at `0xe114` and the section constructors alternate between local material and planned destinations. The program can even request playback at `0x40470` while composition is still in progress.
+
+A section record is more than a description of a finished passage: creating one can immediately cause the program to write music. This is why the constructors at `0x12618` and `0x127b8` are useful entry points for tracing composition. In the latter, the record contains the encoded key in word 0, another parameter in word 1, length in word 3 and the cursor at creation in word 4. Words 5–8 can carry individual voice instructions; word 2 and the remaining fields should be treated as opaque unless the caller is known.
+
+The processing routine at `0x12d94` acts on a record immediately, updating the local context and potentially invoking `0x27688`, `0x1e550` and `0x14e6c` among other helpers.
 
 The first five records of the worked example illustrate why simply concatenating sections fails.
 
@@ -192,13 +204,17 @@ The first five records of the worked example illustrate why simply concatenating
 | 3 | G major | 22 | 8 | −1313, 2, −1, 16 |
 | 4 | B minor | 44 | 8 | 16, −1, −1, 2 |
 
-There are gaps. Records 4 and 5 also share cursor 44. Some local keys arise in the course of realizing a region. The first 16 harmony words are `7 7 0 0 2 2 2 66 | 7 73 2 2 7 7 9 9`. They decode as G G C C D D D D7 | G A7 D D G G A A. At unit 8 the local key changes to D while the chord is G. The change makes that G a subdominant in the new key.
+The record cursors are not the boundaries of a simple sequence of adjacent passages: there are gaps, and records 4 and 5 share cursor 44. Moreover, some local keys arise in the course of realizing a region. The first 16 harmony words are `7 7 0 0 2 2 2 66 | 7 73 2 2 7 7 9 9`, which decode as G G C C D D D D7 | G A7 D D G G A A. At unit 8 the local key changes to D while the chord is G. The same chord that was the tonic of G major now functions as the subdominant in D major.
 
 ### Chorale and chorale prelude
 
-Both enter `0x11da4` with different arguments. The plain path fixes width four and prepares starting pitches through `0x1a08c`. Around `0x11fc4–0x11fe4` it chooses four or six key slots. The block loop can reuse an earlier destination. At `0x1218c` it invokes `0x1e61c`, which reads the harmony and key, initializes a missing harmony, uses per-voice register values and accesses the note lanes. In the measured plain chorale this path produces a four-part texture without entering either of the two recursive routines profiled below. The prelude variant invokes the section machinery and both recursive searches. Only 63 primary draws were registered since reset in the seed-42 plain chorale.
+The plain chorale and the chorale prelude illustrate how two related forms can use very different amounts of search. In the seed-42 plain chorale, the program builds a four-part texture without entering either recursive routine profiled below, registering only 63 primary draws since reset. The chorale prelude, by contrast, uses the section machinery and both recursive searches.
+
+Both forms enter `0x11da4` with different arguments. The plain path fixes width four and prepares starting pitches through `0x1a08c`. It chooses four or six key slots around `0x11fc4–0x11fe4`, and the block loop can reuse an earlier destination. At `0x1218c` it invokes `0x1e61c`, which reads the harmony and key, initializes a missing harmony, uses per-voice register values and accesses the note lanes.
 
 ### Comparing the other forms
+
+The counts reveal how differently the forms use the shared machinery. For example, at seed 42 the prelude enters the note-level search but not the voicing search, whereas the fugue and sonatina make extensive use of both. The plain chorale enters neither.
 
 These are instruction visits measured with [profile.py](profile.py), each with seed 42, standalone home selection and player disabled. This is evidence about individual runs. A zero does not prove a routine is unreachable for every seed.
 
@@ -228,13 +244,19 @@ A candidate can fit the current chord yet still make a poor melodic continuation
 
 ### Voicing and register
 
-`0x23460` calls `0x234fc` with a location, starting depth zero, a budget derived using integer division and an initial flag. The routine accesses harmony at `0x6010c` and local key at `0x5fea4`. It can call the diatonic step and chord membership helpers, read other positions in a voice, and classify a candidate via `0x36e34`. At `0x23c40–0x23cb8` it uses a register target and part of an earlier pitch deviation when lifting a pitch class by octaves. At `0x23cd0` it writes a trial byte into a voice lane. It recurses with depth +1 at `0x23ce4`. A separate path can advance at `0x23d14`. The resulting local texture is constrained by harmonic membership and physical register. The evaluation path also calls `0x243a4` and compares with a running value at `0x541d0`. The caller multiplies the result of that helper by the weight at `0x540d8` and adds it to the candidate score. A strict improvement at `0x235b8` leads to a save via `0x37ccc`.
+The voicing search considers how to realize a harmony in the individual parts. The same pitch class can be placed in several octaves, and the appropriate register depends on the voice and earlier material. The routine tries pitches in context, then scores the resulting local texture.
+
+The caller at `0x23460` enters `0x234fc` with a location, starting depth zero, a budget derived using integer division and an initial flag. The search reads harmony at `0x6010c` and the local key at `0x5fea4`. It can call the diatonic step and chord membership helpers, read other positions in a voice, and classify a candidate via `0x36e34`. When lifting a pitch class by octaves, the code at `0x23c40–0x23cb8` uses a register target and part of an earlier pitch deviation. It writes a trial byte into a voice lane at `0x23cd0`, then recurses with depth +1 at `0x23ce4`; a separate path can advance at `0x23d14`.
+
+Harmonic membership and register constrain the texture, while the contour scorer adds a melodic preference. The evaluation path calls `0x243a4` and compares with a running value at `0x541d0`. The caller multiplies the contour score by the weight at `0x540d8` and adds it to the candidate score. A strict improvement at `0x235b8` leads to a save via `0x37ccc`.
 
 ### What counts as a good melodic contour, reconstructed
 
-During generation of the seed-42 fugue, the program called the contour scorer at `0x243a4` **25,668 times**. The scorer rewards some repeated melodic intervals without requiring identical pitches. At unit boundaries from the starting index through the inclusive end, it reads four lanes. For a positive pitch, `0x24660` computes `octave, pc = divmod(pitch − keyRoot + 12, 12)` and returns `7 × octave + [0,0,1,2,2,3,3,4,5,5,6,6][pc]`. Other entries become zero. Only the root matters in this conversion, even in minor.
+The contour scorer recognizes patterns of melodic motion rather than exact repetitions of pitches. It rewards certain repeated intervals and penalizes repeated degrees. During generation of the seed-42 fugue, the program called this scorer at `0x243a4` **25,668 times**.
 
-The setup around `0x227bc–0x2286c` writes triples of voice, local unit offset and group into `0x54154`. A voice byte of −1 ends the list. The scorer keeps up to eight independent group histories. It gives voice zero twice the weight of the others.
+To compare contours, it reads four lanes at unit boundaries from the starting index through the inclusive end. For a positive pitch, `0x24660` computes `octave, pc = divmod(pitch − keyRoot + 12, 12)` and returns `7 × octave + [0,0,1,2,2,3,3,4,5,5,6,6][pc]`. Other entries become zero. Only the root matters in this conversion, even in minor.
+
+The scorer can track several melodic groups independently and gives voice zero twice the weight of the others. To specify the observations belonging to each group, the setup around `0x227bc–0x2286c` writes triples of voice, local unit offset and group into `0x54154`. A voice byte of −1 ends the list. There can be up to eight independent group histories.
 
 1. Remember the first degree per group. Thereafter compute the difference from the last degree in that group. Every zero change loses three times the voice weight.
 2. If there is no pending interval, store this change. Otherwise a mismatch or zero clears the pending interval. The mismatch itself is not kept as the start of another pair.
@@ -244,7 +266,9 @@ In the opening example, C–D–E–F has steps +1, +1, +1 in one group, whereas
 
 ### Note-level search
 
-On another path, the caller saves a window of the grid at `0x5462c`, prepares context via `0x28f0c` and calls `0x2b938` to grade the upcoming harmony. `0x286a0` calls `0x293e0`, which can recursively call itself at `0x297ec`, `0x29a70` and `0x2b5e8`. The following summarizes a scoring path in this routine. It omits other candidate construction and special-case branches.
+The second search considers a note-level continuation in the context of the surrounding voices and upcoming harmony. It explores alternatives, evaluates partial paths and keeps an improved continuation. In contrast to a purely local chord-membership test, this procedure can take account of how the passage develops over time.
+
+To prepare the search, the caller saves a window of the grid at `0x5462c`, prepares context via `0x28f0c` and calls `0x2b938` to grade the upcoming harmony. The entry at `0x286a0` calls `0x293e0`, which can recursively call itself at `0x297ec`, `0x29a70` and `0x2b5e8`. The following summarizes one scoring path; it omits other candidate construction and special-case branches.
 
 ```text
 build the local scratch window and next-chord scores
@@ -258,20 +282,24 @@ for each permitted continuation
     keep a strict improvement and copy the winning continuation
 ```
 
-The trial path around `0x2b0d0` ran 44,053 times for the worked fugue. At `0x2b340` a comparison loop considers other voices. If register targets differ by more than four and the trial pitches contradict the expected ordering, `0x2b494` subtracts 128. The equal-pitch check at `0x2b4c8` subtracts 16. The term at `0x2b4d8–0x2b514` is
+Keeping voices in their expected register order is a particularly strong preference in this search. The trial path around `0x2b0d0` ran 44,053 times for the worked fugue. A comparison loop at `0x2b340` considers the other voices: if register targets differ by more than four and trial pitches contradict the expected ordering, `0x2b494` subtracts 128. The equal-pitch check at `0x2b4c8` subtracts 16. Alongside these penalties, the code at `0x2b4d8–0x2b514` adds a phase-dependent and randomized term:
 
 ```text
 draw(4) + 8 × (phaseWeight[phase] − 4 + word[0x54618]
                − 2 × otherCount × word[0x54620])
 ```
 
-The small draw can change near ties. The much larger crossing cost strongly discourages register inversion. At a nonzero phase, when the completion flag at `0x546a8` is set, the routine can prune a score **at least 200** below the phase best at `0x54684`. A better score updates the phase entry. At a leaf it adds `0x2bcdc`. A conditional term at `0x2b760` subtracts four times preference 11. The branch at `0x2b76c` retains the incumbent on a tie.
+The small draw can change near ties, while the much larger crossing cost strongly discourages register inversion. The search also has a way to abandon unpromising partial continuations: at a nonzero phase, when the completion flag at `0x546a8` is set, it can prune a score **at least 200** below the phase best at `0x54684`. A better score updates the phase entry.
 
-An additional ranked-list path is gated by `0x54574`. `0x2c440` initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. **No measured seed-42 form entered the ranked insertion path.** The presence of this code does not establish that ordinary playback always uses a top-eight search.
+When a path reaches a leaf, the search adds the result of `0x2bcdc`. A conditional term at `0x2b760` subtracts four times preference 11. The branch at `0x2b76c` retains the incumbent on a tie.
+
+The executable also contains a mechanism for retaining multiple ranked alternatives, rather than just a single incumbent. This path is gated by `0x54574`. At `0x2c440` it initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. The insertion routine at `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. **No measured seed-42 form entered the ranked insertion path.** The presence of this code does not establish that ordinary playback always uses a top-eight search.
 
 ### Intervals between voices, reconstructed
 
-`0x2c204` reads up to eight scratch lines with stride 9 at `0x546b8`. For each sounding neighbor compute `d = (trial − neighbor) mod 12`. It returns a grade and writes three masks at `0x55720`, `0x55724` and `0x55728`. Each bit identifies a voice. The first mask records matching pitch classes. The other two distinguish intervals of seven and five semitones by pitch order. A tritone sets both bits.
+When several voices sound together, the composer needs information about the intervals between them. The recovered helper summarizes those relationships in two ways: a single grade and separate masks identifying specific neighbors. This retains information about which voices form particular intervals even when they receive the same overall grade.
+
+The routine at `0x2c204` reads up to eight scratch lines with stride 9 at `0x546b8`. For each sounding neighbor compute `d = (trial − neighbor) mod 12`. It returns a grade and writes three masks at `0x55720`, `0x55724` and `0x55728`, with each bit identifying a voice. The first mask records matching pitch classes; the other two distinguish intervals of seven and five semitones by pitch order. A tritone sets both bits.
 
 | d | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -281,20 +309,20 @@ Grade 39 dominates. Otherwise take the minimum over neighbors. No sounding neigh
 
 ### Next harmony, reconstructed
 
-`0x2b938` looks one harmonic unit ahead at `0x6010c`. An unresolved −1 can lead to `0x20ad0` for alternatives. It builds a 12-entry table at `0x54700`. Within that computation `0x2c04c` evaluates the following individual contribution.
+The note search can evaluate a continuation against the next chord as well as the current texture. In particular, the role played by the bass in the upcoming harmony affects its score. The table-building routine at `0x2b938` looks one harmonic unit ahead at `0x6010c`; an unresolved −1 can lead to `0x20ad0` for alternatives. It builds a 12-entry table at `0x54700`. Within that computation, `0x2c04c` evaluates the following individual contribution.
 
 * Nonmembership returns −9,999. A member in a voice other than number 3 returns zero here. Voice 3 is treated as the bass.
 * For a root subtract 48 if the chord equals the current key and the elapsed unit count differs from the span. Add 128 if bit 128 of the chord is set.
 * For role 2 subtract 96 when the chord relative to the key encodes 36 or 3. For role 3 subtract 64 when the harmony changes from the preceding unit.
 * For a root near the end, if the low four bits of `0x5460c` are zero, elapsed ≥ span − 1 and `0x525dc` is enabled, add 128 when the earlier entry equals 1 or elapsed equals span. Otherwise add 64 under that same gate.
 
-The earlier-entry read at `0x2c1c4–0x2c1c8` uses `0x60aa0 + 16 × voice + 4 × (unit − 1)`. Initialization normally indexes this storage with the two dimensions reversed. Testing the conventional order produced a mismatch, 64 versus 128. The machine's actual addressing resolves it. Whether this was intended is unknown.
+One condition in this calculation illustrates why matching the original's arithmetic is not enough unless the memory accesses also match. The earlier-entry read at `0x2c1c4–0x2c1c8` uses `0x60aa0 + 16 × voice + 4 × (unit − 1)`, whereas initialization normally indexes this storage with the two dimensions reversed. Testing the conventional order produced a mismatch, 64 versus 128. The machine's actual addressing resolves it. Whether this was intended is unknown.
 
 Other parts of the table builder account for occupied pitch classes, including a twice-weighted deduction around `0x2bc98`. `0x2bcdc` combines the table contribution, doubled for bass, with the terminal evaluation. The test of the individual contribution does not cover the entire table builder.
 
 ### Segment endpoints, reconstructed
 
-For `0x2bd78` let `age = now − start` in ticks, `T = span × width`, `R[v]` the register target, and `p` the trial pitch. Division below is integer division for the tested nonnegative operands. Start at zero.
+As a passage approaches its endpoint, the program places increasing weight on some register and target-pitch deviations. The recovered terminal evaluator combines these terms with preferences about repeated notes and the ordering of voices. For the routine at `0x2bd78`, let `age = now − start` in ticks, `T = span × width`, `R[v]` the register target, and `p` the trial pitch. Division below is integer division for the tested nonnegative operands. Start at zero.
 
 1. Apply a register term for bass, or when the restriction at `0x54610` is clear, or bit 3 of `0x54580` is set. Bass center is `R[3] + ((keyRoot + 7) mod 12) − floor(8 age / T)`. Other centers are `R[v] + span − floor(abs(age − 2 span)/2)`. Subtract `abs(p − center) × floor(4 age / T)`. Register distance matters more as the segment progresses.
 2. When the pitch one unit earlier equals the trial, add 16 if the direction at `0x54568` is negative, else subtract 16.
