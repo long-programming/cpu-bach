@@ -1,0 +1,77 @@
+# Partita
+
+A Qt 6 music composer for KDE/Linux and a reverse-engineering study of Sid Meier's C.P.U. Bach for the 3DO.
+
+**[How the original composes](research/algorithm.md)** · [Sources and historical editions](research/sources.md) · [Independent planner](partita/planner.py) · [Harmony models](research/harmony.py)
+
+Partita lets you hear the difference between a historical game that assembles prepared measures, a modern arrangement guided by a recovered key plan, and the original 3DO program searching for notes. All modes share a score display, transport, saved library and MIDI/WAV export.
+
+## First listen
+
+Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
+
+* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. Keep the explicit Fugue selection and seed 42 for the [worked example](research/algorithm.md). The first run takes several seconds. Changing composer cancels a pending job.
+* Choose **Studio variations** for fast, disc-independent music. The key planner and weighted selection have been independently matched against the original. The subjects, accompaniments, patterns and arrangements here are new.
+* Try **C. P. E. Bach**, **Kirnberger Minuet**, **Kirnberger Trio** and the **dice waltz attributed to Mozart**. See [the selection rules and editions](research/sources.md). Each is playable without the 3DO disc.
+
+**New piece** changes the seed. Choose a concert to switch the form and instrument to weighted selection. Choose either explicitly to override that lottery. **Edit weights** sets the form distribution on the left and the instruments for the selected form on the right. Changes persist. **Restore preset** reloads factory weights when imported, otherwise Partita's independent defaults. The same seed with explicit choices is easiest to compare. Weighted mode also uses concert position and, on advancing, the previous form.
+
+Use **Save to Classics** to keep the resolved selection. **Classics** loads, removes or plays saved pieces in order. Changing the generated piece cancels a saved queue. **Continuous play** generates new selections. **Export** saves a format 0 MIDI file or a stereo WAV. Shortcuts are Space for play/pause, Ctrl+N for a new piece and Ctrl+S for Classics.
+
+## Installation
+
+The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and a General MIDI SoundFont. The tested workstation uses Ubuntu 26.04, Python 3.14 and TimGM6mb. Set `PARTITA_SF2` to another GM SoundFont if `/usr/share/sounds/sf2/default-GM.sf2` is unavailable. The application needs no network service.
+
+```sh
+./run
+# Optional per-user KDE launcher pointing to this checkout
+./install-desktop
+```
+
+Rerun the launcher installer if the checkout moves. It writes `org.longprogramming.Partita.desktop` in the user's XDG applications folder. Qt stores the saved pieces and edited weights in the user's settings for `long-programming/Partita`.
+
+### Enable the original 3DO composer
+
+Supply your own recognized US pressing as a single BIN in MODE1/2352 format, or a ZIP containing one such BIN. The hashes and layout are in the [disc identification section](research/algorithm.md#1-locating-the-program). In the project directory, set `DISC` to the actual file path.
+
+```sh
+DISC="/path/to/your/3DO-disc.zip"
+uv venv .venv --python 3.13
+uv pip install --python .venv/bin/python -r research/requirements.txt
+.venv/bin/python -m research.import_presets "$DISC"
+./run
+```
+
+The import writes a local path and seven concert banks under ignored `local/`. Keep the disc available. The separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with five disc-independent choices and a disabled 3DO button.
+
+## Coverage of the original menus
+
+| Original controls | Partita |
+|---|---|
+| Concert, Sunrise, Sandman, Party, Soirée, Literary, Reverie | Seven editable weighted programs. Individual weights range from 0 to 8. |
+| Classics | Saved selections, load, play all, remove and clear. No fifteen-slot limit. |
+| 16 musical forms | Prelude & fugue, Prelude, Fugue, Fantasia, Dance suite, Allemande, Gigue, Chaconne, Sonata, Sonatina, Chorale, Chorale prelude, Concerto, Allegro, Adagio and Vivace. |
+| 12 instrumental choices | Piano, Harpsichord, Organ, Synthesizer, Oboe, Flute, Recorder, Violin, Strings, Woodwinds, Chorus and Trumpet. Modern GM patches or ensembles. |
+| Musical analysis | Seekable piano roll, voice colors and bar-by-bar annotations. |
+| In concert | Keyboard and active note names. |
+| Musical kaleidoscope | Geometric display driven by active pitches. |
+| Picture gallery | Installed KDE wallpapers. Geometric fallback if no suitable files are found. |
+| Optical medley | Cycles through views every three bars. |
+
+These are modern interpretations of the controls. The 3DO mode executes original note generation with a supplied seed and playback disabled. It captures one generation per form, with two for Prelude & fugue. A full live console concert may carry additional state between movements. Instrument rendering, tempo, dynamics, timing, bar grouping and visual presentation are Partita's. The original analysis narration and artwork are outside this implementation. [The report](research/algorithm.md#8-reproduction-and-limits) identifies the remaining gaps in the independent reconstruction.
+
+## Performance and tests
+
+The UI sleeps between events when stopped. It caches the score image, refreshes at 10 Hz while playing and keeps up to twelve 3DO scores in memory. FluidSynth renders a complete buffer on first play. SDL queues that buffer without a Python audio callback. This trades initial rendering latency and about 7.7 MB per minute per PCM copy for low steady CPU use. The worker can briefly occupy a core during generation. Changing tempo invalidates the audio buffer.
+
+```sh
+/usr/bin/python3 -m unittest -v
+/usr/bin/python3 -m tests.desktop
+# With the local worker configured
+/usr/bin/python3 -m tests.desktop --disc
+.venv/bin/python -m research.verify_forms
+```
+
+The desktop test uses temporary Qt settings, offscreen Qt and SDL dummy output. It exercises play, pause, seeking, five views, mixer reset and saved queue transitions. The optional disc test also checks cancellation, the known fugue and weighted selection. One five-second sample on the development workstation measured 0.002% of one core idle, 0.814% playing Studio and 0.828% playing the 3DO fugue. Measurements exclude initial synthesis, emulation, the desktop compositor and a physical audio device. On this installation the system audio libraries log SDL3 and GLib/libinstpatch initialization warnings. SDL2 queued playback and WAV rendering passed the tests.
+
+For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](research/algorithm.md#8-reproduction-and-limits). Converted historical note data retain their [attribution and terms](research/sources.md).

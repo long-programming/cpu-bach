@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$(readlink -f "$0")")"
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$dir"
+entry="$dir/org.longprogramming.Partita.desktop"
+cat >"$entry" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Partita
+GenericName=Algorithmic music composer
+Comment=Explore C.P.U. Bach and historical musical dice games
+Exec="$PWD/run"
+Icon=$PWD/partita/partita.svg
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=Bach;Mozart;3DO;MIDI;composer;
+ENTRY
+if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$entry"; fi

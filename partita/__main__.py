@@ -1,0 +1,568 @@
+from pathlib import Path
+import json
+import secrets
+import sys
+
+from PyQt6.QtCore import QSettings, QTimer, Qt, QProcess
+from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
+    QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QMenu, QMessageBox,
+    QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget)
+
+from . import audio, midi
+from .concert import (BANK, PRESETS, FORMS, INSTRUMENTS, MENU, TEMPOS, arrange, concert_choice,
+                      defaults, programs)
+from .music import MODES, PPQ, compose, Score, Note
+from .options import Mixer
+from .views import Stage, VIEWS
+
+HERE = Path(__file__).parent
+
+
+def label(text, name='muted'):
+    item = QLabel(text)
+    item.setObjectName(name)
+    return item
+
+
+def button(text, action=None, name=''):
+    item = QPushButton(text)
+    item.setObjectName(name)
+    item.setCursor(Qt.CursorShape.PointingHandCursor)
+    if action:
+        item.clicked.connect(action)
+    return item
+
+
+def combo(items):
+    item = QComboBox()
+    item.addItems(list(items))
+    return item
+
+
+def row(layout, spacing=12):
+    group = QHBoxLayout()
+    group.setSpacing(spacing)
+    layout.addLayout(group)
+    return group
+
+
+def field(layout, text, item, stretch=1):
+    box = QVBoxLayout()
+    box.setSpacing(5)
+    box.addWidget(label(text, 'category'))
+    box.addWidget(item)
+    layout.addLayout(box, stretch)
+
+
+def clock(seconds):
+    return f'{int(seconds)//60}:{int(seconds)%60:02d}'
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName('root')
+        self.setWindowTitle('Partita  ·  Algorithmic music')
+        self.setWindowIcon(QIcon(str(HERE/'partita.svg')))
+        self.resize(1160, 744)
+        self.setStyleSheet((HERE/'theme.qss').read_text().replace('@assets',str(HERE)))
+        self.settings = QSettings('long-programming','Partita')
+        self.index = 0
+        self.home = None
+        self.bank = defaults()
+        for i in range(7):
+            if self.settings.contains(f'concert/{i}'):
+                self.bank[i] = json.loads(self.settings.value(f'concert/{i}'))
+        self.saved = json.loads(self.settings.value('classics', '[]'))
+        self.queue = []
+        self.mode = 'fugato'
+        self.job = None
+        self.replay = False
+        self.original = False
+        self.cache = {}
+        self.disc = BANK.with_name('disc-path').is_file()
+        self.player = self.pcm = None
+        self.fraction = 0
+        self.timer = QTimer(self)
+        self.timer.setInterval(100)
+        self.timer.timeout.connect(self.pulse)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0,0,0,0)
+        outer.setSpacing(0)
+        rail = QWidget()
+        rail.setObjectName('rail')
+        rail.setFixedWidth(243)
+        outer.addWidget(rail)
+        left = QVBoxLayout(rail)
+        left.setContentsMargins(18,30,18,24)
+        left.setSpacing(7)
+        brand = row(left)
+        logo = label('')
+        logo.setPixmap(self.windowIcon().pixmap(42,42))
+        brand.addWidget(logo)
+        brand.addWidget(label('Partita', 'brand'))
+        brand.addStretch()
+        left.addSpacing(33)
+        self.engines = QButtonGroup(self)
+        self.nav = {}
+        for mode, text in zip(['arm', *MODES], ['C.P.U. Bach  ·  3DO', 'Studio variations', 'C. P. E. Bach  ·  Einfall', 'Kirnberger  ·  Minuet',
+                                      'Kirnberger  ·  Trio', 'Dice waltz  ·  attr. Mozart']):
+            if mode in ('arm','einfall'):
+                left.addWidget(label('COMPOSERS' if mode=='arm' else 'HISTORICAL GAMES','over'))
+                left.addSpacing(3)
+            b = button(text, lambda checked, k=mode: self.switch(k), 'engine')
+            b.setCheckable(True)
+            self.engines.addButton(b)
+            self.nav[mode] = b
+            if mode == 'arm' and not self.disc:
+                b.setEnabled(False)
+                b.setToolTip('Run research.import_presets with your 3DO disc to enable this engine.')
+            left.addWidget(b)
+            if mode=='fugato':
+                left.addSpacing(22)
+        left.addStretch()
+        left.addWidget(button('Classics  ·  Saved pieces', self.classics, 'classic'))
+        main = QVBoxLayout()
+        main.setContentsMargins(33,26,33,26)
+        main.setSpacing(13)
+        outer.addLayout(main, 1)
+        heading = row(main)
+        title = QVBoxLayout()
+        title.setSpacing(1)
+        self.over = label('', 'category')
+        self.title = label('', 'title')
+        title.addWidget(self.over)
+        title.addWidget(self.title)
+        heading.addLayout(title, 1)
+        self.favorite = button('Save to Classics', self.save)
+        heading.addWidget(self.favorite)
+        self.export_button = export = button('Export')
+        menu = QMenu(export)
+        for kind in ('MIDI','WAV'):
+            menu.addAction(kind+'…', lambda k=kind: self.export(k))
+        export.setMenu(menu)
+        heading.addWidget(export)
+        self.about = label('')
+        self.about.setWordWrap(True)
+        main.addWidget(self.about)
+        self.panel = QWidget()
+        controls = QHBoxLayout(self.panel)
+        controls.setContentsMargins(0,0,0,0)
+        controls.setSpacing(12)
+        self.preset = combo(PRESETS[i] for i in MENU)
+        self.forms = combo(['Weighted choice', *FORMS])
+        self.forms.setCurrentIndex(3)
+        field(controls, 'CONCERT', self.preset, 2)
+        field(controls, 'FORM', self.forms, 3)
+        self.edit = button('Edit weights…', self.edit_weights)
+        controls.addWidget(self.edit, 0, Qt.AlignmentFlag.AlignBottom)
+        main.addWidget(self.panel)
+        params = row(main)
+        self.instrument = combo(['Weighted choice', *INSTRUMENTS])
+        self.instrument.setCurrentIndex(2)
+        self.seed = QSpinBox()
+        self.seed.setRange(0, 65535)
+        self.seed.setValue(42)
+        self.seed.setKeyboardTracking(False)
+        self.bpm = QSpinBox()
+        self.bpm.setRange(36, 200)
+        self.bpm.setKeyboardTracking(False)
+        self.bpm.setSuffix(' bpm')
+        self.view = combo(VIEWS)
+        field(params,'INSTRUMENT',self.instrument, 4)
+        field(params,'TEMPO',self.bpm, 3)
+        field(params,'SEED', self.seed, 3)
+        field(params,'DISPLAY', self.view, 5)
+        main.addSpacing(2)
+        self.waiting = label('The score will appear here when composition finishes.')
+        self.waiting.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.waiting.hide()
+        main.addWidget(self.waiting, 1)
+        self.stage = Stage()
+        main.addWidget(self.stage, 1)
+        detail = row(main)
+        self.detail = label('', 'readout')
+        self.stats = label('')
+        detail.addWidget(self.detail)
+        detail.addStretch()
+        detail.addWidget(self.stats)
+        separator = QFrame()
+        separator.setObjectName('divider')
+        separator.setFixedHeight(1)
+        main.addWidget(separator)
+        progress = row(main)
+        self.elapsed = label('')
+        self.length = label('')
+        self.seekbar = QSlider(Qt.Orientation.Horizontal)
+        self.seekbar.setRange(0, 10000)
+        self.seekbar.setAccessibleName('Playback position')
+        progress.addWidget(self.elapsed)
+        progress.addWidget(self.seekbar, 1)
+        progress.addWidget(self.length)
+        transport = row(main)
+        self.play = button('▶   Play',self.toggle,'primary')
+        self.play.setMinimumWidth(126)
+        transport.addWidget(self.play)
+        transport.addWidget(button('Restart',lambda: self.seek(0)))
+        transport.addWidget(button('New piece',self.new))
+        transport.addStretch()
+        self.auto = QCheckBox('Continuous play')
+        transport.addWidget(self.auto)
+        self.seed.valueChanged.connect(lambda: self.generate())
+        self.forms.currentIndexChanged.connect(lambda: self.generate(tempo=True))
+        self.instrument.currentIndexChanged.connect(lambda: self.generate())
+        self.bpm.valueChanged.connect(self.retime)
+        self.view.currentIndexChanged.connect(self.refresh)
+        self.preset.activated.connect(self.use_preset)
+        self.stage.seek.connect(self.seek)
+        self.seekbar.sliderReleased.connect(lambda: self.seek(self.seekbar.value()/10000))
+        self.seekbar.valueChanged.connect(self.slider)
+        QShortcut(QKeySequence('Space'), self, activated=self.toggle)
+        QShortcut(QKeySequence('Ctrl+N'), self, activated=self.new)
+        QShortcut(QKeySequence('Ctrl+S'), self, activated=self.save)
+        self.switch('fugato')
+
+    @property
+    def selected(self):
+        return MENU[self.preset.currentIndex()]
+
+    def assign(self, control, value):
+        control.blockSignals(True)
+        if isinstance(control, QComboBox):
+            control.setCurrentIndex(value)
+        else:
+            control.setValue(value)
+        control.blockSignals(False)
+
+    def switch(self, mode, home=None):
+        self.nav[mode].setChecked(True)
+        self.original = mode == 'arm'
+        self.mode = 'fugato' if self.original else mode
+        self.panel.setVisible(self.mode=='fugato')
+        self.index = 0
+        self.generate(tempo=True, home=home)
+
+    def use_preset(self):
+        self.index = 0
+        self.assign(self.forms, 0)
+        self.assign(self.instrument, 0)
+        self.generate(tempo=True)
+
+    def edit_weights(self):
+        i = self.selected
+        d = Mixer(self, i, self.bank[i])
+        if d.exec():
+            self.bank[i] = d.rows
+            self.settings.setValue(f'concert/{i}', json.dumps(d.rows))
+            self.use_preset()
+
+    def generate(self, tempo=False, previous=-1, home=None):
+        self.home = home
+        self.queue.clear()
+        self.cancel()
+        self.stop()
+        self.fraction = 0
+        self.pcm = None
+        seed = self.seed.value()
+        name, author, era, meter, bpm, description = MODES[self.mode]
+        classic = self.mode == 'fugato'
+        self.form = 2
+        if classic:
+            fixed = self.forms.currentIndex()-1
+            self.form, instrument, tonic = concert_choice(
+                seed, self.bank[self.selected], previous, fixed if fixed >= 0 else None, self.index)
+            if self.original and fixed < 0:
+                self.home = tonic
+            self.score = arrange(seed, self.form)
+            name, bpm = FORMS[self.form], TEMPOS[self.form]
+            if self.form != 2:
+                description = 'New arrangement using the recovered key planner. Select a concert to draw forms and instruments by weight.'
+            source = 'Disc presets' if BANK.exists() else 'Studio presets'
+            self.edit.setToolTip(source+'  ·  Choose a form to edit its instrument mix')
+        else:
+            self.score = compose(self.mode, seed)
+            instrument = 1
+        self.instrument.setItemText(0, 'Weighted choice' if classic else 'Harpsichord (auto)')
+        if self.instrument.currentIndex():
+            instrument = self.instrument.currentIndex()-1
+        self.patch = instrument
+        self.programs = programs(instrument, self.form)
+        if tempo:
+            self.assign(self.bpm, bpm)
+        if self.original:
+            author, era = 'C.P.U. Bach', '3DO  ·  1994'
+            description = 'The original ARM routines compose the notes. Partita supplies instruments, timing and dynamics.'
+        elif classic:
+            author, era = 'Studio variations', 'Modern'
+        self.over.setText(f'{author.upper()}    /    {era}')
+        self.title.setText(f'{name} in {self.score.tonic}')
+        self.about.setText(description)
+        self.stats.setText(f'{INSTRUMENTS[instrument]}   ·   {len(self.score.decisions)} bars')
+        if self.original:
+            key = (seed, self.form, self.home)
+            if key in self.cache:
+                self.finish_original(self.cache[key])
+                return
+            self.about.setText('Composing with the local 3DO executable… Switch composers to cancel.')
+            self.busy(True)
+            job = self.job = QProcess(self)
+            job.setWorkingDirectory(str(HERE.parent))
+            job.finished.connect(lambda code, status: self.completed(job, key, code))
+            job.errorOccurred.connect(lambda error: self.failed(job, job.errorString())
+                                      if error == QProcess.ProcessError.FailedToStart else None)
+            job.start(str(HERE.parent/'.venv/bin/python'),
+                      ['-m', 'research.original', str(seed), str(self.form)] +
+                      ([] if self.home is None else [str(self.home)]))
+        self.refresh()
+
+    def busy(self, waiting):
+        for widget in (self.play, self.export_button, self.favorite, self.seekbar):
+            widget.setEnabled(not waiting)
+        self.waiting.setVisible(waiting)
+        self.stage.setVisible(not waiting)
+        self.detail.setVisible(not waiting)
+        self.stats.setVisible(not waiting)
+        self.play.setText('Composing…' if waiting else '▶   Play')
+
+    def cancel(self):
+        if self.job:
+            old, self.job = self.job, None
+            old.kill()
+            old.waitForFinished(1000)
+            old.deleteLater()
+            self.busy(False)
+            self.replay = False
+
+    def failed(self, job, error):
+        if self.job is job:
+            self.job = None
+            job.deleteLater()
+            self.busy(False)
+            self.replay = False
+            self.switch('fugato')
+            QMessageBox.warning(self, '3DO composition incomplete',
+                                'Returned to Studio variations.\n'+error[-400:])
+
+    def completed(self, job, key, code):
+        if self.job is not job:
+            return
+        if code:
+            self.failed(job, bytes(job.readAllStandardError()).decode(errors='replace'))
+            return
+        doc = json.loads(bytes(job.readAllStandardOutput()))
+        score = doc['score']
+        score['notes'] = [Note(**n) for n in score['notes']]
+        if len(self.cache) >= 12:
+            del self.cache[next(iter(self.cache))]
+        self.cache[key] = Score(**score)
+        self.job = None
+        job.deleteLater()
+        self.busy(False)
+        self.finish_original(self.cache[key])
+
+    def finish_original(self, score):
+        self.score = score
+        self.title.setText(f'{FORMS[self.form]} in {score.tonic}')
+        self.about.setText('Original ARM note generation with modern playback. The roll groups four beats per bar.')
+        self.stats.setText(f'{INSTRUMENTS[self.patch]}   ·   {len(score.notes)} notes')
+        self.refresh()
+        if self.replay:
+            self.replay = False
+            self.toggle()
+
+    def retime(self):
+        self.stop()
+        self.pcm = None
+        self.refresh()
+
+    def new(self, checked=False, resume=False):
+        play = resume or self.player is not None
+        self.assign(self.seed, (self.seed.value()+1+secrets.randbelow(65535))%65536)
+        self.index = (self.index+1) % 48
+        self.generate(tempo=self.mode=='fugato' and not self.forms.currentIndex(), previous=self.form)
+        if play:
+            if self.job:
+                self.replay = True
+            else:
+                self.toggle()
+
+    @property
+    def seconds(self):
+        return self.score.total*60/(self.bpm.value()*PPQ)
+
+    def refresh(self):
+        self.stage.display(self.score, self.view.currentIndex(), self.fraction)
+        bar = min(len(self.score.decisions)-1, int(self.fraction*len(self.score.decisions)))
+        for widget, text in [(self.detail, f'Bar {bar+1}    /    {self.score.decisions[bar]}'),
+                             (self.elapsed, clock(self.seconds*self.fraction)),
+                             (self.length, clock(self.seconds))]:
+            if text != widget.text():
+                widget.setText(text)
+        if not self.seekbar.isSliderDown():
+            self.assign(self.seekbar, round(10000*self.fraction))
+
+    def slider(self, value):
+        if not self.seekbar.isSliderDown():
+            self.seek(value/10000)
+
+    def seek(self, fraction):
+        playing = self.player is not None
+        self.stop()
+        self.fraction = fraction
+        self.refresh()
+        if playing:
+            self.toggle()
+
+    def sound(self):
+        if self.pcm is None:
+            self.pcm = audio.render(self.score, self.bpm.value(), self.programs)
+        return self.pcm
+
+    def toggle(self):
+        if self.job:
+            return
+        if self.player:
+            self.fraction = min(1, self.player.elapsed()/self.seconds)
+            self.stop()
+            self.refresh()
+            return
+        if self.fraction >= 1:
+            self.fraction = 0
+        try:
+            pcm = self.sound()
+            self.player = audio.Player()
+            self.player.play(pcm, self.fraction*self.seconds)
+        except (OSError, RuntimeError) as exc:
+            self.stop()
+            QMessageBox.warning(self, 'Unable to play', str(exc))
+            return
+        self.play.setText('Ⅱ   Pause')
+        self.timer.start()
+
+    def stop(self):
+        self.timer.stop()
+        if self.player:
+            self.player.close()
+            self.player = None
+        self.play.setText('▶   Play')
+
+    def pulse(self):
+        if not self.player:
+            return
+        elapsed = self.player.elapsed()
+        self.fraction = min(1, elapsed/self.seconds)
+        if elapsed >= len(self.pcm)/(audio.RATE*audio.FRAME):
+            self.stop()
+            if self.queue:
+                self.load_saved(self.queue, play=True)
+                return
+            if self.auto.isChecked():
+                self.new(resume=True)
+                return
+        self.refresh()
+
+    def export(self, kind):
+        self.stop()
+        suffix = '.mid' if kind == 'MIDI' else '.wav'
+        path, _ = QFileDialog.getSaveFileName(self, 'Export '+kind,
+                  f'{self.title.text()} - {self.seed.value()}{suffix}', f'{kind} (*{suffix})')
+        if not path:
+            return
+        if not path.lower().endswith(suffix):
+            path += suffix
+            if Path(path).exists() and QMessageBox.question(self, 'Replace file?', path) != QMessageBox.StandardButton.Yes:
+                return
+        try:
+            if kind=='MIDI':
+                Path(path).write_bytes(midi.encode(self.score, self.bpm.value(), self.programs))
+            else:
+                audio.save_wave(path, self.sound())
+        except (OSError, RuntimeError) as exc:
+            QMessageBox.warning(self,'Unable to export', str(exc))
+
+    def save(self):
+        if self.job:
+            return
+        item = ['arm' if self.original else self.mode, self.seed.value(), self.form, self.patch, self.bpm.value(),
+                self.preset.currentIndex(), self.title.text(), self.home]
+        if item not in self.saved:
+            self.saved.insert(0,item)
+            self.settings.setValue('classics', json.dumps(self.saved))
+        self.classics()
+
+    def classics(self):
+        d = QDialog(self)
+        d.setWindowTitle('Classics')
+        d.resize(570,400)
+        layout = QVBoxLayout(d)
+        entries = QListWidget()
+        layout.addWidget(label('Saved pieces  ·  Double-click to load' if self.saved else 'Use Save to Classics to keep a piece here.'))
+        layout.addWidget(entries)
+        for mode, seed, form, patch, bpm, preset, title, *_ in self.saved:
+            prefix = '3DO   ·   ' if mode == 'arm' else ''
+            entries.addItem(f'{prefix}{title}    ·    {INSTRUMENTS[patch]}    ·    {bpm} bpm    ·    #{seed}')
+        entries.setCurrentRow(0)
+
+        def remove(all_items=False):
+            i = entries.currentRow()
+            if i < 0:
+                return
+            msg = 'Remove every saved piece?' if all_items else 'Remove the selected piece?'
+            if QMessageBox.question(d, 'Classics', msg) == QMessageBox.StandardButton.Yes:
+                if all_items:
+                    self.saved.clear()
+                    entries.clear()
+                else:
+                    self.saved.pop(i)
+                    entries.takeItem(i)
+                self.settings.setValue('classics', json.dumps(self.saved))
+
+        controls = row(layout)
+        controls.addWidget(button('Remove', lambda: remove()))
+        controls.addWidget(button('Clear all', lambda: remove(True)))
+        controls.addStretch()
+        controls.addWidget(button('Close',d.reject))
+        controls.addWidget(button('Play all', lambda: d.done(2)))
+        controls.addWidget(button('Load',d.accept,'primary'))
+        entries.itemDoubleClicked.connect(d.accept)
+        result = d.exec()
+        if result == 2 and self.saved:
+            self.auto.setChecked(False)
+            self.load_saved(self.saved, play=True)
+        elif result == 1 and entries.currentRow() >= 0:
+            self.load_saved([self.saved[entries.currentRow()]])
+
+    def load_saved(self, pieces, play=False):
+        current, *rest = pieces
+        mode, seed, form, patch, bpm, preset, _, *extra = current
+        if mode == 'arm' and not self.disc:
+            QMessageBox.warning(self, 'Classics', 'This piece needs the original 3DO disc.')
+            self.queue.clear()
+            return
+        for widget, value in [(self.seed,seed), (self.forms,form+1),
+                              (self.instrument,patch+1), (self.preset,preset)]:
+            self.assign(widget, value)
+        self.switch(mode, extra[0] if extra else None)
+        self.queue = rest
+        self.bpm.setValue(bpm)
+        if play:
+            if self.job:
+                self.replay = True
+            else:
+                self.toggle()
+
+    def closeEvent(self, event):
+        self.queue.clear()
+        self.cancel()
+        self.stop()
+        super().closeEvent(event)
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv)
+    app.setApplicationName('Partita')
+    app.setDesktopFileName('org.longprogramming.Partita')
+    w = Window()
+    w.show()
+    sys.exit(app.exec())
