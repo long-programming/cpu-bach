@@ -30,6 +30,12 @@ Run `./run` or select **Partita** in KDE after installing the desktop entry. The
 
 Use **Save to Classics** to keep the resolved selection. **Classics** loads, removes or plays saved pieces in order. Changing the generated piece cancels a saved queue. **Continuous play** generates new selections. **Export** saves a format 0 MIDI file or a stereo WAV. Shortcuts are Space for play/pause, Ctrl+N for a new piece and Ctrl+S for Classics.
 
+### KDE system tray
+
+Closing the window hides Partita in the system tray. Music, continuous play and composition keep running. Click the tray icon or launch Partita again to return to the same piece. To stop playback and exit, right-click the icon and select **Quit**. If Plasma groups the icon under hidden items, expand the tray to find it.
+
+On desktops without a system tray, closing the window exits normally. Reopening the existing window from the launcher uses Qt D-Bus on the desktop session.
+
 ## Installation
 
 The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and a General MIDI SoundFont. The tested workstation uses Ubuntu 26.04, Python 3.14 and TimGM6mb. Set `PARTITA_SF2` to another GM SoundFont if `/usr/share/sounds/sf2/default-GM.sf2` is unavailable. The application needs no network service.
@@ -79,6 +85,7 @@ The UI sleeps between events when stopped. It caches the score image, refreshes 
 ```sh
 /usr/bin/python3 -m unittest -v
 /usr/bin/python3 -m tests.desktop
+/usr/bin/python3 -m tests.tray
 # With the local worker configured
 /usr/bin/python3 -m tests.desktop --disc
 .venv/bin/python -m research.verify_forms

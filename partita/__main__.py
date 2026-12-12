@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, Q
 from . import audio, midi
 from .concert import (BANK, PRESETS, FORMS, INSTRUMENTS, MENU, TEMPOS, arrange, concert_choice,
                       defaults, programs)
+from .desktop import Desktop, SERVICE
 from .music import MODES, PPQ, compose, Score, Note
 from .options import Mixer
 from .views import Stage, VIEWS
@@ -460,6 +461,11 @@ class Window(QWidget):
             if self.auto.isChecked():
                 self.new(resume=True)
                 return
+        if self.isVisible():
+            self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
         self.refresh()
 
     def export(self, kind):
@@ -552,17 +558,17 @@ class Window(QWidget):
             else:
                 self.toggle()
 
-    def closeEvent(self, event):
+    def shutdown(self):
         self.queue.clear()
         self.cancel()
         self.stop()
-        super().closeEvent(event)
+        self.settings.sync()
 
 
 if __name__ == '__main__':
     app = QApplication(sys.argv)
     app.setApplicationName('Partita')
-    app.setDesktopFileName('org.longprogramming.Partita')
-    w = Window()
-    w.show()
-    sys.exit(app.exec())
+    app.setDesktopFileName(SERVICE)
+    desktop = Desktop(Window())
+    if desktop.start():
+        sys.exit(app.exec())
