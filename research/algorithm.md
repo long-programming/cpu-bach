@@ -608,7 +608,7 @@ python3 -S -m research.opening 28613 --home 8 --playback --connection --midi ful
 python3 -S -m research.opening 28613 --home 8 --playback --connection --late-at 8 --midi concert.mid
 ```
 
-We first let the independent model and the isolated ARM worker finish the search. They agreed with each other. Both differed from the full game in Opera starting at tick **112** for seed 28613 and tick **164** for seed 21251.
+We first let the independent model and the isolated ARM worker finish the search. They agreed with each other. The middle voice is the first to differ from Opera in both performances. In seed 28613 it changes at tick **109**, three ticks before the upper voice at 112. In seed 21251 it changes at tick **161**, three ticks before the upper voice at 164.
 
 The missing input is **where the player has got to**. After trying a harmonic path and its voicing, the composer reads the player at `0x23470`. If it has tried at least eight paths and the first score slot holds a viable result, it can stop looking. The player must be active and strictly past `(start unit − 12) × ticks per unit` for this passage. Another setting uses 20 units of lead. The current candidate still counts. The stop flag prevents the next one.
 

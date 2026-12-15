@@ -66,6 +66,15 @@ class ConnectionTest(unittest.TestCase):
                 if late:
                     full = opening(case["seed"], case["home"], connection=True)
                     self.assertNotEqual(full.scores, q.scores)
+                    # Scan across voices before moving to the next tick.
+                    first = next(
+                        i
+                        for i, (before, after) in enumerate(
+                            zip(zip(*full.opening), zip(*q.opening), strict=True)
+                        )
+                        if before != after
+                    )
+                    self.assertEqual(first, {21251: 161, 28613: 109}[case["seed"]])
 
     def test_no_cutoff_before_eight_paths(self):
         early = opening(28613, 8, connection=True, late_at=1)
