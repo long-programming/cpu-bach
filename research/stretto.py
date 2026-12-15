@@ -5,7 +5,7 @@ from dataclasses import replace
 from .bass import reread_subject
 from .connection import constraints
 from .development import Development
-from .episode import trade
+from .episode import Carry, trade
 from .imitation import fit_paths
 from .patterned import outline
 from .progression import preferences
@@ -125,4 +125,8 @@ def stretto(f, x, previous):
         tuple(trials),
         ok,
         tuple(path.score for path in paths),
+        # A final leap can place one more bass note beyond the shared attack.
+        carry=Carry(
+            tuple(tuple(max(0, n) for n in row[6 * f.width + 1 :]) for row in winner.path.rows)
+        ),
     )

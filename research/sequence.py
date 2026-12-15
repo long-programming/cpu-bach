@@ -50,7 +50,11 @@ def outline_pair(f, third, destination, src, *, closing=False, carry=None):
         stop = 2 * w - int(middle == -1)
         # A restored variation can supply all three parts. Only the
         # middle part can retain its pitch at the final boundary.
-        voices = (0, 1, 3) if carry.indices else (0,)
+        voices = (
+            (0, 1, 3)
+            if carry.indices or f.enabled and len(carry.tails) > 3 and any(carry.tails[3])
+            else (0,)
+        )
         for v in voices:
             for i, pitch in enumerate(carry.tails[v][: 2 * w if v == 1 else stop], 1):
                 if pitch or (carry.indices and third.grid[v][-1] <= 0):
@@ -527,7 +531,7 @@ class Modulation:
     carry: Carry | None = None
 
 
-def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
+def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None, earlier_mask=None):
     """Trade phrases into the new key, or stay there after the return."""
     from .bass import assemble
     from .relay import choose, weave
@@ -568,6 +572,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
         closing=closing,
         carry=carry,
     )
+    if earlier_mask:
+        first.marks[0] |= d.part.marks[-1]
     attempts = len(trials)
     fills = {}
     if ok:
@@ -603,6 +609,7 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
             same_key=open_ending,
             closing=closing,
             new_key=new_key,
+            short=earlier_mask is not None and not closing,
         )
         # Without a fresh voicing the last failed model supplied the weights.
         fill_model = (
@@ -629,6 +636,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
             masks[1][1] = d.carry.middle_rhythms[1]
         if same_key and not closing and (new_key is None or p.chords[-1] != destination):
             p.goal = p.target = -1
+        if earlier_mask:
+            p.earlier = earlier_mask(p.offset + p.span)
         p, filled = bass_line(p, plan(f.seed, f.home).mask)
         record(p, filled)
         if not filled:

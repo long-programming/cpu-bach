@@ -1,4 +1,4 @@
-"""Generate fugue prefixes through the stretto, with standard Python."""
+"""Generate fugue prefixes through the exchange after the stretto, with standard Python."""
 
 import argparse
 import json
@@ -28,9 +28,13 @@ def generate(
     modulation=False,
     arrival=False,
     stretto=False,
+    closing_exchange=False,
     episode_late_at=None,
 ):
-    if stretto:
+    if closing_exchange:
+        stage = "closing_exchange"
+        middle = connection = False
+    elif stretto:
         stage = "stretto"
         middle = connection = False
     elif arrival:
@@ -110,6 +114,7 @@ def generate(
         or modulation
         or arrival
         or stretto
+        or closing_exchange
     ):
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
@@ -191,6 +196,11 @@ def main(worker, description):
     parser.add_argument(
         "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
     )
+    parser.add_argument(
+        "--closing-exchange",
+        action="store_true",
+        help="include the exchange after the stretto and its optional cadence",
+    )
     args = parser.parse_args()
     if (
         sum(
@@ -206,11 +216,14 @@ def main(worker, description):
                 args.modulation,
                 args.arrival,
                 args.stretto,
+                args.closing_exchange,
             )
         )
         > 1
     ):
         parser.error("Choose a single checkpoint")
+    if args.closing_exchange:
+        worker = partial(worker, closing_exchange=True)
     if args.stretto:
         worker = partial(worker, stretto=True)
     if args.arrival:

@@ -1,0 +1,16 @@
+{
+  "abandoned": 0,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 1904,
+  "routes": {
+    "exchange": 1971,
+    "exchange + compressed": 1301,
+    "exchange + ordinary": 675,
+    "relay": 76,
+    "relay + compressed": 40,
+    "relay + ordinary": 33
+  },
+  "searches": 38124,
+  "sha256": "1a1b1b8b5764979900f6a5c0552c97c59831694c6d714d9ff02eab8bba1189ac"
+}

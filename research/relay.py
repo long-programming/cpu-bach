@@ -33,22 +33,44 @@ def subject_outline(f, x, t, rows, src):
 
 
 def rank(
-    f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None, origin=None
+    f,
+    x,
+    t,
+    rows,
+    src,
+    sign,
+    destination,
+    minor,
+    *,
+    same_key=False,
+    closing=None,
+    origin=None,
+    short=False,
 ):
-    """Fit the same two-unit outline three times across a modulation."""
+    """Fit a two-unit outline twice or three times across a modulation."""
     w = f.width
     seq, extra, opening = subject_outline(f, x, t, rows, src)
     steps, leaps = [tuple(x * sign if abs(x) < 99 else x for x in ls) for ls in (seq, extra)]
     delta = sum(x for x in steps + leaps if abs(x) < 99)
     opening *= sign
-    nil = (99,) * 7
+    span = 4 if short else 6
+    nil = (99,) * (span + 1)
 
     def pattern(values, adjust=False):
         a, b, c = values[:3]
         if adjust and abs(opening) > 1:
             b -= opening
+        if short:
+            return values[:3] + (99, 99), (99, 99, a, b, c), nil, nil
         return values[:3] + (99, a, b, c), (99, 99, a, b, c, 99, 99), nil, nil
 
+    offset = 6 + int(3 * delta / 4)
+    groups = ((0, -1, 1, -1, 0, -1, 1), (-1, -1, 0, -1, 1, -1, -1), (-1,) * 7, (-1,) * 7)
+    entries = ((0, 0, 0), (0, 2, 1), (1, 2, 2), (1, 4, 3))
+    if short:
+        groups = ((0, -1, 1, -1, -1), (-1, -1, 0, -1, 1), (-1,) * 5, (-1,) * 5)
+    else:
+        entries += ((0, 4, 0), (0, 6, 1))
     context = Passage(
         width=w,
         key=destination,
@@ -56,12 +78,12 @@ def rank(
         chords=(),
         keys=(),
         registers=REGISTERS,
-        offsets=(6 + int(3 * delta / 4), 6, 0, 6),
+        offsets=(6, offset, 0, 6) if short else (offset, 6, 0, 6),
         steps=pattern(steps, True),
         second=pattern(leaps),
-        groups=((0, -1, 1, -1, 0, -1, 1), (-1, -1, 0, -1, 1, -1, -1), (-1,) * 7, (-1,) * 7),
+        groups=groups,
         opening=(opening, opening),
-        entries=((0, 0, 0), (0, 2, 1), (1, 2, 2), (1, 4, 3), (0, 4, 0), (0, 6, 1)),
+        entries=entries,
         distance_cost=8,
         doubling_cost=8,
         contour_weight=8,
@@ -74,11 +96,11 @@ def rank(
         f,
         home=destination,
         weights=preferences(f.rng, 258, 7),
-        span=6,
+        span=span,
         goal=-1 if same_key and not closing else destination & 32,
-        chords=[closing.part.chords[-1] if closing else origin] + [-1] * 6,
+        chords=[closing.part.chords[-1] if closing else origin] + [-1] * span,
     )
-    grid = [[x[-1]] + [0] * (7 * w - 1) for x in rows]
+    grid = [[x[-1]] + [0] * ((span + 1) * w - 1) for x in rows]
     if closing and closing.carry:
         from .connection import constraints
 
@@ -98,6 +120,7 @@ def choose(
     initial_preferences=None,
     same_key=False,
     closing=False,
+    short=False,
     new_key=None,
 ):
     """Rank variations by how many strict imitations survive, then by score."""
@@ -117,6 +140,7 @@ def choose(
         minor,
         same_key=same_key,
         closing=d if closing else None,
+        short=short,
         origin=d.part.local_keys[-1] if new_key is not None else None,
     )
     if not paths and closing and d.carry:
@@ -128,8 +152,10 @@ def choose(
         index = x.link.indices[0]
     if x.link and not same_key:
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
-    if new_key is not None and not closing:
+    if new_key is not None and not closing and not short:
         index = d.part.indices[f.span] if len(d.part.indices) > f.span else -1
+    if short:
+        index = -1
     previous = d.part if same_key or new_key is not None or not f.voice else d.variation
     drafts = [
         trade(
@@ -138,7 +164,7 @@ def choose(
             sign,
             src,
             opening,
-            (0, 1, 0),
+            (0, 1) if short else (0, 1, 0),
             rows,
             d.masks[0][-2] if same_key or new_key is not None else previous.rhythms[-2],
             d.part.marks[-1],
@@ -150,7 +176,7 @@ def choose(
         for i, path in enumerate(paths)
     ]
     winner = max(drafts, key=lambda d: d.merit)
-    winner.readings = 3 * len(paths)
+    winner.readings = (2 if short else 3) * len(paths)
     return winner
 
 
@@ -209,7 +235,7 @@ def weave(
         else:
             parts = [(1, 0, span)]
     else:
-        parts = [] if bass_only else [(0, 2, 2), (1, 4, 2)]
+        parts = [] if bass_only else [(0, 2, 2)] if span == 4 else [(0, 2, 2), (1, 4, 2)]
     # The simultaneous search uses the keys at the beginning of the score.
     initial_keys = [f.home] * f.span
     if x.link:

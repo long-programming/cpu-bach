@@ -14,11 +14,11 @@ from .sequence import near_register
 from .subject import run_phrase
 
 
-def cadence(f, x, t, d, first, episode, inspect=None):
+def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
     """Close in the local key, writing the bass first, then middle and top."""
     last = episode.part
     home, w, rng = last.home, f.width, f.rng
-    if last.chords[-1] == home:
+    if earlier_mask is None and last.chords[-1] == home:
         return Development(None, episode.masks, episode.opening, "skip", (), True)
     mask = plan(f.seed).mask
     rapid = w == 4 and mask & 8
@@ -28,9 +28,13 @@ def cadence(f, x, t, d, first, episode, inspect=None):
     # indices transposed. Longer openings can reach the first modulation.
     unit, voice = divmod(start + n - 2 + 12, 4)
     earlier = (
-        prior_mask(f, x, t, d, unit, voice)
-        if unit < first.part.offset
-        else first.masks[voice][unit - first.part.offset]
+        earlier_mask(start + n)
+        if earlier_mask
+        else (
+            prior_mask(f, x, t, d, unit, voice)
+            if unit < first.part.offset
+            else first.masks[voice][unit - first.part.offset]
+        )
     )
     grid = [[row[-1]] + [0] * (w * n) for row in episode.opening]
     for row in grid:

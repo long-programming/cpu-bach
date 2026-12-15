@@ -45,6 +45,7 @@ def compile_probe(directory, *, stage="cadence"):
             "bass_return": (),
             "modulation": (),
             "stretto": (),
+            "closing_exchange": ("10154",),
         }
         for label in exits[stage]:
             anchor = f"L_{label}:"
@@ -151,6 +152,8 @@ def next_attack(case, rows, state, *, stage):
             end = 0x10000
         if stage == "stretto":
             end = 0x10094
+        if stage == "closing_exchange":
+            end = 0x10154
         advance(0x1127C, end)
         check(rows, state)
         draws = 0
@@ -165,12 +168,14 @@ def next_attack(case, rows, state, *, stage):
         m.ctl_flush_tb()
         m.emu_start(
             end,
-            {0xFFC4: 0x10000, 0x10000: 0x10154, 0x10094: 0x10154}.get(end, 0xFFC4),
+            {0xFFC4: 0x10000, 0x10000: 0x10154, 0x10094: 0x10154, 0x10154: 0x10210}.get(
+                end, 0xFFC4
+            ),
             timeout=30_000_000,
         )
         if draws != case["later_draws"] + 1:
             raise AssertionError("Missing random call")
-        if end in (0xFFC4, 0x10000, 0x10094):
+        if end in (0xFFC4, 0x10000, 0x10094, 0x10154):
             rows = tuple(
                 row[:-1] + (note,) for row, note in zip(rows, case["boundary"], strict=True)
             )
@@ -217,7 +222,14 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
-    if stage in ("response", "resolution", "bass_return", "modulation", "stretto"):
+    if stage in (
+        "response",
+        "resolution",
+        "bass_return",
+        "modulation",
+        "stretto",
+        "closing_exchange",
+    ):
         summary["route"] = run.last.route
     if case is not None:
         for name, value in summary.items():
@@ -232,7 +244,7 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
             from .verify_development import verify
 
             verify(seed, home=home, playback=True, instrument=instrument, resolution=True)
-        elif stage in ("bass_return", "modulation", "stretto"):
+        elif stage in ("bass_return", "modulation", "stretto", "closing_exchange"):
             from .verify_development import verify
 
             verify(seed, home=home, playback=True, instrument=instrument, **{stage: True})
@@ -328,6 +340,13 @@ def main():
         const="stretto",
         dest="stage",
         help="check the overlapping entries against the strings frame at unit 90",
+    )
+    mode.add_argument(
+        "--closing-exchange",
+        action="store_const",
+        const="closing_exchange",
+        dest="stage",
+        help="check the cadence in the strings frame at unit 98",
     )
     args = cli.parse_args()
     if args.instruments:

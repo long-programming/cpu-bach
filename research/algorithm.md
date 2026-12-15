@@ -14,7 +14,7 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). The independent reconstruction continues through the [first modulation](sequence.py), the [return of the subject in the new key](restatement.py), the [following episode](development.py), the [connection](connection.py), the [middle-voice entry](restatement.py), the [next episode](#when-the-bass-changes-first), its [cadence](cadence.py), the [next statement of the subject](#turning-the-subject-upside-down), [its answer](#when-the-answer-has-to-wait), [the return to the local tonic](#two-performances-meet-at-unit-70), [the bass entry](#when-the-bass-remembers-the-inversion) and [the next change of key](#five-exchanges-on-the-way-to-c-minor), including [the approach to the tonic](#does-the-music-need-a-bridge) and [the overlapping entries](#three-entrances-in-six-units). The [offline run](stretto-validation.json) and [player startup run](stretto-playback-validation.json) each cover 4,096 seeds. Comparing the running game in Opera with both workers revealed how [the concert instrument](#can-an-instrument-change-the-notes) and playback itself can change the notes. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). The independent reconstruction continues through the [first modulation](sequence.py), the [return of the subject in the new key](restatement.py), the [following episode](development.py), the [connection](connection.py), the [middle-voice entry](restatement.py), the [next episode](#when-the-bass-changes-first), its [cadence](cadence.py), the [next statement of the subject](#turning-the-subject-upside-down), [its answer](#when-the-answer-has-to-wait), [the return to the local tonic](#two-performances-meet-at-unit-70), [the bass entry](#when-the-bass-remembers-the-inversion) and [the next change of key](#five-exchanges-on-the-way-to-c-minor), including [the approach to the tonic](#does-the-music-need-a-bridge), [the overlapping entries](#three-entrances-in-six-units) and [the next cadence](#two-ways-to-close-the-exchange). The [offline run](closing-exchange-validation.json) and [player startup run](closing-exchange-playback-validation.json) each cover 4,096 seeds. Comparing the running game in Opera with both workers revealed how [the concert instrument](#can-an-instrument-change-the-notes) and playback itself can change the notes. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -850,7 +850,9 @@ After the bass entry, listen for a short figure that moves back and forth betwee
 | 80 | Middle | E♭ F G E♭ D E♭ | C minor |
 | 82 | Upper | F A♭ B♭ G F G | C minor |
 
-[Listen to seed 52127, with the exchange at 0:49](https://long-programming.github.io/cpu-bach/examples/Fugue-52127-exchange.mp3) · [Download MIDI](https://long-programming.github.io/cpu-bach/examples/Fugue-52127-exchange.mid)
+<a id="modulation"></a>
+
+[Listen to seed 52127, with the exchange at 0:49](https://long-programming.github.io/cpu-bach/examples/Fugue-52127-cadence.mp3) · [Download MIDI](https://long-programming.github.io/cpu-bach/examples/Fugue-52127-cadence.mid)
 
 The harmony anticipates the change. The C minor triad at unit **77** can still be heard as iii in A♭ major. At **78** the [sequence](sequence.py) starts using the new scale. The bass takes D, G and C into the last chord. To hear the passage in context, run `python3 -S -m research.opening 52127 --home 3 --scoring strings --playback --modulation --midi exchange.mid`. Strings determines the writing. The preview plays it on harpsichord.
 
@@ -908,6 +910,31 @@ python3 -S -m research.opening 52127 --home 3 --scoring strings --playback --str
 Two [regression cases](../tests/test_stretto.py) show why checking only the newest notes is insufficient. In seed **76**, rereading the opening for the short bass entry lowers a G♯ to G back in the first phrase. In seed **1480**, a retry holds a middle note from an unfinished line. Leaving that hold out changes the upper part of a discarded draft and the random state, even though the winning notes still agree.
 
 Through `0x10094`, the [offline](stretto-validation.json) and [startup](stretto-playback-validation.json) checks matched all **8,192 prefixes** against the original worker, including **111,869** melody trials of which **21,814** were interrupted. These runs cover seeds 0–4,095 twice with the player clock idle. The live frame is a separate check.
+
+### Two ways to close the exchange
+
+[Play the harpsichord example](#modulation). At **0:56** the stretto begins. At **1:00** the two upper parts start trading a figure again. At **1:04** a G major chord turns into G7, then resolves to C minor. The composer chose to give that cadence its own two units before writing any of the exchange.
+
+```sh
+python3 -S -m research.opening 52127 --home 3 --scoring strings --playback --closing-exchange --midi cadence.mid
+```
+
+The [controller](after_stretto.py) draws once. It can require the exchange to reach the tonic itself, or leave the ending open and call the [cadence routine](cadence.py) afterwards. When the sequence fails, the [fallback](relay.py) has room for three entrances in the first case and only two in the second.
+
+| How the passage closes | Offline | With player startup |
+|---|---:|---:|
+| Exchange reaches the tonic | 1,991 | 1,971 |
+| Six-unit fallback reaches the tonic | 76 | 76 |
+| Exchange and ordinary cadence | 693 | 675 |
+| Short fallback and ordinary cadence | 31 | 33 |
+| Exchange and compressed cadence | 1,267 | 1,301 |
+| Short fallback and compressed cadence | 38 | 40 |
+
+**A note beyond the boundary.** In seed **0** the bass lands on C at the end of the stretto. Its winning voicing has already placed an E one tick beyond that C. It constrains the upper voice’s next trial even though the finished bass plays a different line. The winning voicing predicted an extra attack in **3,361** of the 8,192 comparisons and none in the rest. The [tests](../tests/test_closing_exchange.py) also cover seed **1714**, where copying a rhythm index out of the preceding phrase would change a missing index into a zero.
+
+**What agrees with Opera?** The [Strings frame at unit 98](opera-closing-exchanges.json) matches the independent score and local C translation across **1,180 pitch positions**. The [ARM check](verify_audition.py) advances nine more random draws from the worker’s stopping point to match the frame, with all these pitches unchanged. The recording uses the independent score with a modern harpsichord sound.
+
+Through `0x10154` the [offline](closing-exchange-validation.json) and [startup](closing-exchange-playback-validation.json) comparisons against the original worker matched **76,052 melody trials**, including **3,683 interruptions**. These totals cover the new passage for the same 4,096 seeds in each setting.
 
 ### Which seed is playing?
 
@@ -1126,6 +1153,7 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [Episode after the second exposition](development.py) | [Offline](modulation-validation.json) and [player startup](modulation-playback-validation.json), seeds 0–4,095 | Six routes, including recovery from an empty search. [Opera at unit 84](opera-modulations.json) agrees through the shared attack. |
 | [Connection to the next tonic](connection.py) | [Offline](arrival-validation.json) and [player startup](arrival-playback-validation.json), seeds 0–4,095 | Matched all four routes, including 3,398 immediate arrivals with no extra draws. |
 | [Overlapping entries](stretto.py) | [Offline](stretto-validation.json) and [player startup](stretto-playback-validation.json), seeds 0–4,095 | Matched all 111,869 melody trials. The [Strings performance](opera-strettos.json) also agrees through unit 90. |
+| [Exchange after the stretto](after_stretto.py) | [Offline](closing-exchange-validation.json) and [player startup](closing-exchange-playback-validation.json), seeds 0–4,095 | Matched all six routes and the [Strings frame](opera-closing-exchanges.json) through unit 98. |
 | [Instrument comparison](verify_audition.py) | [Four seeds × twelve settings](scoring-validation.json) and [two Opera performances](opera-cadences.json) | The upper line depends on the instrument. The live examples match through unit 58. |
 | [Playback timing](verify_timing.py) | [Six Opera performances](opera-openings.json) | Four agree with the idle clock. Two require an early stop. The next ARM call accounts for the shared note in all six. |
 | [Player startup](performance.py) | [4,096 seeds](playback-validation.json) with the ARM draw loop and [six concert openings](opera-openings.json) in Opera | All seventeen choices and the four pitch rows matched through the first transposed return. |
@@ -1154,6 +1182,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition and the stretto at the next tonic. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition, the stretto at the next tonic and the exchange that follows. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
-Next, trace the exchange after the stretto and its optional cadence. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+Next, trace the additional exposition for four-unit subjects. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

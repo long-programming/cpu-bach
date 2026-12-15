@@ -36,6 +36,7 @@ STAGES = (
     "modulation",
     "arrival",
     "stretto",
+    "closing_exchange",
 )
 
 
@@ -106,7 +107,13 @@ def passages(f, x, t, d, late_at, episode_late_at):
     yield arrival
     from .stretto import stretto
 
-    yield stretto(f, x, modulation if arrival.part is None else arrival)
+    overlap = stretto(f, x, modulation if arrival.part is None else arrival)
+    yield overlap
+    from .after_stretto import after_stretto
+
+    yield after_stretto(
+        f, x, t, d, overlap, (q, h, episode, link, entry, continuation, close, second)
+    )
 
 
 def compose_through(
@@ -149,6 +156,7 @@ def opening(
     modulation=False,
     arrival=False,
     stretto=False,
+    closing_exchange=False,
     instrument=None,
     episode_late_at=None,
 ):
@@ -168,6 +176,7 @@ def opening(
             modulation,
             arrival,
             stretto,
+            closing_exchange,
         ),
         STAGES[2:],
         strict=True,

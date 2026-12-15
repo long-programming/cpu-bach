@@ -138,6 +138,11 @@ def main():
     mode.add_argument(
         "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
     )
+    mode.add_argument(
+        "--closing-exchange",
+        action="store_true",
+        help="include the exchange after the stretto and its optional cadence",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,

@@ -30,6 +30,7 @@ def compare(
     modulation=False,
     arrival=False,
     stretto=False,
+    closing_exchange=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -58,6 +59,7 @@ def compare(
         modulation=modulation,
         arrival=arrival,
         stretto=stretto,
+        closing_exchange=closing_exchange,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -103,6 +105,7 @@ def compare(
         or modulation
         or arrival
         or stretto
+        or closing_exchange
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -184,6 +187,11 @@ def main():
     cli.add_argument(
         "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
     )
+    cli.add_argument(
+        "--closing-exchange",
+        action="store_true",
+        help="include the exchange after the stretto and its optional cadence",
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
         not (
@@ -196,6 +204,7 @@ def main():
             or args.modulation
             or args.arrival
             or args.stretto
+            or args.closing_exchange
         )
         or args.episode_late_at < 1
     ):
@@ -216,6 +225,7 @@ def main():
             args.modulation,
             args.arrival,
             args.stretto,
+            args.closing_exchange,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -231,6 +241,7 @@ def main():
             or args.modulation
             or args.arrival
             or args.stretto
+            or args.closing_exchange
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -250,6 +261,7 @@ def main():
                 modulation=args.modulation,
                 arrival=args.arrival,
                 stretto=args.stretto,
+                closing_exchange=args.closing_exchange,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

@@ -1,4 +1,4 @@
-"""Check the complete fugue prefix through the episode after the transposed return against the US worker."""
+"""Check the complete fugue prefix through the exchange after the stretto against the US worker."""
 
 import struct
 
@@ -46,6 +46,7 @@ def verify(
     modulation=False,
     arrival=False,
     stretto=False,
+    closing_exchange=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
@@ -61,6 +62,7 @@ def verify(
             or modulation
             or arrival
             or stretto
+            or closing_exchange
         )
         and playback
     ):
@@ -76,6 +78,7 @@ def verify(
             or modulation
             or arrival
             or stretto
+            or closing_exchange
         )
         and playback
         and episode_late_at > 0
@@ -93,6 +96,7 @@ def verify(
         or modulation
         or arrival
         or stretto
+        or closing_exchange
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -112,6 +116,7 @@ def verify(
         modulation=modulation,
         arrival=arrival,
         stretto=stretto,
+        closing_exchange=closing_exchange,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -153,6 +158,10 @@ def verify(
         connection = middle = False
         begins = (0x10064,)
         ends = (0x10094,)
+    if closing_exchange:
+        connection = middle = False
+        begins = (0x10094,)
+        ends = (0x10154,)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
@@ -192,6 +201,8 @@ def verify(
         elif pc == 0x12618:
             stack = m.reg_read(UC_ARM_REG_SP)
             bass_model = "inversion" if read(stack + 4)[0] == 17 else "subject"
+        elif pc == 0x419C:
+            sources.append(pc)
         elif pc == 0x23F84:
             if connection and not routes:
                 sources.append(m.reg_read(UC_ARM_REG_R1))
@@ -247,10 +258,16 @@ def verify(
                 or modulation
                 or arrival
                 or stretto
+                or closing_exchange
             ):
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
-            if stretto:
+            if closing_exchange:
+                route = routes[-1]
+                if 0x419C in sources:
+                    route += " + compressed" if trials[-1][1] == 4 else " + ordinary"
+                check("route", route)
+            elif stretto:
                 check("route", "stretto")
             elif bass_return:
                 check("route", bass_model)
@@ -356,6 +373,8 @@ def verify(
         for pc in (0xFE48, 0xE114, 0xFEAC, 0xFED8, 0xFEFC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
+    if closing_exchange:
+        m.hook_add(UC_HOOK_CODE, capture, begin=0x419C, end=0x419C)
     if response or resolution or bass_return:
         m.hook_add(UC_HOOK_CODE, capture, begin=0xFF5C, end=0xFF5C)
     if bass_return:
@@ -389,6 +408,7 @@ def attempt(
     modulation=False,
     arrival=False,
     stretto=False,
+    closing_exchange=False,
 ):
     try:
         return verify(
@@ -405,6 +425,7 @@ def attempt(
             modulation=modulation,
             arrival=arrival,
             stretto=stretto,
+            closing_exchange=closing_exchange,
         )
     except Exception as exc:
         return seed, repr(exc)
