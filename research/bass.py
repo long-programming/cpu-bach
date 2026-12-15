@@ -188,6 +188,31 @@ def trio(f, x):
     return t, Trio(variation, part, strict, filled, before, middle)
 
 
+def reread_subject(f, opening, source, n, readings):
+    """Ranked imitations can respell the subject and extend ties beyond it."""
+    earlier = list(map(list, opening))
+    for _ in range(readings):
+        initial = tuple(
+            tuple(row[source * f.width : (source + n) * f.width + 1]) for row in earlier[:2]
+        )
+        revisit(
+            earlier,
+            f.voice,
+            source,
+            n,
+            f.width,
+            f.chords[source:],
+            (f.home,) * (n + 1),
+            f.marks[source],
+            f.home,
+        )
+        if initial == tuple(
+            tuple(row[source * f.width : (source + n) * f.width + 1]) for row in earlier[:2]
+        ):
+            break
+    return tuple(map(tuple, earlier))
+
+
 def revisit(rows, voice, start, n, w, chords, keys, marks, prior):
     """Re-read the motif in place (0x4dc54), including its last partial unit.
 
@@ -230,7 +255,7 @@ def revisit(rows, voice, start, n, w, chords, keys, marks, prior):
             w,
             key,
             strengths,
-            tuple(r[lo - 1] for r in rows[:2]),
+            tuple(r[lo - 1] if lo else -1 for r in rows[:2]),
             tuple(chords[n + 1 :]),
             keys=keys,
             skip_first=tuple(i for i in (0, 1) if key != prior and strengths[i] < 4),

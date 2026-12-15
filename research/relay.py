@@ -13,7 +13,7 @@ from .subject import REGISTERS
 from .voicing import Passage
 
 
-def rank(f, x, t, rows, src, sign, destination, minor):
+def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False):
     """Fit the same two-unit outline three times across a modulation."""
     n, w = f.span, f.width
     line = rows[f.voice][src * w :]
@@ -60,30 +60,33 @@ def rank(f, x, t, rows, src, sign, destination, minor):
         preserve=False,
         ascending=False,
     )
+    origin = destination if same_key else f.home
     g = replace(
         f,
         home=destination,
         weights=preferences(f.rng, 258, 7),
         span=6,
-        goal=destination & 32,
-        chords=[f.home] + [-1] * 6,
+        goal=-1 if same_key else destination & 32,
+        chords=[origin] + [-1] * 6,
     )
     grid = [[x[-1]] + [0] * (7 * w - 1) for x in rows]
-    return fit_paths(g, context, grid, f.home, secondary=True), opening
+    return fit_paths(g, context, grid, origin, secondary=True), opening
 
 
-def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None):
+def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None, same_key=False):
     """Rank variations by how many strict imitations survive, then by score."""
-    rows = assemble(f, x, t, d)
+    rows = d.opening if same_key else assemble(f, x, t, d)
     destination = plan(f.seed, f.home).keys[1]
     src = motif(f) if t.source is None else t.source
     sign = f.rng.draw(2) * 2 - 1
     f.rng.draw(2)
-    paths, opening = rank(f, x, t, rows, src, sign, destination, minor)
+    paths, opening = rank(f, x, t, rows, src, sign, destination, minor, same_key=same_key)
     index = -1
-    if x.link:
+    if x.link and same_key:
+        index = x.link.indices[0]
+    if x.link and not same_key:
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
-    previous = d.variation if f.voice else d.part
+    previous = d.part if same_key or not f.voice else d.variation
     drafts = [
         trade(
             f,
@@ -93,7 +96,7 @@ def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None):
             opening,
             (0, 1, 0),
             rows,
-            previous.rhythms[-2],
+            d.masks[0][-2] if same_key else previous.rhythms[-2],
             d.part.marks[-1],
             first_index=index,
             destination=destination,
@@ -107,13 +110,19 @@ def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None):
     return winner
 
 
-def weave(f, x, d, draft, inspect=None):
-    """Complete the two later upper entries, then fill the bass across all six units."""
+def weave(f, x, d, draft, inspect=None, *, same_key=False, length=None, extra=(), following=()):
+    """Complete the counterpoint, then write the bass.
+
+    The six-unit relay leaves two holes between entrances. The later
+    sequences alternate at a fixed length, or carry a single line all
+    the way through (length zero). Their bass has a regular pulse.
+    """
     from .accompaniment import fill_line
     from .counterpoint import Texture, arrange
     from .harmony import chord_role
     from .review import inflect_parts
     from .sequence import near_register
+    from .subject import run_phrase
 
     setup = plan(f.seed, f.home)
     dest = setup.keys[1]
@@ -122,43 +131,70 @@ def weave(f, x, d, draft, inspect=None):
     w = f.width
     keys = path.labels
     marks = draft.marks
-    rhythm = draft.rhythms + [[0] * 7, [1] + [0] * 6]
+    span = len(keys) - 1
+    rhythm = draft.rhythms + [[0] * (span + 1), [1] + [0] * span]
+    if length is not None:
+        if length:
+            parts = [(1 - (i // length) % 2, i, length) for i in range(0, span, length)]
+        else:
+            parts = [(1, 0, span)]
+    else:
+        parts = [(0, 2, 2), (1, 4, 2)]
     # The simultaneous search uses the keys at the beginning of the score.
     initial_keys = [f.home] * f.span
     if x.link:
         initial_keys.extend([x.link.home] * 2)
     initial_keys.extend(x.partner.local_keys or [x.partner.home] * (f.span + 1))
+
+    for i, row in enumerate(grid if length is not None else ()):
+        if extra and i == 0:
+            row.extend(extra)
+        if row[0] > 0 and not row[1]:
+            row[1] = -1
+        if not row[0] and i == 1:
+            row[1:w] = [-1] * (w - 1)
     minor = draft.minor
-    for v, u, n in ((0, 2, 2), (1, 4, 2), (3, 0, 6)):
+    for v, u, n in parts + [(3, 0, span)]:
         lo = u * w
         hi = lo + n * w
         chords = path.chords[u : u + n + 1]
         saved = grid[v][hi]
-        voices = []
-        for i in (0, 1, 3):
-            pitches = []
-            for tick in range(lo, hi + 1, w):
-                pitches.append(next((a for a in grid[i][tick : tick + w] if a > 0), grid[i][tick]))
-            if pitches[0] <= 0:
-                if i == 1:
-                    top = voices[0][0]
-                    pitches[0] = next(a for a in range(top - 1, 0, -1) if chord_role(a, chords[0]))
-                else:
-                    pitches[0] = near_register(dest & 15, i)
-            voices.append(pitches)
-        preferences(f.rng, 11, 7)
-        texture = Texture(chords, tuple(initial_keys[: n + 1]), (48, 40, 24), 11, minor)
-        if inspect:
-            inspect("arrange", texture, voices)
-        placed = arrange(texture, voices)
-        if placed:
-            for j, pitch in enumerate(voices[min(v, 2)]):
-                if pitch > 0 and grid[v][lo + j * w] <= 0:
-                    grid[v][lo + j * w] = pitch
-            for i, row in enumerate(grid):
-                for tick in range(lo, hi + 1):
-                    if row[tick] > 0:
-                        rhythm[i][tick // w] |= 1 << (tick % w)
+        bass = length is not None and v == 3
+        if not bass:
+            voices = []
+            for i in (0, 1, 3):
+                pitches = []
+                for tick in range(lo, hi + 1, w):
+                    pitches.append(
+                        next(
+                            (a for a in grid[i][tick : tick + w] if a > 0),
+                            grid[i][min(tick + w - 1, len(grid[i]) - 1)]
+                            if length is not None
+                            else grid[i][tick],
+                        )
+                    )
+                if pitches[0] <= 0:
+                    if i == 1:
+                        top = voices[0][0]
+                        pitches[0] = next(
+                            a for a in range(top - 1, 0, -1) if chord_role(a, chords[0])
+                        )
+                    else:
+                        pitches[0] = near_register(dest & 15, i)
+                voices.append(pitches)
+            preferences(f.rng, 11, 7)
+            texture = Texture(chords, tuple(initial_keys[: n + 1]), (48, 40, 24), 11, minor)
+            if inspect:
+                inspect("arrange", texture, voices)
+            placed = arrange(texture, voices)
+            if placed:
+                for j, pitch in enumerate(voices[min(v, 2)]):
+                    if pitch > 0 and grid[v][lo + j * w] <= 0:
+                        grid[v][lo + j * w] = pitch
+                for i, row in enumerate(grid):
+                    for tick in range(lo, hi + 1):
+                        if row[tick] > 0:
+                            rhythm[i][tick // w] |= 1 << (tick % w)
         h = replace(
             f,
             voice=v,
@@ -179,43 +215,71 @@ def weave(f, x, d, draft, inspect=None):
             neighbour=0,
             options=1,
             terminal_flags=1,
-            last_mask=0,
+            last_mask=(1 << w) if length is not None else 0,
             moves=dict.fromkeys(range(n * w + 1), 0),
             recenter=True,
-            contour_weight=8,
+            include_start=bool(u and not grid[v][lo - 1]),
+            contour_weight=32 if length is not None else 8,
             restricted=2,
             density=6,
             bias=4,
         )
+        if bass:
+            h.options = 2
+            h.restricted = 14
+            h.density = h.bias = 0
+            h.rhythms = [17 if setup.mask == 25 else 5] * n + [1]
         if inspect:
             inspect("fill", h, None)
-        h, ok = fill_line(h, setup.mask)
+        if bass:
+            h, decs = run_phrase(h)
+            ok = decs[-1].accepted
+        else:
+            if length is not None and h.grid[v][0] <= 0:
+                from .sequence import close_tone
+
+                h.grid[v][0] = close_tone(v, h.chords[0])
+            h, ok = fill_line(h, setup.mask)
         if inspect:
             inspect("filled", h, ok)
-        if v == 0:
+        if v == 0 and length is None or length and u + n < span:
             h.grid[v][-1] = saved
         minor = 0
         grid[v][lo : hi + 1] = h.grid[v]
+        if length is not None and u + n < span and grid[v][hi] > 0:
+            for i in range(hi + 1, hi + w):
+                if grid[v][i]:
+                    break
+                grid[v][i] = -1
         marks[u : u + n + 1] = h.marks
         rhythm[v][u : u + n + 1] = h.rhythms
+    grid[0] = grid[0][: span * w + 1]
     for i, row in enumerate(grid):
         if d.part.grid[i][-1] > 0:
             row[0] = d.part.grid[i][-1]
+
     if any(k & 32 for k in keys):
-        grid = [
-            list(row)
-            for row in inflect_parts(
-                grid,
-                path.chords,
-                w,
-                dest,
-                (2,) * 4,
-                tuple(z[-2] for z in d.part.grid),
-                keys=keys,
-                prior_vote=6,
-            )
-        ]
+        # The development controller repeats the minor-key pass after
+        # the inner routine. Its first pass can change the next vote.
+        for _ in range(1 if length is None else 2):
+            grid = [
+                list(row)
+                for row in inflect_parts(
+                    grid,
+                    path.chords,
+                    w,
+                    dest,
+                    (2,) * 4,
+                    tuple(z[-2] for z in d.part.grid),
+                    keys=keys,
+                    prior_vote=span,
+                    following_chords=following,
+                )
+            ]
     marks[0] |= 2
-    marks[-1] |= 32
+    if length is not None:
+        marks[0] |= 3
+    if length or (length is None and not same_key):
+        marks[-1] |= 32
     result = replace(h, offset=d.part.offset + f.span, grid=grid, marks=marks)
     return result, rhythm, ok

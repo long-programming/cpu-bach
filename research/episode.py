@@ -133,10 +133,14 @@ def trade(
     destination=None,
     inspect=None,
     initial_preferences=None,
+    length=2,
+    contour_weight=8,
+    pattern=None,
+    prior_marks=None,
 ):
     """Pass a fragment between voices over one of the ranked chord paths."""
     w = f.width
-    span = 2 * len(order)
+    span = length * len(order)
     keys = path.labels
     grid = [list(line[: span * w + 1]) for line in path.rows] + [
         [0] * (span * w + 1) for _ in range(2)
@@ -146,20 +150,20 @@ def trade(
     for row in grid:
         if row[0] > 0:
             row[1:w] = [-1] * (w - 1)
-    marks = [mark] + [0] * span
+    marks = prior_marks.copy() if prior_marks else [mark] + [0] * span
     rhythms = [[1] + [0] * span for _ in range(2)]
-    indices = [first_index] + [-1] * (span - 1)
+    indices = pattern.copy() if pattern else [first_index] + [-1] * (span - 1)
     failed = 0
     minor = 0
-    source = f.grid[f.voice][src * w : (src + 2) * w + 1]
+    source = f.grid[f.voice][src * w : (src + length) * w + 1]
     for index, v in enumerate(order):
-        u = 2 * index
+        u = length * index
         lo = u * w
-        hi = lo + 2 * w
+        hi = lo + length * w
         part = [row[lo : hi + 1] for row in grid]
         part[v] = [n if i % w == 0 else 0 for i, n in enumerate(part[v])]
         expected = [sign * x for x in motions(source, f.home)]
-        masks = f.rhythms[src : src + 2] + [1]
+        masks = f.rhythms[src : src + length] + [1]
         if part[1 - v][0] > 0 and abs(opening) > 1:
             masks[0] -= 1
         if not u and prior_mask:
@@ -175,44 +179,49 @@ def trade(
             elif segment[v][0] > 0:
                 segment[v][1] = -1
             if flags == 1:
-                ids = vary(repetition(f.rng, 3), 2, 2)[:2]
-                indices[u : u + 2] = ids
+                ids = vary(repetition(f.rng, 3), 2, length)[:length]
+                indices[u : u + length] = ids
                 masks = [f.rows[i][0] for i in ids] + [1]
-                if masks[1] == 1:
-                    masks[1] |= 1 << (w - 1)
+                if masks[-2] == 1:
+                    masks[-2] |= 1 << (w - 1)
             prefix = tuple(grid[v][:lo])
-            if not u and not masks[0] & 1:
-                prefix = tuple(previous[v][:-1])
+            if not masks[0] & 1 and not any(note > 0 for note in prefix):
+                prefix = tuple(previous[v][:-1]) + prefix
             pair = replace(
                 f,
-                span=2,
+                span=length,
                 voice=v,
                 prefix=prefix,
                 offset=len(prefix) // w,
                 home=f.home if destination is None else destination,
                 goal=-1,
                 grid=segment,
-                chords=list(path.chords[u : u + 3]),
-                local_keys=keys[u : u + 3],
-                indices=indices[u : u + 2],
+                chords=list(path.chords[u : u + length + 1]),
+                local_keys=keys[u : u + length + 1],
+                indices=indices[u : u + length],
                 rhythms=masks.copy(),
                 weights=preferences(f.rng, 2, 7),
                 preferences=tuple(values),
-                marks=marks[u : u + 3],
+                marks=marks[u : u + length + 1],
                 target=-1,
                 limit=0,
                 reuse=0,
                 neighbour=0,
                 options=flags | 2,
                 terminal_flags=flags,
-                moves=dict.fromkeys(range(w * 2 + 1), 0),
+                moves=dict.fromkeys(range(w * length + 1), 0),
                 last_mask=0,
                 expected=tuple(expected),
                 recenter=flags != 7,
-                contour_weight=8,
+                contour_weight=contour_weight,
             )
             if inspect:
                 inspect("mel", pair, None)
+            if pattern is not None and segment[v][0] <= 0:
+                from .rhythm import entrance, initial_mask
+
+                pair.rhythms[0] = initial_mask(pair.rhythms[0], w, f.span)
+                segment[v][0] = entrance(REGISTERS[v], pair.chords[0], v, False)
             if masks[0] >= 1 << w:
                 pair.rhythms[0] = 1 << w
                 pair.grid[v][1 : w + 1] = [0] * w
@@ -228,12 +237,12 @@ def trade(
                 break
         failed += flags != 7
         grid[v][lo : hi + 1] = pair.grid[v]
-        if u + 2 < span and (grid[v][hi] > 0 or span == 6):
+        if u + length < span and (grid[v][hi] > 0 or span == 6 or pattern is not None):
             for i in range(hi + 1, hi + w):
                 if not grid[v][i]:
                     grid[v][i] = -1
-        marks[u : u + 3] = pair.marks
-        rhythms[v][u : u + 3] = pair.rhythms
+        marks[u : u + length + 1] = pair.marks
+        rhythms[v][u : u + length + 1] = pair.rhythms
     return Draft(path, failed, grid, marks, rhythms, indices, minor)
 
 

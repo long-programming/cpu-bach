@@ -14,9 +14,10 @@ from .melody import search as melody
 from .progression import Plan, State, absolute, preferences, project, relative, weight
 from .progression import search as progress
 from .rhythm import bank, entrance, initial_mask, repetition, vary
+from .voicing import movement_key
 
 
-def vocabulary(minor, p, flags=258):
+def vocabulary(minor, p, flags=258, *, expanded=False):
     """Home-key pathways grouped by harmonic function.
 
     Each rule has a source weight index and ordered (cost index, destination)
@@ -55,6 +56,27 @@ def vocabulary(minor, p, flags=258):
         add(supertonic, 5, (0, seventh), (1, leading), (2, suspended))
         add(submediant, 7, (0, supertonic), (1, subdominant))
         add(suspended, 4, (0, seventh))
+    if expanded:
+        # A longer sequence can reach the dominants of IV and V. In
+        # major it can also visit V of vi and V of ii, in that order.
+        def extend(source, *targets):
+            index, routes = rules[source]
+            for target in targets:
+                routes.append((target, weight(source, target, index, len(routes), flags, p)))
+
+        of_iv, of_v = 64, 66
+        extend(tonic, of_iv)
+        add(of_iv, 11 if minor else 9, (0, subdominant))
+        add(of_v, 12 if minor else 10, (0, seventh))
+        extend(submediant, of_v)
+        if not minor:
+            of_vi, of_ii = 68, 73
+            extend(dominant, of_vi, of_iv)
+            extend(seventh, of_vi, of_iv)
+            extend(subdominant, of_v)
+            extend(mediant, of_ii)
+            add(of_ii, 11, (0, supertonic), (1, of_v))
+            add(of_vi, 12, (0, submediant), (1, of_ii))
     return rules
 
 
@@ -101,6 +123,10 @@ class Phrase:
     constrain_harmony: bool = False
     enabled: int = 0
     earlier: int = 0
+    harmonic_mask: int = 15
+    expanded: bool = False
+    search_history: tuple = ()
+    free_anchor: int | None = None
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -191,14 +217,12 @@ def harmonic_search(f, u, *, voicing=False):
         end=f.span,
         goal=f.goal,
         period=2,
-        mask=15,
+        mask=f.harmonic_mask,
         flags=flags,
         style=2048 if voicing else 0,
         costs=f.weights[2:],
         fixed=(
-            tuple(zip(*(row[:: f.width] for row in f.grid)))
-            if f.constrain_harmony and not voicing
-            else [()] * n
+            tuple(zip(*(row[:: f.width] for row in f.grid))) if f.constrain_harmony else [()] * n
         ),
         vocabulary=(rules, rules),
         destinations=((), ()),
@@ -221,14 +245,26 @@ def harmonic_search(f, u, *, voicing=False):
         leaves=0,
         stop=False,
     )
+    if f.expanded and not voicing:
+        from .imitation import close_keys, common_chords
+
+        p.vocabulary = tuple(vocabulary(mode, f.weights, flags, expanded=True) for mode in (0, 1))
+        p.destinations = tuple(tuple(close_keys(mode)) for mode in (0, 1))
+        p.pivots = tuple(common_chords(mode) | {64, 66} for mode in (0, 1))
+        # The 100-leaf threshold spans successive decisions within a
+        # single trial. The running best and leaf count survive each window.
+        if u > 1 and f.search_history:
+            s.best, s.leaves = f.search_history
     return p, s
 
 
 def alternatives(f, u):
     """One unresolved boundary, indexed by the next harmonic unit."""
     p, s = harmonic_search(f, u)
-    for _ in progress(p, s, u, 0, True):
+    for _ in progress(p, s, u, 0, f.chords[0] == f.home if f.expanded else True):
         raise AssertionError("Unexpected voicing callback")
+    if f.expanded:
+        f.search_history = s.best, s.leaves
     return s
 
 
@@ -266,6 +302,9 @@ def window(f, u):
         grades, chords = [0] * 12, [known] * 12
         if refs[1] != -1:
             match = chord_role(line[refs[1] * w], f.chords[refs[1]])
+    scale = f.local_keys[u + 1] if f.local_keys else f.home
+    if known >= 0:
+        scale, _ = movement_key(known, scale, 0)
     upcoming = boundary(
         chords=chords,
         base=grades,
@@ -282,7 +321,7 @@ def window(f, u):
         fixed=fixed[-1] if f.options & 1 else 0,
         sounding=tuple(row[tick + w] for row in f.grid),
         doubling=f.preferences[17],
-        scale=f.local_keys[u + 1] if f.local_keys else f.home,
+        scale=scale,
     )
     rhythm = f.rhythms[u]
     ignore = max(0, (rhythm & -rhythm).bit_length() - 1)
@@ -364,8 +403,9 @@ def advance(f, u, c, chords, notes, steps, history):
     line = f.grid[f.voice]
     line[t] = c.fixed[0] if f.rhythms[u] & 1 else (-1 if u and f.options & 1 else 0)
     # Rhythm-only retries use the initial pitch at a delayed boundary.
-    if f.terminal_flags == 2 and not f.rhythms[u] & 1:
-        line[t] = line[0] if u else c.fixed[0]
+    if (f.terminal_flags == 2 or f.free_anchor is not None) and not f.rhythms[u] & 1:
+        anchor = f.free_anchor if f.free_anchor is not None else line[0]
+        line[t] = anchor if u else c.fixed[0]
     tag = history[3]
     f.last_mask = f.rhythms[u]
     if tag & 4:

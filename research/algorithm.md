@@ -14,7 +14,7 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). The independent reconstruction continues through the [first modulation](sequence.py) and the [return of the subject in the new key](restatement.py). It matched [4,096 seeds](restatement-validation.json), including the discarded phrases. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). The independent reconstruction continues through the [first modulation](sequence.py), the [return of the subject in the new key](restatement.py) and the [following episode](development.py). It matched [4,096 seeds](development-validation.json), including discarded phrases. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -523,6 +523,35 @@ There is a second reason to compare the music from the beginning. In seed 110, r
 
 The [independent run](restatement_sweep.py) and the [ARM comparison](verify_restatement.py) agree for [all 4,096 openings](restatement-validation.json) at `0xfe18`. The check includes the transfer, the outer voices together, **11,570 trial lines** with their random states, the finished harmony and rhythms, and all four pitch lanes from the beginning. **2,689** openings changed mode and **1,563** kept a strict middle line. The comparison groups out-of-range rhythm masks together, as in the preceding tests. It ends before the next episode.
 
+### What happens after the subject returns?
+
+Play `python3 -S -m research.opening 42 --development --midi development.mid`. At **34⅔ seconds**, listen to the highest voice. It begins B–D–F♯, then starts again on A, then on G. Each time it keeps the rhythm and fits the intervals to the harmony. The final F♯ belongs to the next phrase too.
+
+| Start in units | Start at 90 beats per minute | First three attacks | Last attack before the next block |
+|---:|---:|---|---|
+| 52 | 34⅔ s | B–D–F♯ | C♯ |
+| 56 | 37⅓ s | A–C♯–E | B |
+| 60 | 40 s | G–B–D | A |
+
+**Why these three statements?** At `0x43ed8` the first choice bypasses an exchange between the two high voices. The second permits a [chain](development.py). The composer picks a four-unit model, takes a descending step and sets up three blocks. It first sketches the outer voices at the boundaries. A search fills the upper line of the first block. The next two searches take that line as their model. Only then does the composer write the bass across all twelve units and fit the middle voice above it. In this case all five searches succeed on the first try.
+
+With other seeds the composer tries up to four versions of the model. It counts leaps and repeated notes and measures the range. If a promising four-unit line repeats an endpoint halfway through, the next attempt can change harmony more often. The search also carries its count of completed candidates across successive windows. Resetting it too soon changes seeds 429 and 873.
+
+**What if the plan fails?** The composer can abandon a chain, keeping every random choice it spent on the attempt. Some fixed pitches survive too. They constrain the [alternative search](cycles.py), even when the player will never hear the rejected line. Seed **9** switches to a descent by fifths. Its three voicings score −288, −192 and −64. The composer also checks how many imitations each voicing can carry without relaxing the rules.
+
+| Route at the end of the episode | Example seed | Offline openings |
+|---|---:|---:|
+| Two voices exchange a two-unit figure | 1 | 1,948 |
+| The exchange fails and a six-unit relay takes its place | 1212 | 47 |
+| The top voice carries a chain | 42 | 1,157 |
+| A succession of dominants | 0 | 325 |
+| A descent by fifths | 9 | 306 |
+| A repeated figure over freely chosen harmony | 36 | 313 |
+
+Of these 4,096 openings, **168** tried a chain and abandoned it. The table counts each opening once, under the route that survived. Borrowing a fragment can change a note or extend a tie in the original subject, so the [ARM comparison](verify_development.py) checks every pitch lane from the beginning at `0xfe48`. It also checks each trial line, its random state and success flag, the selected route, the ranked alternatives for the last three routes, chords, keys, marks and rhythms. As before, unusable rhythm masks share one out-of-range value.
+
+The [independent sweep](development_sweep.py) generated **42,887 trial lines** in the [offline run](development-validation.json), including 4,111 interrupted searches. The [player startup run](development-playback-validation.json) added the 17 draws described below and checked **41,504 trial lines**, including 4,013 interrupted searches. Both runs matched the original through this episode. Each run covers seeds 0–4,095 with the default tonic. To reproduce a digest without any game files, run `python3 -S -m research.development_sweep --count 4096 --jobs 4` and add `--playback` for the second run. These checks stop before the connection to the next entry.
+
 ### How starting the player changes the notes
 
 Play the opening of seed **14351** in C major twice, first with the ordinary offline worker and then with the player starting up. The first difference is at tick 122, a little over twenty seconds into these MIDI previews. Both versions bring the subject back at unit 38. What changes is the path the voices take.
@@ -546,6 +575,10 @@ The second check lets the entire US program run in RetroArch with Opera. Four of
 | 48595 | D major | 3 | 32 | 51 |
 
 The [fingerprints](opera-openings.json) cover four consecutive pitch rows, one byte per tick, each including the shared final tick. To compare a local Opera save at that precise construction cursor, run `python3 -S -m research.verify_opera path/to/game.state`. The [checker](verify_opera.py) rejects a different cursor. Later passages can revise earlier notes, and the composer eventually reuses the workspace. These tests establish the opening score through this boundary. Instrument sound and later passages need separate checks.
+
+**One more episode in Opera.** The same four performances reached the next checkpoint. Seed 14351 traded the figure between voices until unit 54, 21251 took a chain until unit 40, 28613 traded the figure until unit 36 and 48595 used freely chosen harmony until unit 38. All four complete prefixes agreed up to the start of the next phrase.
+
+One frame shows why the exact instant matters. At unit 54 in seed **14351**, the isolated ARM worker and the model both leave the top voice silent at tick 216. Opera already shows pitch 48 there. Tracing the next call at `0xfea4` shows that the following phrase writes that note while the cursor still reads 54. The other three shared ticks agree. Use `python3 -S -m research.verify_opera --development path/to/game.state` at this later checkpoint. The development fingerprints cover the completed ticks in each lane. The checker reports the observed and predicted boundary separately. The controlled ARM comparison includes the shared tick in every case.
 
 ### Which seed is playing?
 
@@ -750,6 +783,7 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_bass.py](verify_bass.py) | [Seeds 0–4,095](bass-validation.json), explicit Fugue | Three-voice entry, intermediate variation, earlier pitch revisions and stream state matched. |
 | [verify_sequence.py](verify_sequence.py) | [Seeds 0–4,095](sequence-validation.json), explicit Fugue | The first modulation, including the six-unit fallback, every trial line and the full opening grid matched. |
 | [verify_restatement.py](verify_restatement.py) | [Seeds 0–4,095](restatement-validation.json), explicit Fugue | The subject in the new key, a fresh bass, the adapted middle voice and the full opening grid matched. |
+| [verify_development.py](verify_development.py) | [Offline](development-validation.json) and [player startup](development-playback-validation.json), seeds 0–4,095 | All six routes matched through the episode after the transposed return, including changes to earlier bars. |
 | [Player startup](performance.py) | [4,096 seeds](playback-validation.json) with the ARM draw loop and [four concert openings](opera-openings.json) in Opera | All seventeen choices and the four pitch rows matched through the first transposed return. |
 | [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
 | [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |

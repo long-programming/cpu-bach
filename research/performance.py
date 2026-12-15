@@ -19,17 +19,22 @@ def start_player(rng):
     return flags, rng.draw(3)
 
 
-def opening(seed, home=None, *, playback=True):
-    """Follow a stand-alone type 7 fugue through the first transposed return."""
+def opening(seed, home=None, *, playback=True, development=False):
+    """Follow a stand-alone type 7 fugue through the return or the following episode."""
     f = subject(seed, home)
     x = exchange(f)
     t, d = trio(f, x)
     if playback:
         start_player(f.rng)
     q = modulate(f, x, t, d)
-    return resume_subject(f, x, t, d, q)
+    h = resume_subject(f, x, t, d, q)
+    if development:
+        from .development import develop
+
+        return develop(f, x, t, h)
+    return h
 
 
 def fingerprint(rows):
-    """Four pitch lanes, including rests, ties and the shared final tick."""
+    """Hash the supplied pitch lanes in voice order, preserving ties and rests."""
     return sha256(b"".join(bytes(n & 255 for n in row) for row in rows)).hexdigest()

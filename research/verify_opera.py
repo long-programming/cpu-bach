@@ -14,7 +14,7 @@ from .now_playing import LIMIT, inspect_ram, memory
 from .performance import fingerprint, opening
 
 
-def compare(ram):
+def compare(ram, *, development=False):
     playing, pending = inspect_ram(ram)
     if not playing or playing.kind != 7 or playing.display != 7 or playing.group != 10:
         raise ValueError("Expected a standalone fugue in the first concert slot")
@@ -23,7 +23,7 @@ def compare(ram):
     seed, home = playing.seed, playing.key
     if home < 0:
         raise ValueError("Expected an explicit concert tonic")
-    model = opening(seed, home)
+    model = opening(seed, home, development=development)
     units = model.part.offset + model.part.span
     width = model.part.width
     base = 0x80000
@@ -46,8 +46,23 @@ def compare(ram):
     lanes = tuple(
         bytes(byte(0x5C2BC + v * 1840 + i) for i in range(units * width + 1)) for v in range(4)
     )
+    expected = model.opening
+    detail = {}
+    if development:
+        # The next passage can already have changed this shared attack
+        # while the construction cursor still points to the end of the episode.
+        boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
+        predicted = [row[-1] for row in expected]
+        detail = dict(
+            route=model.route,
+            boundary=boundary,
+            predicted_boundary=predicted,
+            boundary_matches=boundary == predicted,
+        )
+        lanes = [row[:-1] for row in lanes]
+        expected = [row[:-1] for row in expected]
     digest = fingerprint(lanes)
-    if digest != fingerprint(model.opening):
+    if digest != fingerprint(expected):
         raise ValueError("Pitch grid differs at this frame")
     return dict(
         seed=seed,
@@ -57,16 +72,22 @@ def compare(ram):
         sha256=digest,
         flags="".join(str(byte(0x5741C + j)) for j in range(16)),
         choice=word(0x57418),
+        **detail,
     )
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("state", type=Path)
+    cli.add_argument(
+        "--development",
+        action="store_true",
+        help="check through the next episode, reporting the shared endpoint separately",
+    )
     args = cli.parse_args()
     try:
         with args.state.open("rb") as f:
-            result = compare(memory(f.read(LIMIT + 1)))
+            result = compare(memory(f.read(LIMIT + 1)), development=args.development)
     except (ValueError, OSError, zlib.error) as e:
         cli.error(str(e))
     print(json.dumps(result, indent=2))

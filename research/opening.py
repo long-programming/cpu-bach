@@ -86,27 +86,34 @@ def main():
         action="store_true",
         help="include the return of the subject in the new key",
     )
+    mode.add_argument(
+        "--development",
+        action="store_true",
+        help="include the first episode after the transposed return",
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence or --restatement",
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement or --development",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence or --restatement",
+        help="include the original player's startup draws for --sequence, --restatement or --development",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if (args.playback or args.home is not None) and not (args.sequence or args.restatement):
-        cli.error("Use --sequence or --restatement with --home or --playback")
+    through_return = args.restatement or args.development
+    through_sequence = args.sequence or through_return
+    if (args.playback or args.home is not None) and not through_sequence:
+        cli.error("Use --sequence, --restatement or --development with --home or --playback")
     if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
         cli.error("Use 0–11 for major or 32–43 for minor")
-    if args.answer or args.episode or args.bass or args.sequence or args.restatement:
-        if args.bass or args.sequence or args.restatement:
+    if args.answer or args.episode or args.bass or through_sequence:
+        if args.bass or through_sequence:
             from .bass import assemble, trio
             from .fugue import exchange, subject
 
@@ -114,7 +121,7 @@ def main():
             x = exchange(f)
             t, d = trio(f, x)
             filled = x.filled and d.filled
-            if args.sequence or args.restatement:
+            if through_sequence:
                 from .sequence import modulate
 
                 if args.playback:
@@ -126,13 +133,22 @@ def main():
                 filled = filled and passage.filled
                 route = "six-unit fallback" if passage.fallback else "sequence"
                 print(f"First modulation to {key_name(passage.part.home)} via {route}")
-                if args.restatement:
+                if through_return:
                     from .restatement import resume_subject
 
                     result = resume_subject(f, x, t, d, passage)
                     lines = result.opening
                     filled = filled and result.filled
                     print(f"Subject returns in the upper part at unit {result.part.offset}")
+                    if args.development:
+                        from .development import develop
+
+                        episode = develop(f, x, t, result)
+                        lines = episode.opening
+                        filled = filled and episode.filled
+                        print(
+                            f"Development at unit {episode.part.offset} via {episode.route}, through unit {episode.part.offset + episode.part.span}"
+                        )
             else:
                 lines = assemble(f, x, t, d)
         else:

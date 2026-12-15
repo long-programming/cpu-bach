@@ -7,7 +7,18 @@
     "sha256": "f840b81c186964bdd6eadaaa2375b3268ab2b548dbe4f7bb7a2fc5fb8f0fce8e",
     "before_player": 3333299442,
     "flags": "1111110100100111",
-    "choice": 2
+    "choice": 2,
+    "development": {
+      "units": 54,
+      "route": "exchange",
+      "sha256": "26cb3f1393ef411c9b890e5a9e706706e95a4a7ccbcd2b5b23de0e7534be4689",
+      "boundary": [
+        48,
+        43,
+        0,
+        36
+      ]
+    }
   },
   {
     "seed": 21251,
@@ -17,7 +28,18 @@
     "sha256": "eb484f710d33dd4e6814b8be3be2c1666433855d058657f43b1db472f7feb584",
     "before_player": 1509302894,
     "flags": "0010101011011101",
-    "choice": 1
+    "choice": 1,
+    "development": {
+      "units": 40,
+      "route": "chain",
+      "sha256": "3ccd4de667011cd0f5f1da77cbec12c1209533a5d6dc5fabbddf35500e66e1b5",
+      "boundary": [
+        44,
+        40,
+        0,
+        16
+      ]
+    }
   },
   {
     "seed": 28613,
@@ -27,7 +49,18 @@
     "sha256": "6df01222a1722e75d6832414b684cc83ff01fff3483bcd9572b88786cb5a80b0",
     "before_player": 5308790,
     "flags": "0101011110010010",
-    "choice": 0
+    "choice": 0,
+    "development": {
+      "units": 36,
+      "route": "exchange",
+      "sha256": "a194739207965e14e5363976fa9733638cca774e7d4464ee10bd14b1dc7a8299",
+      "boundary": [
+        0,
+        44,
+        0,
+        32
+      ]
+    }
   },
   {
     "seed": 48595,
@@ -37,6 +70,17 @@
     "sha256": "e50b9a0d1ba1502b3537db696d274af5aec30e58185c7bda23a16afac67d9fe3",
     "before_player": 1433203264,
     "flags": "1100010000001110",
-    "choice": 1
+    "choice": 1,
+    "development": {
+      "units": 38,
+      "route": "free",
+      "sha256": "7e7edebd92c20a5a241465b78bc4f9f73c22779caa5a4dd054b1cfe4e9922eb3",
+      "boundary": [
+        47,
+        35,
+        0,
+        19
+      ]
+    }
   }
 ]

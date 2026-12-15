@@ -119,6 +119,7 @@ python3 -S -m research.opening 42 --episode --midi episode.mid
 python3 -S -m research.opening 42 --bass --midi trio.mid
 python3 -S -m research.opening 42 --sequence --midi sequence.mid
 python3 -S -m research.opening 42 --restatement --midi return.mid
+python3 -S -m research.opening 42 --development --midi development.mid
 ```
 
 The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
@@ -131,10 +132,12 @@ With `--sequence`, follow the three parts into the first new key in the plan. Se
 
 With `--restatement`, listen around **29 seconds** for the subject returning in B minor above a new bass line. The [three-part return](research/restatement.py) matched [4,096 seeds](research/restatement-validation.json). These previews need only standard Python and cover the opening of the fugue.
 
-**Hear a concert opening.** Starting the player consumes 17 random choices that change the notes the composer writes next. The independent model matched [four fugue openings observed in RetroArch with Opera](research/opera-openings.json) through the first transposed return. To hear one in C major, run the first command below. The optional second command identifies the playing seed and key from your own US Opera save state, even when the composer is working on the next piece.
+With `--development`, listen around **35 seconds** in seed **42** for the upper voice to start a descending sequence on B, A and G. The [next episode](research/development.py) takes six different routes across the [4,096 offline openings](research/development-validation.json). The [same test with player startup](research/development-playback-validation.json) checks the concert behavior.
+
+**Hear a concert opening.** Starting the player consumes 17 random choices that change the notes the composer writes next. The independent model matched [four fugue openings observed in RetroArch with Opera](research/opera-openings.json) through the completed ticks of this episode. The [report](research/algorithm.md) explains one shared note already changed by the next phrase. To hear one in C major, run the first command below. The optional second command identifies the playing seed and key from your own US Opera save state, even when the composer is working on the next piece.
 
 ```sh
-python3 -S -m research.opening 14351 --home 0 --restatement --playback --midi concert.mid
+python3 -S -m research.opening 14351 --home 0 --development --playback --midi concert.mid
 python3 -S -m research.now_playing path/to/game.state
 ```
 

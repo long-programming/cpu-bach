@@ -34,7 +34,7 @@ def outline_pair(f, third, destination, src):
     # Both initial choices are overridden on a change of key.
     f.rng.draw(3)
     f.rng.draw(3)
-    if destination & 32:
+    if destination & 32 or destination == key:
         direction = 1 if grid[0][0] < REGISTERS[0] else -1
         below, above = (10, 50) if key & 32 else (59, 34)
         middle = -1
@@ -82,11 +82,14 @@ def profile(line):
     return len(notes), max(notes) - min(notes), jumps
 
 
-def first_pair(f, third, inspect=None, *, source=None):
+def first_pair(f, third, inspect=None, *, source=None, destination=None):
     """Compose the model to be sequenced. A fourth playable attempt is final."""
     setup = plan(f.seed, f.home)
     direction, initial = outline_pair(
-        f, third, setup.keys[1], motif(f) if source is None else source
+        f,
+        third,
+        setup.keys[1] if destination is None else destination,
+        motif(f) if source is None else source,
     )
     values = list(f.preferences)
     for attempt in range(1, 5):
@@ -136,6 +139,9 @@ def shifted(chord, key, stride):
     """Move the chord by diatonic steps, leaving other harmonies unresolved."""
     scale = triads(key)
     code = relative(chord, key)
+    # A cadential six-four counts as the tonic when moving by degree.
+    if code & 128:
+        code = scale[0]
     if code not in scale:
         return -1
     return absolute(scale[(scale.index(code) + stride) % 7], key)
@@ -168,13 +174,13 @@ def new_attack(blocks, direction, destination):
     chord = prev.chords[-1]
     if prev.grid[v][0] <= 0:
         return close_tone(v, chord)
-    if not destination & 32 and n == 1:
+    if destination != first.home and not destination & 32 and n == 1:
         role = chord_role(first.grid[0][0], first.chords[0])
         offset = (0, 0, 3 if chord & 32 else 4, 6 if chord & 16 else 7, 10)[role]
         return near_register((chord & 15) + offset, v)
     if n == 1:
         source = first.grid[0][0]
-    elif destination & 32:
+    elif destination & 32 or destination == first.home:
         source = prev.grid[v][0]
     else:
         source = blocks[-2].grid[v][0]
@@ -200,7 +206,7 @@ def next_pair(blocks, direction, destination, cadence):
     for i in (0, 1):
         if prev.grid[i][-1] > 0:
             grid[i][1:w] = [-1] * (w - 1)
-    stepwise = bool(destination & 32)
+    stepwise = bool(destination & 32 or destination == first.home)
     stride = direction if stepwise else 3
     current = prev.chords[-1]
     if grid[3][0] <= 0:
@@ -309,10 +315,10 @@ def support(g, mask, inspect=None):
     return h
 
 
-def alternate(f, direction, first, inspect=None, *, fills=None):
+def alternate(f, direction, first, inspect=None, *, fills=None, destination=None):
     """Trade phrases until a dominant or tonic in the new key allows a cadence."""
     setup = plan(f.seed, f.home)
-    dst = setup.keys[1]
+    dst = setup.keys[1] if destination is None else destination
     first.preferences = f.preferences
     blocks = [first]
     cadence = False
@@ -344,6 +350,8 @@ def alternate(f, direction, first, inspect=None, *, fills=None):
             return blocks, g.home == dst
         ending = relative(g.chords[-1], dst)
         if n >= 2 and g.home == dst and ending in (7, 59, dst & 32):
+            if first.home == dst:
+                return blocks, True
             if ending == dst & 32 and relative(g.chords[-2], dst) & 31 == 7:
                 return blocks, True
             cadence = True
@@ -465,8 +473,8 @@ class Modulation:
     trials: tuple
 
 
-def modulate(f, x, t, d):
-    """Continue the opening through its first planned change of key."""
+def modulate(f, x, t, d, *, same_key=False):
+    """Trade phrases into the new key, or stay there after the return."""
     from .bass import assemble
     from .relay import choose, weave
 
@@ -481,25 +489,34 @@ def modulate(f, x, t, d):
             record(g, ok)
 
     source = motif(f) if t.source is None else t.source
-    direction, first, ok = first_pair(f, d.part, record, source=source)
+    model = replace(f, home=d.part.home) if same_key else f
+    destination = model.home if same_key else plan(f.seed, f.home).keys[1]
+    direction, first, ok = first_pair(model, d.part, record, source=source, destination=destination)
     attempts = len(trials)
     fills = {}
     if ok:
-        blocks, ok = alternate(f, direction, first, observe, fills=fills)
+        blocks, ok = alternate(
+            model, direction, first, observe, fills=fills, destination=destination
+        )
     fallback = not ok
     retry = False
     if fallback:
         # Failed imitations discard the new music but keep every draw.
         # An unusable rhythm skips the note search, preserving its scale.
         minor = int(f.rhythms[source] >= 1 << f.width)
-        draft = choose(f, x, t, d, minor, observe, initial_preferences=first.preferences)
-        p, masks, filled = weave(f, x, d, draft, observe)
+        draft = choose(
+            f, x, t, d, minor, observe, initial_preferences=first.preferences, same_key=same_key
+        )
+        p, masks, filled = weave(f, x, d, draft, observe, same_key=same_key)
         # Each trial reads the old fragment in place, even when discarded.
-        f = replace(f, grid=[list(row) for row in f.grid])
-        revisit_fragment(f, source, draft.readings)
+        if not same_key:
+            f = replace(f, grid=[list(row) for row in f.grid])
+            revisit_fragment(f, source, draft.readings)
     else:
         p, masks = join_pairs(blocks, fills)
-        p, filled = bass_line(p, plan(f.seed).mask)
+        if same_key:
+            p.goal = p.target = -1
+        p, filled = bass_line(p, plan(f.seed, f.home).mask)
         record(p, filled)
         if not filled:
             retry = True
@@ -507,7 +524,11 @@ def modulate(f, x, t, d):
             record(p, filled)
         masks.extend([[0] * (p.span + 1), p.rhythms])
         complete(p, tuple(row[-2] for row in d.part.grid))
-    start = assemble(f, x, t, d)
+    start = d.opening if same_key else assemble(f, x, t, d)
+    if same_key and fallback:
+        from .bass import reread_subject
+
+        start = reread_subject(f, start, source, 2, draft.readings)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(start, p.grid, strict=True))
     return Modulation(
         p, tuple(map(tuple, masks)), rows, attempts, fallback, retry, filled, before, tuple(trials)
