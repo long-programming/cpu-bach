@@ -1,0 +1,51 @@
+"""Compare simulated playback positions with the ARM worker and Opera samples.
+
+The two late-path numbers are examples that reproduce the observed result.
+A frame taken after the search does not identify the precise stopping path.
+"""
+
+import json
+from pathlib import Path
+
+from .performance import fingerprint
+from .verify_development import verify
+
+
+def check(case):
+    checkpoint = case["connection"]
+    late = checkpoint["example_late_at"]
+    args = dict(home=case["home"], playback=True, connection=True)
+    observation = {}
+    result = verify(case["seed"], late_at=late, observation=observation, **args)
+    if not observation["prior_unchanged"] or observation["next_boundary"] != checkpoint["boundary"]:
+        raise AssertionError("The following ARM entry does not explain the observed boundary")
+    rows = result["opening"]
+    if (result["route"], result["start"] + result["span"]) != (
+        checkpoint["route"],
+        checkpoint["units"],
+    ):
+        raise AssertionError("Unexpected connection")
+    if fingerprint([row[:-1] for row in rows]) != checkpoint["sha256"]:
+        raise AssertionError("Completed ticks differ from Opera")
+    if late is not None:
+        if not observation["stopped"]:
+            raise AssertionError("The worker did not stop early")
+        unlimited = {}
+        full = verify(case["seed"], observation=unlimited, **args)
+        observation["unlimited_paths"] = unlimited["paths"]
+        if full["opening"] == rows:
+            raise AssertionError("The playback condition did not distinguish these scores")
+    return dict(
+        seed=case["seed"],
+        example_late_at=late,
+        scores=result["scores"],
+        completed_ticks_match=True,
+        shared_tick=[r[-1] for r in rows],
+        opera_shared_tick=checkpoint["boundary"],
+        **observation,
+    )
+
+
+if __name__ == "__main__":
+    cases = json.loads(Path(__file__).with_name("opera-openings.json").read_text())
+    print(json.dumps([check(case) for case in cases], indent=2))

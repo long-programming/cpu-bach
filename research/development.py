@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from partita.planner import plan
 
 from .accompaniment import fill_line
-from .episode import motif
+from .episode import Carry, motif
 from .harmony import diatonic
 from .patterned import motions
 from .progression import preferences, relative
@@ -37,6 +37,7 @@ class Development:
     filled: bool
     scores: tuple = ()
     abandoned: bool = False
+    carry: Carry | None = None
 
 
 def sketch(previous, n, direction, repeat):
@@ -255,7 +256,7 @@ def develop(f, x, t, h):
     if not f.rng.draw(2):
         q = modulate(f, x, t, h, same_key=True)
         route = "relay" if q.fallback else "exchange"
-        return Development(q.part, q.masks, q.opening, route, q.trials, q.filled)
+        return Development(q.part, q.masks, q.opening, route, q.trials, q.filled, carry=q.carry)
     tried = []
 
     def remember(g, ok):
@@ -273,9 +274,9 @@ def develop(f, x, t, h):
             return Development(part, masks, rows, "chain", tuple(trials), filled)
     from .cycles import compose
 
-    part, masks, filled, name, scores, source, n = compose(f, x, t, h, tried, record)
+    part, masks, filled, name, scores, source, n, carry = compose(f, x, t, h, tried, record)
     from .bass import reread_subject
 
     earlier = reread_subject(f, h.opening, source, n, len(scores) * part.span // n)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(earlier, part.grid, strict=True))
-    return Development(part, masks, rows, name, tuple(trials), filled, scores, bool(tried))
+    return Development(part, masks, rows, name, tuple(trials), filled, scores, bool(tried), carry)

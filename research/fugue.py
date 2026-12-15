@@ -34,6 +34,8 @@ def subject(seed, home=None):
     if f.home & 32:
         notes = inflect(notes, tuple(f.chords), f.width, f.home, strength=4)
     f.grid[f.voice] = list(notes)
+    # Motif rankings use the subject as it stood before later edits.
+    f.original_line = tuple(notes)
     return f
 
 

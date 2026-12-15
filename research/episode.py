@@ -110,6 +110,15 @@ class Draft:
         return (-self.relaxed, self.path.score)
 
 
+@dataclass
+class Carry:
+    """Notes and harmonies left after a longer phrase was discarded."""
+
+    tails: tuple
+    chords: tuple = ()
+    draft: Draft | None = None
+
+
 def episode_path(f, x, path, sign, src, opening):
     """First the lower part imitates the fragment, then the upper."""
 
@@ -137,6 +146,7 @@ def trade(
     contour_weight=8,
     pattern=None,
     prior_marks=None,
+    alternating=None,
 ):
     """Pass a fragment between voices over one of the ranked chord paths."""
     w = f.width
@@ -157,6 +167,9 @@ def trade(
     minor = 0
     source = f.grid[f.voice][src * w : (src + length) * w + 1]
     for index, v in enumerate(order):
+        if alternating:
+            src, opening = alternating[index % 2]
+            source = previous[f.voice][src * w : (src + length) * w + 1]
         u = length * index
         lo = u * w
         hi = lo + length * w

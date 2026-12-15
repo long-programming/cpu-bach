@@ -1,0 +1,14 @@
+{
+  "abandoned": 32,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 2334,
+  "routes": {
+    "alternating": 2261,
+    "direct": 704,
+    "exchange": 1099,
+    "relay": 32
+  },
+  "searches": 53342,
+  "sha256": "2e662d577e52d6ee495fc46fa70324139789f098d5162404c217b29436f1d38e"
+}

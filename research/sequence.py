@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from partita.planner import plan
 
 from .accompaniment import fill_line
-from .episode import motif, revisit_fragment
+from .episode import Carry, motif, revisit_fragment
 from .harmony import chord_role, diatonic
 from .patterned import motions
 from .progression import absolute, preferences, relative
@@ -22,30 +22,37 @@ def near_register(pitch, voice):
     return REGISTERS[voice] - 6 + (pitch - REGISTERS[voice] + 6) % 12
 
 
-def outline_pair(f, third, destination, src):
+def outline_pair(f, third, destination, src, *, closing=False, carry=None):
     """Sketch a two-unit move toward another key, leaving space for a tune."""
     key, w = f.home, f.width
+    current = third.chords[-1] if closing else key
     grid = [[0] * (2 * w + 1) for _ in range(4)]
     for voice in (0, 1, 3):
         grid[voice][:w] = [third.grid[voice][-1]] + [-1] * (w - 1)
     for v in (0, 3):
         if grid[v][0] <= 0:
-            grid[v][0] = close_tone(v, key)
+            grid[v][0] = close_tone(v, current)
     # Both initial choices are overridden on a change of key.
     f.rng.draw(3)
     f.rng.draw(3)
-    if destination & 32 or destination == key:
+    if destination & 32 or destination == key == current:
         direction = 1 if grid[0][0] < REGISTERS[0] else -1
-        below, above = (10, 50) if key & 32 else (59, 34)
         middle = -1
-        end = absolute(above if direction > 0 else below, key)
+        end = landing(current, key, direction)
         for v in (0, 3):
-            grid[v][-1] = diatonic(grid[v][0], direction, key, 2 if key & 32 else 1)
+            grid[v][-1] = diatonic(grid[v][0], direction, key, minor_mode(end, key, direction))
     else:
         direction = -1
-        middle = key
-        end = absolute(37 if key & 32 else 5, key)
+        middle = current
+        end = landing(current, key, 3)
         grid[3][-1] = near_register(end & 15, 3)
+    if carry:
+        stop = 2 * w - int(middle == -1)
+        for i, pitch in enumerate(carry.tails[0][:stop], 1):
+            if pitch:
+                grid[0][i] = pitch
+        if middle == -1 and carry.chords:
+            middle = carry.chords[0]
     masks = f.rhythms[src : src + 2] + [1]
     masks[0] |= 1
     return direction, replace(
@@ -53,8 +60,8 @@ def outline_pair(f, third, destination, src):
         voice=0,
         span=2,
         grid=grid,
-        marks=[32, 0, 0],
-        chords=[key, middle, end],
+        marks=[third.marks[-1] if closing else 32, 0, 0],
+        chords=[current, middle, end],
         indices=[-1, -1],
         rhythms=masks,
         goal=-1,
@@ -82,7 +89,7 @@ def profile(line):
     return len(notes), max(notes) - min(notes), jumps
 
 
-def first_pair(f, third, inspect=None, *, source=None, destination=None):
+def first_pair(f, third, inspect=None, *, source=None, destination=None, closing=False, carry=None):
     """Compose the model to be sequenced. A fourth playable attempt is final."""
     setup = plan(f.seed, f.home)
     direction, initial = outline_pair(
@@ -90,6 +97,8 @@ def first_pair(f, third, inspect=None, *, source=None, destination=None):
         third,
         setup.keys[1] if destination is None else destination,
         motif(f) if source is None else source,
+        closing=closing,
+        carry=carry,
     )
     values = list(f.preferences)
     for attempt in range(1, 5):
@@ -147,6 +156,19 @@ def shifted(chord, key, stride):
     return absolute(scale[(scale.index(code) + stride) % 7], key)
 
 
+def landing(chord, key, stride):
+    """At a block endpoint even a missing degree participates in the step.
+
+    The degree lookup returns −1 outside the seven triads. For the new
+    endpoint the controller still adds the stride and reduces modulo seven.
+    When copying individual interior chords it leaves them unresolved.
+    """
+    moved = shifted(chord, key, stride)
+    if moved < 0:
+        return absolute(triads(key)[(stride - 1) % 7], key)
+    return moved
+
+
 def minor_mode(chord, key, direction):
     code = relative(chord, key)
     return 2 if code in (37, 3, 8, 50, 39, 10) or (code == 32 and direction < 0) else 1
@@ -162,6 +184,11 @@ def close_tone(voice, chord):
     raise ValueError("no chord tone")
 
 
+def by_step(first, destination):
+    """In major, move by fourths when the chain starts away from the tonic."""
+    return bool(destination & 32 or destination == first.home == first.chords[0])
+
+
 def new_attack(blocks, direction, destination):
     """Find the next entry when a previous fill left no shared pitch."""
     n = len(blocks)
@@ -174,21 +201,21 @@ def new_attack(blocks, direction, destination):
     chord = prev.chords[-1]
     if prev.grid[v][0] <= 0:
         return close_tone(v, chord)
-    if destination != first.home and not destination & 32 and n == 1:
+    if not by_step(first, destination) and n == 1:
         role = chord_role(first.grid[0][0], first.chords[0])
         offset = (0, 0, 3 if chord & 32 else 4, 6 if chord & 16 else 7, 10)[role]
         return near_register((chord & 15) + offset, v)
     if n == 1:
         source = first.grid[0][0]
-    elif destination & 32 or destination == first.home:
+    elif by_step(first, destination):
         source = prev.grid[v][0]
     else:
-        source = blocks[-2].grid[v][0]
+        source = next((pitch for pitch in blocks[-2].grid[v] if pitch > 0), prev.grid[v][0])
     note = diatonic(source, direction, key, minor_mode(chord, key, direction))
     return near_register(note, v) if n == 1 else note
 
 
-def next_pair(blocks, direction, destination, cadence):
+def next_pair(blocks, direction, destination, cadence, carry=None):
     """Advance by step or fourth and switch key at the first common triad.
 
     Choose the scale for the ending pitches before testing for a pivot.
@@ -202,16 +229,21 @@ def next_pair(blocks, direction, destination, cadence):
     grid = [[0] * (2 * w + 1) for _ in range(4)]
     for i in (0, 1, 3):
         grid[i][0] = prev.grid[i][-1]
+    if carry:
+        for row, tail in zip(grid, carry.tails, strict=True):
+            for i, note in enumerate(tail[n * 2 * w : (n + 1) * 2 * w], 1):
+                if note:
+                    row[i] = note
     grid[v][0] = new_attack(blocks, direction, destination)
     for i in (0, 1):
         if prev.grid[i][-1] > 0:
             grid[i][1:w] = [-1] * (w - 1)
-    stepwise = bool(destination & 32 or destination == first.home)
+    stepwise = by_step(first, destination)
     stride = direction if stepwise else 3
     current = prev.chords[-1]
     if grid[3][0] <= 0:
         grid[3][0] = close_tone(3, current)
-    end = shifted(current, key, stride)
+    end = landing(current, key, stride)
     chords = [current, -1 if stepwise else current, end]
     mode = minor_mode(end, key, direction)
     if relative(current, destination) in triads(destination):
@@ -315,7 +347,9 @@ def support(g, mask, inspect=None):
     return h
 
 
-def alternate(f, direction, first, inspect=None, *, fills=None, destination=None):
+def alternate(
+    f, direction, first, inspect=None, *, fills=None, destination=None, preceding=None, carry=None
+):
     """Trade phrases until a dominant or tonic in the new key allows a cadence."""
     setup = plan(f.seed, f.home)
     dst = setup.keys[1] if destination is None else destination
@@ -323,7 +357,7 @@ def alternate(f, direction, first, inspect=None, *, fills=None, destination=None
     blocks = [first]
     cadence = False
     for n in range(1, 99):
-        pair = next_pair(blocks, direction, dst, cadence)
+        pair = next_pair(blocks, direction, dst, cadence, carry)
         if first.home & 32:
             # Each imitation analyses the two-unit model again, in place.
             lines = inflect_parts(
@@ -332,7 +366,7 @@ def alternate(f, direction, first, inspect=None, *, fills=None, destination=None
                 first.width,
                 first.home,
                 (2,) * 4,
-                (-1,) * 4,
+                preceding or (-1,) * 4,
                 tuple(pair.chords[1:]),
                 keys=first.local_keys,
             )
@@ -350,7 +384,7 @@ def alternate(f, direction, first, inspect=None, *, fills=None, destination=None
             return blocks, g.home == dst
         ending = relative(g.chords[-1], dst)
         if n >= 2 and g.home == dst and ending in (7, 59, dst & 32):
-            if first.home == dst:
+            if first.home == dst and preceding is None:
                 return blocks, True
             if ending == dst & 32 and relative(g.chords[-2], dst) & 31 == 7:
                 return blocks, True
@@ -378,7 +412,7 @@ def join_pairs(blocks, fills):
             elif i in fills:
                 row.extend(fills[i][:2])
             else:
-                row.extend([1, 0])
+                row.extend([1, int(block.grid[v][w] > 0)])
     for v, row in enumerate(masks):
         row.append(int(grid[v][-1] > 0))
     p = replace(
@@ -471,9 +505,10 @@ class Modulation:
     filled: bool
     before: int
     trials: tuple
+    carry: Carry | None = None
 
 
-def modulate(f, x, t, d, *, same_key=False):
+def modulate(f, x, t, d, *, same_key=False, closing=False):
     """Trade phrases into the new key, or stay there after the return."""
     from .bass import assemble
     from .relay import choose, weave
@@ -488,33 +523,69 @@ def modulate(f, x, t, d, *, same_key=False):
         if stage in ("post", "filled"):
             record(g, ok)
 
+    same_key = same_key or closing
     source = motif(f) if t.source is None else t.source
     model = replace(f, home=d.part.home) if same_key else f
     destination = model.home if same_key else plan(f.seed, f.home).keys[1]
-    direction, first, ok = first_pair(model, d.part, record, source=source, destination=destination)
+    direction, first, ok = first_pair(
+        model,
+        d.part,
+        record,
+        source=source,
+        destination=destination,
+        closing=closing,
+        carry=d.carry if closing else None,
+    )
     attempts = len(trials)
     fills = {}
     if ok:
         blocks, ok = alternate(
-            model, direction, first, observe, fills=fills, destination=destination
+            model,
+            direction,
+            first,
+            observe,
+            fills=fills,
+            destination=destination,
+            preceding=tuple(r[-2] for r in d.opening) if closing else None,
+            carry=d.carry if closing else None,
         )
     fallback = not ok
     retry = False
+    carry = None
     if fallback:
         # Failed imitations discard the new music but keep every draw.
         # An unusable rhythm skips the note search, preserving its scale.
         minor = int(f.rhythms[source] >= 1 << f.width)
         draft = choose(
-            f, x, t, d, minor, observe, initial_preferences=first.preferences, same_key=same_key
+            f,
+            x,
+            t,
+            d,
+            minor,
+            observe,
+            initial_preferences=first.preferences,
+            same_key=same_key,
+            closing=closing,
         )
-        p, masks, filled = weave(f, x, d, draft, observe, same_key=same_key)
+        # Without a fresh voicing the last failed model supplied the weights.
+        fill_model = (
+            replace(f, preferences=first.preferences) if closing and not draft.readings else f
+        )
+        p, masks, filled = weave(
+            fill_model, x, d, draft, observe, same_key=same_key and not closing
+        )
+        # A terminal leap may leave a pitch just beyond the shared tick.
+        if same_key and not closing:
+            tails = tuple(tuple(row[6 * f.width + 1 :]) for row in draft.path.rows) + ((), ())
+            if any(any(note > 0 for note in row) for row in tails):
+                carry = Carry(tails)
         # Each trial reads the old fragment in place, even when discarded.
         if not same_key:
             f = replace(f, grid=[list(row) for row in f.grid])
             revisit_fragment(f, source, draft.readings)
     else:
         p, masks = join_pairs(blocks, fills)
-        if same_key:
+        if same_key and not closing:
             p.goal = p.target = -1
         p, filled = bass_line(p, plan(f.seed, f.home).mask)
         record(p, filled)
@@ -531,5 +602,14 @@ def modulate(f, x, t, d, *, same_key=False):
         start = reread_subject(f, start, source, 2, draft.readings)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(start, p.grid, strict=True))
     return Modulation(
-        p, tuple(map(tuple, masks)), rows, attempts, fallback, retry, filled, before, tuple(trials)
+        p,
+        tuple(map(tuple, masks)),
+        rows,
+        attempts,
+        fallback,
+        retry,
+        filled,
+        before,
+        tuple(trials),
+        carry,
     )

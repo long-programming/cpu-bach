@@ -18,6 +18,18 @@
         0,
         36
       ]
+    },
+    "connection": {
+      "units": 62,
+      "route": "exchange",
+      "sha256": "18df88b7aaabd1cbb69c4426cdf6fcd66d57a31581025b20e1f3bf109f29218c",
+      "boundary": [
+        0,
+        48,
+        0,
+        21
+      ],
+      "example_late_at": null
     }
   },
   {
@@ -39,6 +51,18 @@
         0,
         16
       ]
+    },
+    "connection": {
+      "units": 46,
+      "route": "alternating",
+      "sha256": "c9ef1e28a9adb30285fad6defd825cfb3468af20ecd66d9241e0dd6213ef1329",
+      "boundary": [
+        40,
+        45,
+        0,
+        21
+      ],
+      "example_late_at": 35
     }
   },
   {
@@ -60,6 +84,18 @@
         0,
         32
       ]
+    },
+    "connection": {
+      "units": 42,
+      "route": "alternating",
+      "sha256": "b9664f3dee582d3bdbe7d66f18b2674ed35a9db5d203b0c0f4367e60a2a9feb4",
+      "boundary": [
+        37,
+        49,
+        0,
+        25
+      ],
+      "example_late_at": 8
     }
   },
   {
@@ -81,6 +117,84 @@
         0,
         19
       ]
+    },
+    "connection": {
+      "units": 44,
+      "route": "alternating",
+      "sha256": "db51c52c53777e254f35bc3a9aafd88310dad479f97c93863cae4537870da34c",
+      "boundary": [
+        38,
+        47,
+        0,
+        23
+      ],
+      "example_late_at": null
+    }
+  },
+  {
+    "seed": 33705,
+    "home": 10,
+    "units": 52,
+    "width": 4,
+    "sha256": "2d0b201e09c1f0d51a69f0ed45844d82d15a0bde8d87783b3d107722d83970dd",
+    "flags": "0110110010110010",
+    "choice": 2,
+    "before_player": 2819582892,
+    "development": {
+      "units": 58,
+      "route": "exchange",
+      "sha256": "c0420de4b648208bc21c276b64cba7f83f1965acd5ff055811302c7965ed934c",
+      "boundary": [
+        49,
+        45,
+        0,
+        21
+      ]
+    },
+    "connection": {
+      "units": 66,
+      "route": "exchange",
+      "sha256": "e93cce5b173d062372ca3ad03dddc81bcda6d499cc8c1255e71f5e2545f16584",
+      "boundary": [
+        0,
+        38,
+        0,
+        17
+      ],
+      "example_late_at": null
+    }
+  },
+  {
+    "seed": 14187,
+    "home": 2,
+    "units": 36,
+    "width": 4,
+    "sha256": "9e8fbeacc7f905dabc38bdbad141c2427f4cbe69094e841b7ce1ad9eaa070f46",
+    "flags": "0011000001011101",
+    "choice": 1,
+    "before_player": 909381626,
+    "development": {
+      "units": 44,
+      "route": "exchange",
+      "sha256": "4b2faf32a9e9473885eb8d1850f1155fc80a14966b38b612db98143b3397a91e",
+      "boundary": [
+        0,
+        45,
+        0,
+        26
+      ]
+    },
+    "connection": {
+      "units": 50,
+      "route": "alternating",
+      "sha256": "40dee5a2287b8b9062156d55477d72330176dd38ce9af12172a1f3cb2e5953fd",
+      "boundary": [
+        43,
+        43,
+        0,
+        19
+      ],
+      "example_late_at": null
     }
   }
 ]

@@ -108,7 +108,7 @@ def rank_paths(f, inspect=None):
     return fit_paths(g, context, grid, f.home, inspect)
 
 
-def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False):
+def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False, late_at=None):
     """Use the same voicing workspace across successive harmonic paths."""
     p, state = harmonic_search(g, 1, voicing=True)
     p.style = 2048 if origin == g.home else 0
@@ -139,6 +139,10 @@ def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False):
         for i, value in enumerate(best.scores):
             if old[i] != value:
                 paths[i] = Path(value, passage.chords, passage.keys, best.saved[i][:2])
+        # At 0x23478 the player can stop the *next* harmonic search.
+        # Retain the just-completed voicing, including any change of leader.
+        if late_at is not None and state.leaves >= max(8, late_at) and best.scores[0] > -9999:
+            break
     return [paths[i] for i in sorted(paths)]
 
 

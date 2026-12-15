@@ -1,8 +1,9 @@
 """Rank three ways of developing a subject fragment after the first return."""
 
+from copy import deepcopy
 from dataclasses import replace
 
-from .episode import motif, trade
+from .episode import Carry, motif, trade
 from .imitation import Path, fit_paths
 from .patterned import outline
 from .progression import absolute, preferences
@@ -45,14 +46,14 @@ def route(rng, key):
     return name, n, chords, 1
 
 
-def single(f):
-    """Select a one-unit motif, using the same tie break as the pair search.
+def singles(f):
+    """Rank one-unit motifs, using the same tie break as the pair search.
 
     The range test at 0x364ac compares the boundary with the pitch left
     by the preceding two-unit scan, the final subject pitch.
     """
     w = f.width
-    row = f.grid[f.voice]
+    row = f.original_line or f.grid[f.voice]
 
     def grade(j):
         a = row[j * w : (j + 1) * w + 1]
@@ -61,7 +62,7 @@ def single(f):
         distant = abs(max(0, a[-1]) - max(0, row[-1])) > 7
         return 2 * (sum(n > 0 for n in a[:-1]) + jumps) - 64 * distant
 
-    return max(range(f.span), key=lambda j: (grade(j), j))
+    return sorted(range(f.span), key=lambda j: (grade(j), j), reverse=True)
 
 
 def context(f, h, source, n, chords, sign, minor):
@@ -141,7 +142,7 @@ def compose(f, x, t, h, abandoned, record):
     """0x225b0. Fit three voicings and prefer the fewest relaxed imitations."""
     name, n, chords, sign = route(f.rng, h.part.home)
     w = f.width
-    source = single(f) if n == 1 else t.source if t.source is not None else motif(f)
+    source = singles(f)[0] if n == 1 else t.source if t.source is not None else motif(f)
     p, order = context(f, h, source, n, chords, sign, 0 if abandoned else h.part.minor)
     span = n * len(order)
     mark = 32 if name == "dominants" else 35
@@ -194,6 +195,14 @@ def compose(f, x, t, h, abandoned, record):
         )
         drafts.append(draft)
     winner = max(drafts, key=lambda d: d.merit)
+    # A rejected chain may extend beyond this passage. The next
+    # search sees these notes and can restore the winning draft as
+    # it stood before the counterpoint and bass were filled.
+    carry = None
+    if abandoned and span < extent:
+        future = tuple(tuple(row[span * w + 1 :]) for row in fixed)
+        if any(any(r) for r in future):
+            carry = Carry(future, tuple(harmonies[span + 1 :]), deepcopy(winner))
     extra = fixed[0][span * w + 1 : (span + 1) * w] if chords else ()
     part, rhythm, filled = weave(
         f,
@@ -213,4 +222,5 @@ def compose(f, x, t, h, abandoned, record):
         tuple(path.score for path in paths),
         source,
         n,
+        carry,
     )

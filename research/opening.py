@@ -91,25 +91,38 @@ def main():
         action="store_true",
         help="include the first episode after the transposed return",
     )
+    mode.add_argument(
+        "--connection", action="store_true", help="resolve the episode before the next tonic entry"
+    )
+    cli.add_argument(
+        "--late-at",
+        type=int,
+        metavar="N",
+        help="simulate playback catching up on harmonic path N of the alternating connection",
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement or --development",
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development or --connection",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence, --restatement or --development",
+        help="include the original player's startup draws for --sequence, --restatement, --development or --connection",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    through_return = args.restatement or args.development
+    if args.late_at is not None and (not args.connection or not args.playback or args.late_at < 1):
+        cli.error("--late-at needs a positive number, --connection and --playback")
+    through_return = args.restatement or args.development or args.connection
     through_sequence = args.sequence or through_return
     if (args.playback or args.home is not None) and not through_sequence:
-        cli.error("Use --sequence, --restatement or --development with --home or --playback")
+        cli.error(
+            "Use --sequence, --restatement, --development or --connection with --home or --playback"
+        )
     if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
         cli.error("Use 0–11 for major or 32–43 for minor")
     if args.answer or args.episode or args.bass or through_sequence:
@@ -140,7 +153,7 @@ def main():
                     lines = result.opening
                     filled = filled and result.filled
                     print(f"Subject returns in the upper part at unit {result.part.offset}")
-                    if args.development:
+                    if args.development or args.connection:
                         from .development import develop
 
                         episode = develop(f, x, t, result)
@@ -149,6 +162,19 @@ def main():
                         print(
                             f"Development at unit {episode.part.offset} via {episode.route}, through unit {episode.part.offset + episode.part.span}"
                         )
+                        if args.connection:
+                            from .connection import connect
+
+                            link = connect(f, x, t, episode, late_at=args.late_at)
+                            lines = link.opening
+                            filled = filled and link.filled
+                            print(
+                                f"Connection via {link.route}, through unit {(len(lines[0]) - 1) // f.width}"
+                            )
+                            if args.late_at and link.route != "alternating":
+                                print(
+                                    "No alternating connection here. The playback cutoff had no effect."
+                                )
             else:
                 lines = assemble(f, x, t, d)
         else:

@@ -13,7 +13,7 @@ from .subject import REGISTERS
 from .voicing import Passage
 
 
-def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False):
+def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None):
     """Fit the same two-unit outline three times across a modulation."""
     n, w = f.span, f.width
     line = rows[f.voice][src * w :]
@@ -66,23 +66,45 @@ def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False):
         home=destination,
         weights=preferences(f.rng, 258, 7),
         span=6,
-        goal=-1 if same_key else destination & 32,
-        chords=[origin] + [-1] * 6,
+        goal=-1 if same_key and not closing else destination & 32,
+        chords=[closing.part.chords[-1] if closing else origin] + [-1] * 6,
     )
     grid = [[x[-1]] + [0] * (7 * w - 1) for x in rows]
+    if closing and closing.carry:
+        from .connection import constraints
+
+        g.grid = constraints(closing)
+        g.constrain_harmony = True
     return fit_paths(g, context, grid, origin, secondary=True), opening
 
 
-def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None, same_key=False):
+def choose(
+    f, x, t, d, minor, inspect=None, *, initial_preferences=None, same_key=False, closing=False
+):
     """Rank variations by how many strict imitations survive, then by score."""
     rows = d.opening if same_key else assemble(f, x, t, d)
     destination = plan(f.seed, f.home).keys[1]
     src = motif(f) if t.source is None else t.source
     sign = f.rng.draw(2) * 2 - 1
     f.rng.draw(2)
-    paths, opening = rank(f, x, t, rows, src, sign, destination, minor, same_key=same_key)
+    paths, opening = rank(
+        f,
+        x,
+        t,
+        rows,
+        src,
+        sign,
+        destination,
+        minor,
+        same_key=same_key,
+        closing=d if closing else None,
+    )
+    if not paths and closing and d.carry:
+        from copy import deepcopy
+
+        return deepcopy(d.carry.draft)
     index = -1
-    if x.link and same_key:
+    if x.link and same_key and not closing:
         index = x.link.indices[0]
     if x.link and not same_key:
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
@@ -110,7 +132,19 @@ def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None, same_ke
     return winner
 
 
-def weave(f, x, d, draft, inspect=None, *, same_key=False, length=None, extra=(), following=()):
+def weave(
+    f,
+    x,
+    d,
+    draft,
+    inspect=None,
+    *,
+    same_key=False,
+    length=None,
+    extra=(),
+    following=(),
+    bass_only=False,
+):
     """Complete the counterpoint, then write the bass.
 
     The six-unit relay leaves two holes between entrances. The later
@@ -139,7 +173,7 @@ def weave(f, x, d, draft, inspect=None, *, same_key=False, length=None, extra=()
         else:
             parts = [(1, 0, span)]
     else:
-        parts = [(0, 2, 2), (1, 4, 2)]
+        parts = [] if bass_only else [(0, 2, 2), (1, 4, 2)]
     # The simultaneous search uses the keys at the beginning of the score.
     initial_keys = [f.home] * f.span
     if x.link:
@@ -281,5 +315,5 @@ def weave(f, x, d, draft, inspect=None, *, same_key=False, length=None, extra=()
         marks[0] |= 3
     if length or (length is None and not same_key):
         marks[-1] |= 32
-    result = replace(h, offset=d.part.offset + f.span, grid=grid, marks=marks)
+    result = replace(h, offset=d.part.offset + d.part.span, grid=grid, marks=marks)
     return result, rhythm, ok

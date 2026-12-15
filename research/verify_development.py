@@ -3,7 +3,7 @@
 import struct
 
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R2, UC_ARM_REG_R3
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3
 
 from .development_sweep import generate, main
 from .original import machine
@@ -21,8 +21,14 @@ ROUTES = {
 }
 
 
-def verify(seed, *, playback=False, home=None):
-    result = generate(seed, playback=playback, home=home)
+def verify(seed, *, playback=False, home=None, connection=False, late_at=None, observation=None):
+    if late_at is not None and not (connection and playback):
+        raise ValueError("Use the timed comparison with the connection and player startup")
+    if observation is not None and not connection:
+        raise ValueError("Observe the player only during a connection")
+    result = generate(seed, playback=playback, home=home, connection=connection, late_at=late_at)
+    begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
+    sources = []
     m = machine(image(), seed, 2)
     w, start, n = result["width"], result["start"], result["span"]
     active = False
@@ -43,16 +49,21 @@ def verify(seed, *, playback=False, home=None):
 
     def capture(m, pc, *_):
         nonlocal active, done, scores, voice, unit
-        if pc == 0xFE44:
+        if pc == begin:
             active = True
             check("start", read(0x52E08)[0])
             check("before", read(0x57AE0)[0] & 0xFFFFFFFF)
         elif not active:
             return
+        elif pc == 0x23F84:
+            if connection and not routes:
+                sources.append(m.reg_read(UC_ARM_REG_R1))
         elif pc in ROUTES:
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
-            if not routes or routes[-1] not in ("free", "fifths", "dominants"):
+            if (not routes or routes[-1] not in ("free", "fifths", "dominants")) and not (
+                connection and not routes
+            ):
                 return
             scores = tuple(v for v in read(0x541D0, 3) if v != -9999)
         elif pc == 0x27688:
@@ -75,8 +86,13 @@ def verify(seed, *, playback=False, home=None):
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            check("route", routes[-1])
-            check("abandoned", routes[0] == "chain" and len(routes) > 1)
+            if connection:
+                check("sources", tuple(sources))
+                check("route", routes[-1] if routes else "alternating" if sources else "direct")
+                check("abandoned", "relay" in routes)
+            else:
+                check("route", routes[-1])
+                check("abandoned", routes[0] == "chain" and len(routes) > 1)
             check("scores", scores)
             check("state", read(0x57AE0)[0] & 0xFFFFFFFF)
             check("span", read(0x52E08)[0] - start)
@@ -99,10 +115,58 @@ def verify(seed, *, playback=False, home=None):
                     ]
                     raise AssertionError(("opening", routes, i, diff[:5]))
             done = True
-            m.emu_stop()
+            active = False
+            if observation is None:
+                m.emu_stop()
 
+    def next_entry(m, pc, *_):
+        # Compare the shared note after the next entry has written it.
+        # Keep this separate from the independent prediction at 0xfeac.
+        rows = [signed(GRID + STRIDE * i, (start + n) * w + 1) for i in range(4)]
+        observation["next_boundary"] = [row[-1] for row in rows]
+        observation["prior_unchanged"] = all(
+            row[:-1] == original[:-1] for row, original in zip(rows, result["opening"], strict=True)
+        )
+        m.emu_stop()
+
+    if observation is not None:
+        m.hook_add(UC_HOOK_CODE, next_entry, begin=0xFED8, end=0xFED8)
+
+    def set_cursor(m, pc, *_):
+        # Supply the player position only during the original controller's
+        # test. Do not change the program, scores or the stop flag.
+        if not active or routes:
+            return
+        from .connection import player_late
+
+        count = read(0x531B8)[0]
+        long_lead = bool(read(0x540E4)[0])
+        if pc == 0x23470:
+            if late_at is None:
+                return
+            lead = 20 if long_lead else 12
+            cursor = (start - lead) * w + int(count >= late_at)
+        else:
+            tick = read(0x57314)[0]
+            expected = (
+                count >= 8
+                and read(0x541D0)[0] > -9999
+                and player_late(tick, start, w, long_lead=long_lead)
+            )
+            if bool(read(0x531BC)[0]) != expected:
+                raise AssertionError(("stop flag", count, tick, expected))
+            if observation is not None:
+                observation.update(paths=count, stopped=expected)
+            if late_at is None:
+                return
+            cursor = -1
+        m.mem_write(0x57314, struct.pack(">i", cursor))
+
+    if late_at is not None or observation is not None:
+        for pc in (0x23470, 0x234F0):
+            m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
-    for pc in (0xFE44, *ROUTES, 0x22C54, 0x27688, 0x28E98, 0xFE48):
+    for pc in (begin, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, end):
         m.hook_add(UC_HOOK_CODE, capture, begin=pc, end=pc)
     if playback:
         enable_startup(m)
@@ -116,9 +180,9 @@ def verify(seed, *, playback=False, home=None):
     return result
 
 
-def attempt(seed, *, playback=False):
+def attempt(seed, *, playback=False, connection=False):
     try:
-        return verify(seed, playback=playback)
+        return verify(seed, playback=playback, connection=connection)
     except Exception as exc:
         return seed, repr(exc)
 

@@ -14,7 +14,7 @@ from .now_playing import LIMIT, inspect_ram, memory
 from .performance import fingerprint, opening
 
 
-def compare(ram, *, development=False):
+def compare(ram, *, development=False, connection=False, late_at=None):
     playing, pending = inspect_ram(ram)
     if not playing or playing.kind != 7 or playing.display != 7 or playing.group != 10:
         raise ValueError("Expected a standalone fugue in the first concert slot")
@@ -23,7 +23,9 @@ def compare(ram, *, development=False):
     seed, home = playing.seed, playing.key
     if home < 0:
         raise ValueError("Expected an explicit concert tonic")
-    model = opening(seed, home, development=development)
+    model = opening(seed, home, development=development, connection=connection, late_at=late_at)
+    if model.part is None:
+        raise ValueError("Already on the tonic. Compare the development checkpoint instead.")
     units = model.part.offset + model.part.span
     width = model.part.width
     base = 0x80000
@@ -48,7 +50,7 @@ def compare(ram, *, development=False):
     )
     expected = model.opening
     detail = {}
-    if development:
+    if development or connection:
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
@@ -84,10 +86,27 @@ def main():
         action="store_true",
         help="check through the next episode, reporting the shared endpoint separately",
     )
+    cli.add_argument(
+        "--connection",
+        action="store_true",
+        help="check at the end of the connection to the next tonic entry",
+    )
+    cli.add_argument(
+        "--late-at",
+        type=int,
+        help="simulate the first late harmonic path of the alternating connection",
+    )
     args = cli.parse_args()
+    if (args.development and args.connection) or (args.late_at is not None and not args.connection):
+        cli.error("Choose --development or --connection, using --late-at only with the latter")
     try:
         with args.state.open("rb") as f:
-            result = compare(memory(f.read(LIMIT + 1)), development=args.development)
+            result = compare(
+                memory(f.read(LIMIT + 1)),
+                development=args.development,
+                connection=args.connection,
+                late_at=args.late_at,
+            )
     except (ValueError, OSError, zlib.error) as e:
         cli.error(str(e))
     print(json.dumps(result, indent=2))

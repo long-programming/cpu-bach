@@ -127,6 +127,7 @@ class Phrase:
     expanded: bool = False
     search_history: tuple = ()
     free_anchor: int | None = None
+    original_line: tuple = ()
 
 
 REGISTERS = (48, 40, 32, 24)
