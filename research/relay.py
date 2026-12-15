@@ -168,6 +168,7 @@ def weave(
     bass_only=False,
     returning=False,
     restored=False,
+    overlap=False,
     new_key=None,
 ):
     """Complete the counterpoint, then write the bass.
@@ -193,7 +194,12 @@ def weave(
     marks = draft.marks
     span = len(keys) - 1
     rhythm = draft.rhythms + [[0] * (span + 1), [1] + [0] * span]
-    if returning:
+    if overlap:
+        # The bass takes the last entry, so write its lead-in first.
+        # The middle part resumes after its four-unit statement.
+        rhythm = draft.rhythms
+        parts = [(3, 0, 4), (1, 4, 2)]
+    elif returning:
         # In the second exposition the top voice rests until its own entry.
         # Only the middle voice needs a complementary line.
         parts = [(1, 2, 2)]
@@ -218,7 +224,9 @@ def weave(
         if not row[0] and i == 1:
             row[1:w] = [-1] * (w - 1)
     minor = draft.minor
-    for v, u, n in parts + [(3, 0, span)]:
+    if not overlap:
+        parts.append((3, 0, span))
+    for v, u, n in parts:
         lo = u * w
         hi = lo + n * w
         chords = path.chords[u : u + n + 1]
@@ -285,7 +293,7 @@ def weave(
             include_start=not grid[v][lo - 1]
             if u
             else new_key is not None and not d.opening[v][-2],
-            contour_weight=32 if length is not None else 8,
+            contour_weight=0 if overlap else 32 if length is not None else 8,
             restricted=2,
             density=6,
             bias=4,
@@ -324,7 +332,7 @@ def weave(
             path = replace(path, chords=tuple(h.chords))
         if inspect:
             inspect("filled", h, ok)
-        if v == 0 and length is None or length and u + n < span:
+        if u + n < span:
             h.grid[v][-1] = saved
         minor = 0
         grid[v][lo : hi + 1] = h.grid[v]
@@ -358,7 +366,7 @@ def weave(
                     following_chords=following,
                 )
             ]
-    marks[0] |= 2
+    marks[0] |= 1 if overlap else 2
     if length is not None:
         marks[0] |= 3
     if length or (length is None and not same_key):

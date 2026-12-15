@@ -35,6 +35,7 @@ STAGES = (
     "bass_return",
     "modulation",
     "arrival",
+    "stretto",
 )
 
 
@@ -101,7 +102,11 @@ def passages(f, x, t, d, late_at, episode_late_at):
     t = replace(t, source=reprise_fragments(f, second, 2)[0])
     modulation = develop(f, x, t, low, destination=plan(f.seed, f.home).keys[2])
     yield modulation
-    yield connect(f, x, t, modulation, fragments=reprise_fragments(f, second, 1))
+    arrival = connect(f, x, t, modulation, fragments=reprise_fragments(f, second, 1))
+    yield arrival
+    from .stretto import stretto
+
+    yield stretto(f, x, modulation if arrival.part is None else arrival)
 
 
 def compose_through(
@@ -143,6 +148,7 @@ def opening(
     bass_return=False,
     modulation=False,
     arrival=False,
+    stretto=False,
     instrument=None,
     episode_late_at=None,
 ):
@@ -161,6 +167,7 @@ def opening(
             bass_return,
             modulation,
             arrival,
+            stretto,
         ),
         STAGES[2:],
         strict=True,

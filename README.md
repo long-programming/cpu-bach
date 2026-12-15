@@ -130,6 +130,7 @@ python3 -S -m research.opening 42 --resolution --midi resolution.mid
 python3 -S -m research.opening 2 --bass-return --midi bass.mid
 python3 -S -m research.opening 52127 --home 3 --scoring strings --playback --modulation --midi exchange.mid
 python3 -S -m research.opening 1 --arrival --midi arrival.mid
+python3 -S -m research.opening 52127 --home 3 --scoring strings --playback --stretto --midi stretto.mid
 ```
 
 The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
@@ -161,6 +162,8 @@ With `--bass-return`, hear the [inversion return in the bass](https://long-progr
 With `--modulation`, [hear the two voices trade a figure on their way to C minor](https://long-programming.github.io/cpu-bach/#five-exchanges-on-the-way-to-c-minor). At **0:49** in seed **52127**, listen for the upper voice starting on C, then A♭, then F. The original running in Opera and the independent composer agree through unit 84.
 
 With `--arrival`, [compare seeds 0 and 1](https://long-programming.github.io/cpu-bach/#does-the-music-need-a-bridge). Both reach C major at unit 110. Only the second needs a ten-unit bridge.
+
+With `--stretto`, [follow three overlapping entrances](https://long-programming.github.io/cpu-bach/#three-entrances-in-six-units). In seed **52127** the middle voice starts at unit 84, the upper voice at 86 and the bass at 88. All 1,084 pitch positions through unit 90 match the score captured in Opera.
 
 **Does the instrument change the notes?** In seed **52127**, selecting Strings removes a line at the bass entry and changes the following phrases. Try the [listening comparison](research/algorithm.md#can-an-instrument-change-the-notes) at 9½ seconds. Both MIDI examples use harpsichord so you can hear the difference in the writing.
 

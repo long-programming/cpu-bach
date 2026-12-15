@@ -1,4 +1,4 @@
-"""Generate fugue prefixes through the episode after the transposed return, with standard Python."""
+"""Generate fugue prefixes through the stretto, with standard Python."""
 
 import argparse
 import json
@@ -27,9 +27,13 @@ def generate(
     bass_return=False,
     modulation=False,
     arrival=False,
+    stretto=False,
     episode_late_at=None,
 ):
-    if arrival:
+    if stretto:
+        stage = "stretto"
+        middle = connection = False
+    elif arrival:
         stage = "arrival"
         middle = False
         connection = True
@@ -97,7 +101,16 @@ def generate(
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if cadence or reprise or response or resolution or bass_return or modulation or arrival:
+    if (
+        cadence
+        or reprise
+        or response
+        or resolution
+        or bass_return
+        or modulation
+        or arrival
+        or stretto
+    ):
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
         report.update(transferred=result.transferred)
@@ -175,6 +188,9 @@ def main(worker, description):
         action="store_true",
         help="include the connection to the next tonic after the second exposition",
     )
+    parser.add_argument(
+        "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
+    )
     args = parser.parse_args()
     if (
         sum(
@@ -189,11 +205,14 @@ def main(worker, description):
                 args.bass_return,
                 args.modulation,
                 args.arrival,
+                args.stretto,
             )
         )
         > 1
     ):
         parser.error("Choose a single checkpoint")
+    if args.stretto:
+        worker = partial(worker, stretto=True)
     if args.arrival:
         worker = partial(worker, arrival=True)
     if args.modulation:

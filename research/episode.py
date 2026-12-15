@@ -177,21 +177,27 @@ def trade(
     prior_marks=None,
     alternating=None,
     center_strict=False,
+    overlap=False,
 ):
     """Pass a fragment between voices over one of the ranked chord paths."""
     w = f.width
-    span = length * len(order)
+    stride = 2 if overlap else length
+    span = stride * len(order)
     keys = path.labels
     grid = [list(line[: span * w + 1]) for line in path.rows] + [
-        [0] * (span * w + 1) for _ in range(2)
+        [0] * (span * w + 1) for _ in range(4 - len(path.rows))
     ]
-    if len(previous) > 3:
+    if not overlap and len(previous) > 3:
         grid[3][0] = previous[3][-1]
     for row in grid:
         if row[0] > 0:
             row[1:w] = [-1] * (w - 1)
     marks = prior_marks.copy() if prior_marks else [mark] + [0] * span
-    rhythms = [[1] + [0] * span for _ in range(2)]
+    rhythms = [[1] + [0] * span for _ in path.rows]
+    if overlap:
+        rhythms[2][0] = 0
+        if not grid[0][0]:
+            grid[0][1:w] = [-1] * (w - 1)
     indices = pattern.copy() if pattern else [first_index] + [-1] * (span - 1)
     failed = 0
     minor = 0
@@ -200,14 +206,16 @@ def trade(
         if alternating:
             src, opening = alternating[index % 2]
             source = previous[f.voice][src * w : (src + length) * w + 1]
-        u = length * index
+        u = stride * index
+        # The bass has time for just the first half of the subject.
+        length = min(length, span - u)
         lo = u * w
         hi = lo + length * w
         part = [row[lo : hi + 1] for row in grid]
         part[v] = [n if i % w == 0 else 0 for i, n in enumerate(part[v])]
         expected = [sign * x for x in motions(source, f.home)]
         masks = f.rhythms[src : src + length] + [1]
-        if part[1 - v][0] > 0 and abs(opening) > 1:
+        if v < 2 and part[1 - v][0] > 0 and abs(opening) > 1:
             masks[0] -= 1
         if not u and prior_mask:
             masks[0] |= 1
@@ -216,6 +224,12 @@ def trade(
         for flags in (7, 3, 1):
             values = list(initial_preferences or f.preferences)
             initial_preferences = None
+            if overlap and flags != 7:
+                # A retry inserts ties for the other sounding voices too.
+                # A partially written line can affect the very next trial.
+                for i, row in enumerate(part):
+                    if i != v and row[0] > 0 and not row[1]:
+                        row[1] = grid[i][lo + 1] = -1
             segment = [row.copy() for row in part]
             if flags == 7:
                 values[29:31] = 16, 4

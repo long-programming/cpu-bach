@@ -135,6 +135,9 @@ def main():
         action="store_true",
         help="include the connection to the next tonic after the second exposition",
     )
+    mode.add_argument(
+        "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -212,6 +215,8 @@ def main():
                     print(f"First modulation to {key_name(item.part.home)} via {route}")
                 elif name == "restatement":
                     print(f"Subject returns in the upper part at unit {item.part.offset}")
+                elif name == "stretto":
+                    print(f"Overlapping entries at unit {item.part.offset}, through unit {stop}")
                 elif name == "arrival":
                     print(f"Arrival via {item.route}, through unit {stop}")
                 elif name == "connection":

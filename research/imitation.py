@@ -109,7 +109,16 @@ def rank_paths(f, inspect=None):
 
 
 def fit_paths(
-    g, context, grid, origin, inspect=None, *, secondary=False, late_at=None, established=None
+    g,
+    context,
+    grid,
+    origin,
+    inspect=None,
+    *,
+    secondary=False,
+    late_at=None,
+    established=None,
+    include_bass=False,
 ):
     """Use the same voicing workspace across successive harmonic paths."""
     p, state = harmonic_search(g, 1, voicing=True)
@@ -134,15 +143,23 @@ def fit_paths(
     paths = {}
     if established is None:
         established = origin != g.home
+    # The three overlapping entrances use a four-unit theme and keep
+    # the bass placement. The other controllers use the eight-unit scale.
+    divisor = 144 // (5 if include_bass else 9)
     for grade in progress(p, state, 1, 0, established):
         passage = replace(context, chords=tuple(state.chords), keys=tuple(state.keys))
         if inspect:
             inspect(passage, grade)
         old = best.scores.copy()
-        voice_path(passage, grid, int(grade / 16), best)
+        voice_path(passage, grid, int(grade / divisor), best)
         for i, value in enumerate(best.scores):
             if old[i] != value:
-                paths[i] = Path(value, passage.chords, passage.keys, best.saved[i][:2])
+                paths[i] = Path(
+                    value,
+                    passage.chords,
+                    passage.keys,
+                    best.saved[i] if include_bass else best.saved[i][:2],
+                )
         # At 0x23478 the player can stop the *next* harmonic search.
         # Retain the just-completed voicing, including any change of leader.
         if late_at is not None and state.leaves >= max(8, late_at) and best.scores[0] > -9999:

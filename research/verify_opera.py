@@ -29,6 +29,7 @@ def compare(
     bass_return=False,
     modulation=False,
     arrival=False,
+    stretto=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -56,6 +57,7 @@ def compare(
         bass_return=bass_return,
         modulation=modulation,
         arrival=arrival,
+        stretto=stretto,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -100,6 +102,7 @@ def compare(
         or bass_return
         or modulation
         or arrival
+        or stretto
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -178,6 +181,9 @@ def main():
         action="store_true",
         help="include the connection to the next tonic after the second exposition",
     )
+    cli.add_argument(
+        "--stretto", action="store_true", help="include the overlapping entries at the third tonic"
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
         not (
@@ -189,6 +195,7 @@ def main():
             or args.bass_return
             or args.modulation
             or args.arrival
+            or args.stretto
         )
         or args.episode_late_at < 1
     ):
@@ -208,6 +215,7 @@ def main():
             args.bass_return,
             args.modulation,
             args.arrival,
+            args.stretto,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -222,6 +230,7 @@ def main():
             or args.bass_return
             or args.modulation
             or args.arrival
+            or args.stretto
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -240,6 +249,7 @@ def main():
                 bass_return=args.bass_return,
                 modulation=args.modulation,
                 arrival=args.arrival,
+                stretto=args.stretto,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

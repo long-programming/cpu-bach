@@ -45,6 +45,7 @@ def verify(
     bass_return=False,
     modulation=False,
     arrival=False,
+    stretto=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
@@ -59,6 +60,7 @@ def verify(
             or bass_return
             or modulation
             or arrival
+            or stretto
         )
         and playback
     ):
@@ -73,6 +75,7 @@ def verify(
             or bass_return
             or modulation
             or arrival
+            or stretto
         )
         and playback
         and episode_late_at > 0
@@ -89,6 +92,7 @@ def verify(
         or bass_return
         or modulation
         or arrival
+        or stretto
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -107,6 +111,7 @@ def verify(
         bass_return=bass_return,
         modulation=modulation,
         arrival=arrival,
+        stretto=stretto,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -144,6 +149,10 @@ def verify(
         middle = False
         begins = (0x10000,)
         ends = (0x10064,)
+    if stretto:
+        connection = middle = False
+        begins = (0x10064,)
+        ends = (0x10094,)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
@@ -190,7 +199,7 @@ def verify(
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
             if (
-                not (reprise or response or resolution or bass_return)
+                not (reprise or response or resolution or bass_return or stretto)
                 and (not routes or routes[-1] not in ("free", "fifths", "dominants"))
                 and not (connection and not routes)
             ):
@@ -229,10 +238,21 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if cadence or reprise or response or resolution or bass_return or modulation or arrival:
+            if (
+                cadence
+                or reprise
+                or response
+                or resolution
+                or bass_return
+                or modulation
+                or arrival
+                or stretto
+            ):
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
-            if bass_return:
+            if stretto:
+                check("route", "stretto")
+            elif bass_return:
                 check("route", bass_model)
             elif resolution:
                 check("route", "exchange" if pc == 0x11C9C else "variations" if scores else "link")
@@ -368,6 +388,7 @@ def attempt(
     bass_return=False,
     modulation=False,
     arrival=False,
+    stretto=False,
 ):
     try:
         return verify(
@@ -383,6 +404,7 @@ def attempt(
             bass_return=bass_return,
             modulation=modulation,
             arrival=arrival,
+            stretto=stretto,
         )
     except Exception as exc:
         return seed, repr(exc)

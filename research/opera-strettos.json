@@ -1,0 +1,22 @@
+[
+  {
+    "seed": 52127,
+    "home": 3,
+    "instrument": 8,
+    "scoring": "Strings",
+    "width": 3,
+    "units": 90,
+    "sha256": "517cb8773d00fd6d21c851cbe7e3f95aed84477c1fa3b8fd54b32c8a0ef7be24",
+    "player_flags": "0101001110110110",
+    "choice": 1,
+    "frame_state": 3419201923,
+    "route": "stretto",
+    "boundary": [
+      51,
+      43,
+      0,
+      24
+    ],
+    "later_draws": 11
+  }
+]

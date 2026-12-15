@@ -1,0 +1,11 @@
+{
+  "abandoned": 0,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 10850,
+  "routes": {
+    "stretto": 4096
+  },
+  "searches": 55872,
+  "sha256": "1294ce24022d1531c08c5b4be1928ed829540167b139bbe32a63d6f6d432a1d6"
+}
