@@ -70,13 +70,18 @@ def main():
         action="store_true",
         help="include the second voice and any connecting passage",
     )
+    mode.add_argument(
+        "--episode",
+        action="store_true",
+        help="continue through the return to the home key, just before the bass entry",
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.answer:
-        f, lines, filled = opening_pair(args.seed)
+    if args.answer or args.episode:
+        f, lines, filled = opening_pair(args.seed, include_episode=args.episode)
         music = render(f, dict(enumerate(lines)))
         print(f"Seed {args.seed}   {music.tonic}   answering voice {1 - f.voice}")
         if not filled:

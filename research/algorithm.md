@@ -14,7 +14,7 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For **all three lengths**, the [independent subject generator](short_subject.py) also reproduced the accepted line and the number of attempts for [4,096 seeds](review-validation.json). The [two-voice reconstruction](transition.py) continues to the return of the home key before the bass enters. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -440,6 +440,32 @@ The checks include the rejected trials and their local keys. On the transfer rou
 
 Run `python3 -S -m research.entry_sweep --count 4096 --jobs 4` for the same digest using standard Python alone. The [seed-only test](entry_sweep.py) can detect a change to the model. Only the comparison with the original checks the model against the historical program.
 
+### How the voices find their way home
+
+The first answer leaves the music away from its starting key. How does the composer bring it back? The answer depends on which voice started and how the second voice entered. The [controller](transition.py) follows three routes.
+
+| Opening and response | Return passage | Seeds | Listen with |
+|---|---|---:|---:|
+| Lower part starts | Four-unit episode | 2,019 | 42 |
+| Upper part starts, short imitation accepted | Two simultaneous variations | 1,061 | 1 |
+| Upper part starts, answer transposed | Two-unit link | 1,016 | 0 |
+
+**Seed 42** starts in the lower part. At unit 18 the two voices begin an [episode](episode.py). Listen for the rhythm of units 4 and 5 in the subject, counting from zero. The lower part plays four attacks in the first unit and three in the second. The upper part takes that rhythm over two units later. The harmony underneath moves through D, D, G, D7 and G, including the closing boundary.
+
+To choose a fragment, the composer grades successive pairs of units. It rewards attacks and leaps of more than two semitones. A fresh attack at the far boundary costs 64 points in these opening cases. A tie in the grade favors the later pair. The composer draws a direction for each of two possible outlines, although this passage uses only the first. To predict a useful register it looks **eight units** ahead in the source. That look ahead can extend into the answer.
+
+The path search can use dominant sevenths of the subdominant and dominant as pivots. It tries to preserve both rhythm and motion in each half, then prefers the path that relaxed fewer halves. The harmonic and voicing grade breaks a tie. Of the 2,019 episodes, 1,734 kept both halves strict, 217 relaxed one and 68 relaxed both. The other part fills the spaces around each imitation.
+
+**Seed 4051** shows why comparing pitches alone can miss a mistake. The upper voice holds through the middle boundary. While filling the first half, the worker places the next attack there temporarily, then restores the tie. Omitting the temporary pitch gave us the same sounding notes and a different random state.
+
+**Seed 1** follows a different plan. The upper voice varies the subject over a new chord path. The lower voice varies the line that accompanied the first answer. Its harmony is already fixed by the upper part. If reproducing the motion fails, the [variation search](variation.py) first relaxes the motion, then releases the boundary pitches while retaining the rhythm. Each pass can change the minor inflections heard by the next search.
+
+**Seed 0** needs only a short link. The lower voice aims for the home key with a temporary bass note at the far boundary. The upper voice then fills against it. The temporary note disappears before the bass makes its real entrance.
+
+Run `python3 -S -m research.opening 42 --episode --midi episode.mid` to hear the first 22 units. Change the seed to hear the other routes. The MIDI preview uses a fixed tempo and instrument.
+
+The [differential test](verify_transition.py) checks the two lines including their shared endpoints, rhythm masks, chords, local keys, marks and random state before and after the passage. It also checks the fragment choice and number of relaxed halves on the episode route. The [standard Python run](transition_sweep.py) reproduced the [same digest](transition-validation.json) in isolation with `python3 -S -m research.transition_sweep --count 4096 --jobs 4`. These checks stop before the bass enters.
+
 ### How the opening rhythm arrives
 
 A small [pattern generator](rhythm.py) makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At `0x40184` the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.
@@ -632,6 +658,8 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_opening.py](verify_opening.py) | Seed 42, first fugue window | Every trial and completed continuation in order, the 12 boundary grades, initial and final generator states and the returned score. |
 | [verify_subject.py](verify_subject.py) | [All 65,536 seeds](subject-validation.json), explicit Fugue, default home | Predicted from seed before emulation. Across 223,008 windows the checked inputs, scores and outgoing random states matched. The 65,360 completed phrases matched in pitches, rhythms, chords and marks. The other 176 attempts matched on failure. |
 | [verify_review.py](verify_review.py) | [Seeds 0–4,095](review-validation.json), explicit Fugue, default home | Generated all 45,811 attempts before their ARM comparisons. The stream state and retry decision matched on every attempt. All 4,096 accepted lines matched. Of the attempts, 20,312 were four units, 10,636 six and 14,863 eight. For the 215 failed final searches, the independent generator checks failure and stream state. The separate reviewer checks the penalty from the original buffers. |
+| [verify_entries.py](verify_entries.py) | [Seeds 0–4,095](entry-validation.json), explicit Fugue | Both voices and the random stream matched through the first answer, including rejected imitations and interrupted fills. |
+| [verify_transition.py](verify_transition.py) | [Seeds 0–4,095](transition-validation.json), explicit Fugue | All three routes back to the home key matched through the boundary before the bass entry. |
 | [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
 | [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |
 | [verify_voicing.py](verify_voicing.py) | 13,930 calls in the seed-42 fugue | The working rows, three scores, replacement index and stored rows for improved slots. |
@@ -657,6 +685,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair for all three lengths. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair and the return to the home key for all three lengths. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
-Next, trace the episodes between entries and the arrival of the third voice. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+Next, trace the arrival of the third voice and the later episodes. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

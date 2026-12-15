@@ -115,9 +115,12 @@ The [independent fugue model](research/short_subject.py) generates the opening s
 python3 -m research.opening 42 --midi first-phrase.mid
 python3 -m research.opening 42 --accepted --midi subject.mid
 python3 -m research.opening 42 --answer --midi duet.mid
+python3 -S -m research.opening 42 --episode --midi episode.mid
 ```
 
-The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition. Later entries and episodes are still under study.
+The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
+
+With `--episode` you can hear the return to the home key before the bass enters. Try seed **42** for a fragment traded between two voices, **1** for paired variations and **0** for a short link. [All three routes](research/transition.py) matched the [4,096-seed comparison](research/transition-validation.json). This is a partial fugue. The command needs only standard Python.
 
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 

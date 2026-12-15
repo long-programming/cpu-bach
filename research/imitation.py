@@ -35,7 +35,12 @@ class Path:
     score: int
     chords: tuple
     keys: tuple
-    anchors: tuple
+    rows: tuple
+
+    @property
+    def labels(self):
+        """A pivot changes the key of the following unit."""
+        return self.keys[:2] + self.keys[1:-1]
 
 
 def entry_pitch(f):
@@ -70,12 +75,6 @@ def rank_paths(f, inspect=None):
         goal=key & 32,
         chords=[f.chords[-1]] + [-1] * n,
     )
-    p, state = harmonic_search(g, 1, voicing=True)
-    p.style = 0
-    p.vocabulary = tuple(vocabulary(mode, g.weights) for mode in (False, True))
-    p.pivots = tuple(common_chords(mode) for mode in (False, True))
-    p.destinations = tuple(tuple(close_keys(mode)) for mode in (False, True))
-    state.keys[0] = f.home
     steps, extra, opening = outline(line, f.chords, w, f.home, n)
     delta = sum(d for d in steps + extra if abs(d) < 98)
 
@@ -106,9 +105,32 @@ def rank_paths(f, inspect=None):
     grid = [[0] * (n * w + 1) for _ in range(4)]
     grid[voice][0] = pitch
     grid[1 - voice][0] = line[-1]
+    return fit_paths(g, context, grid, f.home, inspect)
+
+
+def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False):
+    """Use the same voicing workspace across successive harmonic paths."""
+    p, state = harmonic_search(g, 1, voicing=True)
+    p.style = 2048 if origin == g.home else 0
+    p.vocabulary = tuple(vocabulary(mode, g.weights) for mode in (False, True))
+    p.pivots = tuple(common_chords(mode) for mode in (False, True))
+    p.destinations = tuple(tuple(close_keys(mode)) for mode in (False, True))
+    state.keys[0] = origin
+    if secondary:
+        # A dominant seventh can become V7 of IV or V7 of V across a pivot.
+        from .progression import weight
+
+        for mode, rules in enumerate(p.vocabulary):
+            p.pivots[mode].update((64, 66))
+            for source, target, index in (
+                (64, 5 | 32 * mode, 9 + 2 * mode),
+                (66, 71, 10 + 2 * mode),
+            ):
+                score = weight(source, target, index, 0, p.flags, g.weights)
+                rules[source] = (index, [(target, score)])
     best = Best()
     paths = {}
-    for grade in progress(p, state, 1, 0, True):
+    for grade in progress(p, state, 1, 0, origin != g.home):
         passage = replace(context, chords=tuple(state.chords), keys=tuple(state.keys))
         if inspect:
             inspect(passage, grade)
@@ -116,8 +138,7 @@ def rank_paths(f, inspect=None):
         voice_path(passage, grid, int(grade / 16), best)
         for i, value in enumerate(best.scores):
             if old[i] != value:
-                anchors = tuple(row[::w] for row in best.saved[i][:2])
-                paths[i] = Path(value, passage.chords, passage.keys, anchors)
+                paths[i] = Path(value, passage.chords, passage.keys, best.saved[i][:2])
     return [paths[i] for i in sorted(paths)]
 
 
@@ -130,7 +151,7 @@ def imitate(f, path, flags, inspect=None):
     n, w, voice = f.span, f.width, 1 - f.voice
     grid = [[0] * (w * n + 1) for _ in range(4)]
     grid[f.voice][:w] = [f.grid[f.voice][-1]] + [-1] * (w - 1)
-    grid[voice][::w] = path.anchors[voice]
+    grid[voice][::w] = path.rows[voice][::w]
     if flags != 7:
         grid[voice][1] = -1
     values = list(f.preferences)
@@ -157,7 +178,7 @@ def imitate(f, path, flags, inspect=None):
         goal=-1,
         grid=grid,
         chords=list(path.chords),
-        local_keys=path.keys[:2] + path.keys[1:-1],
+        local_keys=path.labels,
         indices=indices,
         rhythms=masks,
         weights=preferences(f.rng, 2, 7),
@@ -174,6 +195,7 @@ def imitate(f, path, flags, inspect=None):
         last_mask=0,
         expected=tuple(expected),
         recenter=flags != 7,
+        include_start=True,
         contour_weight=8,
     )
     return run_phrase(part, inspect)

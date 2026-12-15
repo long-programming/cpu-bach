@@ -90,6 +90,7 @@ class Phrase:
     expected: tuple = ()
     terminal_flags: int = 0
     recenter: bool = False
+    include_start: bool = False
     direction: int = 0
     restricted: int = 0
     density: int = 0
@@ -277,9 +278,13 @@ def window(f, u):
         scale=f.local_keys[u + 1] if f.local_keys else f.home,
     )
     rhythm = f.rhythms[u]
-    ignore = (rhythm & -rhythm).bit_length() - 1
+    ignore = max(0, (rhythm & -rhythm).bit_length() - 1)
     line[tick : tick + ignore] = [-1 if u else 0] * ignore
     line[tick + ignore] = start
+    # A completely tied unit keeps its anchor for scoring, but the search
+    # must look back to the previous sounding pitch.
+    if not rhythm:
+        line[tick : tick + w] = [-1] * w
     if ignore and f.options & 1:
         fixed = fixed[:ignore] + (start,) + fixed[ignore + 1 :]
     masks = f.rhythms.copy()
@@ -351,6 +356,9 @@ def advance(f, u, c, chords, notes, steps, history):
     t = u * w
     line = f.grid[f.voice]
     line[t] = c.fixed[0] if f.rhythms[u] & 1 else (-1 if u and f.options & 1 else 0)
+    # Rhythm-only retries use the initial pitch at a delayed boundary.
+    if f.terminal_flags == 2 and not f.rhythms[u] & 1:
+        line[t] = line[0] if u else c.fixed[0]
     tag = history[3]
     f.last_mask = f.rhythms[u]
     if tag & 4:
@@ -460,7 +468,12 @@ def finish(f):
     if f.recenter and pitches:
         distance = sum(pitches) // len(pitches) - REGISTERS[f.voice]
         if abs(distance) > 9:
-            for i in range(0 if f.prefix or (f.local_keys and not f.restricted) else 1, len(line)):
+            for i in range(
+                0
+                if (f.prefix and (not f.local_keys or not f.prefix[-1])) or f.include_start
+                else 1,
+                len(line),
+            ):
                 if line[i] > 0:
                     line[i] += 12 if distance < 0 else -12
     if not f.goal & 15:

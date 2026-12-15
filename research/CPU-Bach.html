@@ -60,7 +60,7 @@ li{padding-bottom:6px}.wide{overflow-x:auto}code{font:0.9em monospace;color:#814
 <li><strong>Interpreted</strong> describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.</li>
 <li><strong>Design context</strong> comes from <a href="https://patents.google.com/patent/US5496962A/en">Meier and Briggs, US5496962A</a>. Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See <a href="#s10">historical sources and related work</a>.</li>
 </ul>
-<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">opening model</a> takes just a seed. It matched the first fugue phrase attempt for <strong>all 65,536 seeds</strong>. For <strong>all three lengths</strong>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/short_subject.py">independent subject generator</a> also reproduced the accepted line and the number of attempts for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/review-validation.json">4,096 seeds</a>. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
+<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">opening model</a> takes just a seed. It matched the first fugue phrase attempt for <strong>all 65,536 seeds</strong>. For <strong>all three lengths</strong>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/short_subject.py">independent subject generator</a> also reproduced the accepted line and the number of attempts for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/review-validation.json">4,096 seeds</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/transition.py">two-voice reconstruction</a> continues to the return of the home key before the bass enters. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
 <h2 id="s2">1. Locating the program</h2>
 <p>Offsets are hexadecimal, relative to the start of <code>launchme</code> mapped at zero. Words are big-endian. The tested single-track MODE1/2352 image has 2,048 payload bytes beginning 16 bytes into each sector. The first copy of the root directory starts at logical block <code>0x12bfb</code>. <a href="https://github.com/long-programming/cpu-bach/blob/main/research/check.py">check.py</a> reads its block number at label byte 100. A directory record has byte length of file at +16, name at +32, last copy index at +64 and first block at +68. Advance by <code>72 + 4 × last_copy_index</code>. <a href="https://github.com/trapexit/3dt/blob/master/docs/filesystem.md">3dt filesystem notes</a> describe the wider format.</p>
 <div class="wide"><table>
@@ -1063,6 +1063,46 @@ until the last key equals home
 </table></div>
 <p>The checks include the rejected trials and their local keys. On the transfer route they also cover the bridge, octave choice, answer, fill and joint pitch alterations. The original interrupted <strong>61</strong> accompaniment fills on this route. The model preserves their partial grids. This comparison stops at the end of the first answer, before the next episode or entry.</p>
 <p>Run <code>python3 -S -m research.entry_sweep --count 4096 --jobs 4</code> for the same digest using standard Python alone. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/entry_sweep.py">seed-only test</a> can detect a change to the model. Only the comparison with the original checks the model against the historical program.</p>
+<h3>How the voices find their way home</h3>
+<p>The first answer leaves the music away from its starting key. How does the composer bring it back? The answer depends on which voice started and how the second voice entered. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/transition.py">controller</a> follows three routes.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Opening and response</th>
+<th>Return passage</th>
+<th style="text-align:right">Seeds</th>
+<th style="text-align:right">Listen with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lower part starts</td>
+<td>Four-unit episode</td>
+<td style="text-align:right">2,019</td>
+<td style="text-align:right">42</td>
+</tr>
+<tr>
+<td>Upper part starts, short imitation accepted</td>
+<td>Two simultaneous variations</td>
+<td style="text-align:right">1,061</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>Upper part starts, answer transposed</td>
+<td>Two-unit link</td>
+<td style="text-align:right">1,016</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Seed 42</strong> starts in the lower part. At unit 18 the two voices begin an <a href="https://github.com/long-programming/cpu-bach/blob/main/research/episode.py">episode</a>. Listen for the rhythm of units 4 and 5 in the subject, counting from zero. The lower part plays four attacks in the first unit and three in the second. The upper part takes that rhythm over two units later. The harmony underneath moves through D, D, G, D7 and G, including the closing boundary.</p>
+<p>To choose a fragment, the composer grades successive pairs of units. It rewards attacks and leaps of more than two semitones. A fresh attack at the far boundary costs 64 points in these opening cases. A tie in the grade favors the later pair. The composer draws a direction for each of two possible outlines, although this passage uses only the first. To predict a useful register it looks <strong>eight units</strong> ahead in the source. That look ahead can extend into the answer.</p>
+<p>The path search can use dominant sevenths of the subdominant and dominant as pivots. It tries to preserve both rhythm and motion in each half, then prefers the path that relaxed fewer halves. The harmonic and voicing grade breaks a tie. Of the 2,019 episodes, 1,734 kept both halves strict, 217 relaxed one and 68 relaxed both. The other part fills the spaces around each imitation.</p>
+<p><strong>Seed 4051</strong> shows why comparing pitches alone can miss a mistake. The upper voice holds through the middle boundary. While filling the first half, the worker places the next attack there temporarily, then restores the tie. Omitting the temporary pitch gave us the same sounding notes and a different random state.</p>
+<p><strong>Seed 1</strong> follows a different plan. The upper voice varies the subject over a new chord path. The lower voice varies the line that accompanied the first answer. Its harmony is already fixed by the upper part. If reproducing the motion fails, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/variation.py">variation search</a> first relaxes the motion, then releases the boundary pitches while retaining the rhythm. Each pass can change the minor inflections heard by the next search.</p>
+<p><strong>Seed 0</strong> needs only a short link. The lower voice aims for the home key with a temporary bass note at the far boundary. The upper voice then fills against it. The temporary note disappears before the bass makes its real entrance.</p>
+<p>Run <code>python3 -S -m research.opening 42 --episode --midi episode.mid</code> to hear the first 22 units. Change the seed to hear the other routes. The MIDI preview uses a fixed tempo and instrument.</p>
+<p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_transition.py">differential test</a> checks the two lines including their shared endpoints, rhythm masks, chords, local keys, marks and random state before and after the passage. It also checks the fragment choice and number of relaxed halves on the episode route. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/transition_sweep.py">standard Python run</a> reproduced the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/transition-validation.json">same digest</a> in isolation with <code>python3 -S -m research.transition_sweep --count 4096 --jobs 4</code>. These checks stop before the bass enters.</p>
 <h3>How the opening rhythm arrives</h3>
 <p>A small <a href="https://github.com/long-programming/cpu-bach/blob/main/research/rhythm.py">pattern generator</a> makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At <code>0x40184</code> the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.</p>
 <p>When called from <code>0x276d0</code>, an extra pass at <code>0x3ffc8</code> shifts the fourth consecutive identical index by one modulo eight. If all six comparisons two positions apart agree, it shifts the final pair by two. In triple meter it expands the pattern by repeating every second entry. The index selects a rhythm row. Other callers can use the raw copy pattern.</p>
@@ -1326,6 +1366,16 @@ for each permitted continuation
 <td>Generated all 45,811 attempts before their ARM comparisons. The stream state and retry decision matched on every attempt. All 4,096 accepted lines matched. Of the attempts, 20,312 were four units, 10,636 six and 14,863 eight. For the 215 failed final searches, the independent generator checks failure and stream state. The separate reviewer checks the penalty from the original buffers.</td>
 </tr>
 <tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_entries.py">verify_entries.py</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/entry-validation.json">Seeds 0–4,095</a>, explicit Fugue</td>
+<td>Both voices and the random stream matched through the first answer, including rejected imitations and interrupted fills.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_transition.py">verify_transition.py</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/transition-validation.json">Seeds 0–4,095</a>, explicit Fugue</td>
+<td>All three routes back to the home key matched through the boundary before the bass entry.</td>
+</tr>
+<tr>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_progression.py">verify_progression.py</a></td>
 <td>All 16 selections at seeds 1 and 42, first movements</td>
 <td>Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing.</td>
@@ -1384,8 +1434,8 @@ for each permitted continuation
 <p>The combined fingerprint covers a line for each comparison, in ascending seed and menu order. Each line contains the seed, menu number and one grid digest per movement, separated by spaces and terminated by a newline. The script computes the fingerprint only after each comparison succeeds. A failed run cannot produce a successful summary.</p>
 <p>A further experiment with <code>--rebuild-weights</code> also replaced the draws of harmonic preferences and computation of the transition weights. It matched all 16 selections for seeds 0, 42, 93 and 65,535. This test exposed an unexpected dependency. In the seed-0 Allegro, the ARM instruction at <code>0x28840</code> reads a stack word that contains <code>0x4ad94</code>, the return address from a much earlier random draw. The next instructions write it into the rhythm workspace at <code>0x60da0</code>. Replacing those draws without preserving the stack contents changed the score. Reproducing the two call frames restored the original 806 attacks and grid digest. This is an observation in the isolated worker. A console run with different stack contents could behave differently.</p>
 <h3>What remains to be reconstructed</h3>
-<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair for all three lengths. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
-<p>Next, trace the episodes between entries and the arrival of the third voice. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
+<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair and the return to the home key for all three lengths. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
+<p>Next, trace the arrival of the third voice and the later episodes. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
 <h2 id="s10">9. Research and source notes</h2>
 <h3>The 1994 program</h3>
 <p>The primary evidence is the US disc identified in <a href="https://github.com/long-programming/cpu-bach/blob/main/research/algorithm.md">the technical report</a>. Every address in that report is relative to the executable on that pressing. The factory menus were checked against the local image artwork, including the order of choices and the range of the weight indicators. Artwork, code and extracted settings stay on the owner's machine.</p>

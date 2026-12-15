@@ -101,7 +101,9 @@ def answer(f, link):
     )
 
 
-def accompany(f, link, entry, inspect=None, *, local_keys=(), indices=None, minor=0):
+def accompany(
+    f, link, entry, inspect=None, *, local_keys=(), indices=None, minor=0, returning=False
+):
     """Prepare pitches against the answer and interpolate a moving line."""
     from .accompaniment import fill_line
     from .counterpoint import Texture, arrange
@@ -145,6 +147,8 @@ def accompany(f, link, entry, inspect=None, *, local_keys=(), indices=None, mino
         target = entry.key & 15
         while target < REGISTERS[0] - 6:
             target += 12
+    if returning:
+        grid[3][-1] = (f.home & 15) + 12
     part = replace(
         f,
         offset=f.span if local_keys else f.span + 2,
@@ -153,7 +157,7 @@ def accompany(f, link, entry, inspect=None, *, local_keys=(), indices=None, mino
         contour_weight=8 if local_keys else 0,
         grid=grid,
         home=entry.key,
-        goal=-1 if local_keys else 0,
+        goal=-1 if local_keys else (f.home & 32 if returning else 0),
         marks=list(entry.marks),
         rhythms=masks,
         chords=list(entry.chords),
@@ -167,11 +171,12 @@ def accompany(f, link, entry, inspect=None, *, local_keys=(), indices=None, mino
         options=1,
         terminal_flags=1,
         restricted=2,
+        include_start=returning and link.grid[v][-2] == 0,
         density=6,
         bias=4,
         recenter=True,
     )
-    if not local_keys:
+    if not local_keys and not returning:
         part.chords[-1] = entry.key & 15
     return fill_line(part, plan(f.seed).mask, inspect)
 
@@ -246,18 +251,23 @@ def exchange(f):
     return Exchange(lines, filled, link, after_link, decisions[-1].accepted, entry, partner, trial)
 
 
-def opening_pair(seed):
+def opening_pair(seed, *, include_episode=False):
     """Join the segments without doubling their shared boundaries."""
     f = subject(seed)
     result = exchange(f)
+    lines = result.lines
+    if include_episode:
+        from .transition import transition
+
+        passage = transition(f, result)
+        lines = tuple(line[:-1] + passage.lines[i] for i, line in enumerate(lines))
     prefix = tuple(f.grid[f.voice][:-1])
     if result.link:
         prefix += tuple(result.link.grid[f.voice][:-1])
     return (
         f,
         tuple(
-            (prefix if v == f.voice else (0,) * len(prefix)) + line
-            for v, line in enumerate(result.lines)
+            (prefix if v == f.voice else (0,) * len(prefix)) + line for v, line in enumerate(lines)
         ),
         result.filled,
     )

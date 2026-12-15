@@ -17,7 +17,11 @@ def patterns(f, u, mask):
             continue
         if not bits & 4 and bits & 10:
             continue
-        if u == f.span - 1 and not f.goal & 15 and (bits == 1 or bits & 2):
+        if (
+            u == f.span - 1
+            and not f.goal & 15
+            and (bits == 1 or (bits & 2 and f.bias + 4 * f.direction < 6))
+        ):
             continue
         yield bits
 
