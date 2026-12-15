@@ -19,25 +19,30 @@ li{padding-bottom:6px}.wide{overflow-x:auto}code{font:0.9em monospace;color:#814
 @media print{#listen,nav a[href="#listen"]{display:none}}
 @media(max-width:900px){article{display:block;padding:24px}nav{position:static;margin:0 0 30px}nav a{padding:4px}}
 @media print{nav,header{display:none}article{display:block;padding:0}body{font-size:10pt;background:white}h2,h3{break-after:avoid}figure,tr,pre{break-inside:avoid}th,td{font-size:8pt;padding:4px}th{color:black}.wide{overflow:visible}}
-#opening{scroll-margin:20px;background:#eef3eb;padding:clamp(14px,3vw,26px);border-radius:12px}
-#opening h3{margin:0;font:normal 1.55em Georgia,serif}
-#opening p,#opening figcaption{font-size:14px;margin:8px 0}
-#opening .paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 10px}
-#opening button{color:#774725;font:inherit;border:1px solid #d9c5ad;background:#fffcf4;border-radius:9px;padding:12px 18px;cursor:pointer}
-#opening button+button{color:#105048;border-color:#9cbdb4;background:#f8fffc}
-#opening button:focus-visible,#opening button:hover,#opening button.playing{outline:2px solid currentColor;outline-offset:1px}
-#opening button:disabled{cursor:default}
-#opening .rank,#opening .names{display:flex;align-items:center;justify-content:space-between}
-#opening .rank strong{font:normal 1.75em Georgia,serif}
-#opening svg{display:block;width:100%;overflow:visible}
-#opening svg path{stroke:currentColor;stroke-width:2;fill:none}
-#opening svg circle{r:6;fill:currentColor}
-#opening svg circle.on{stroke:#efae53;stroke-width:5}
-#opening .names{padding:0 7%;font-size:14px}
-#opening .play{display:block;margin:12px auto 0;font-size:14px;font-weight:600}
-@media(max-width:600px){#opening .paths{grid-template-columns:1fr}#opening svg{max-width:260px;margin:auto}#opening .names{max-width:260px;margin:auto}}
-@media print{#opening .play{display:none}}
-</style><header>PARTITA &nbsp; / &nbsp; MUSIC RESEARCH</header><article><nav><a href="#listen">Listen to the fugue</a><a href="#opening">Compare the openings</a><a href="#s1">How to read the evidence</a><a href="#s2">1. Locating the program</a><a href="#s3">2. From listener choices to a piece</a><a href="#s4">3. How the seed becomes a musical plan</a><a href="#s5">4. The shared score and musical vocabulary</a><a href="#s6">5. How the forms write music</a><a href="#s7">6. Three recursive searches</a><a href="#s8">7. Completion and playback</a><a href="#s9">8. Reproduction and limits</a><a href="#s10">9. Research and source notes</a></nav><main><h1>How C.P.U. Bach composes</h1>
+:is(#opening,#review){scroll-margin:20px;background:#eef3eb;padding:clamp(14px,3vw,26px);border-radius:12px}
+:is(#opening,#review) h3{margin:0;font:normal 1.55em Georgia,serif}
+:is(#opening,#review) p,:is(#opening,#review) figcaption{font-size:14px;margin:8px 0}
+:is(#opening,#review) .paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 10px}
+:is(#opening,#review) button{color:#774725;font:inherit;border:1px solid #d9c5ad;background:#fffcf4;border-radius:9px;padding:12px 18px;cursor:pointer}
+:is(#opening,#review) button+button{color:#105048;border-color:#9cbdb4;background:#f8fffc}
+:is(#opening,#review) button:focus-visible,:is(#opening,#review) button:hover,:is(#opening,#review) button.playing{outline:2px solid currentColor;outline-offset:1px}
+:is(#opening,#review) button:disabled{cursor:default}
+:is(#opening,#review) .rank,:is(#opening,#review) .names{display:flex;align-items:center;justify-content:space-between}
+:is(#opening,#review) .rank strong{font:normal 1.75em Georgia,serif}
+:is(#opening,#review) svg{display:block;width:100%;overflow:visible}
+:is(#opening,#review) svg path{stroke:currentColor;stroke-width:2;fill:none}
+:is(#opening,#review) svg circle{r:6;fill:currentColor}
+:is(#opening,#review) svg circle.on{stroke:#efae53;stroke-width:5}
+:is(#opening,#review) .names{padding:0 7%;font-size:14px}
+:is(#opening,#review) .play{display:block;margin:12px auto 0;font-size:14px;font-weight:600}
+@media(max-width:600px){:is(#opening,#review) .paths{grid-template-columns:1fr}:is(#opening,#review) svg{max-width:260px;margin:auto}:is(#opening,#review) .names{max-width:260px;margin:auto}}
+@media print{:is(#opening,#review) .play{display:none}}
+
+#review .names{padding:0;display:grid;grid-template-columns:repeat(8,1fr)}
+#review .rank span{font-size:13px}
+#review svg circle{r:5}
+#review .rank strong{vertical-align:middle;margin-left:3px}
+</style><header>PARTITA &nbsp; / &nbsp; MUSIC RESEARCH</header><article><nav><a href="#listen">Listen to the fugue</a><a href="#opening">The first draft</a><a href="#review">The accepted subject</a><a href="#s1">How to read the evidence</a><a href="#s2">1. Locating the program</a><a href="#s3">2. From listener choices to a piece</a><a href="#s4">3. How the seed becomes a musical plan</a><a href="#s5">4. The shared score and musical vocabulary</a><a href="#s6">5. How the forms write music</a><a href="#s7">6. Three recursive searches</a><a href="#s8">7. Completion and playback</a><a href="#s9">8. Reproduction and limits</a><a href="#s10">9. Research and source notes</a></nav><main><h1>How C.P.U. Bach composes</h1>
 <p><strong>An executable study of the US 3DO release</strong> · Partita · December 2026</p>
 <p>C.P.U. Bach makes several different kinds of decision. A concert is a weighted lottery over forms and orchestration. A composition starts with a seed, rhythmic parameters, preferences and a home key. A form-specific routine plans departures from home, writes material into a common score and calls helpers that can try many alternative pitches. A separate player interprets the result. Some forms skip expensive searches entirely.</p>
 <p>For a concrete example, select <strong>C.P.U. Bach · 3DO → Fugue → seed 42</strong> with an explicit form. The first large-scale plan is G major → B minor → D major → G major. The first eight harmonic units already contain G, C, D and D7. The first unit in D major arrives <em>before</em> the planned B minor region. The four-key plan is a set of destinations. The intervening music has its own local keys, chords and voice assignments. The finished score has <strong>1,078 note attacks</strong>. During composition the program entered one recursive voicing routine <strong>236,964 times</strong>. A seed-42 plain chorale uses that routine <strong>zero times</strong>.</p>
@@ -54,7 +59,7 @@ li{padding-bottom:6px}.wide{overflow-x:auto}code{font:0.9em monospace;color:#814
 <li><strong>Interpreted</strong> describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.</li>
 <li><strong>Design context</strong> comes from <a href="https://patents.google.com/patent/US5496962A/en">Meier and Briggs, US5496962A</a>. Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See <a href="#s10">historical sources and related work</a>.</li>
 </ul>
-<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opening.py">first decision</a> can also run on its own without a disc. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
+<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">opening model</a> takes just a seed. It matched the first fugue phrase attempt for <strong>all 65,536 seeds</strong>. For four-unit subjects we can also generate retries and select the accepted subject independently. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
 <h2 id="s2">1. Locating the program</h2>
 <p>Offsets are hexadecimal, relative to the start of <code>launchme</code> mapped at zero. Words are big-endian. The tested single-track MODE1/2352 image has 2,048 payload bytes beginning 16 bytes into each sector. The first copy of the root directory starts at logical block <code>0x12bfb</code>. <a href="https://github.com/long-programming/cpu-bach/blob/main/research/check.py">check.py</a> reads its block number at label byte 100. A directory record has byte length of file at +16, name at +32, last copy index at +64 and first block at +68. Advance by <code>72 + 4 × last_copy_index</code>. <a href="https://github.com/trapexit/3dt/blob/master/docs/filesystem.md">3dt filesystem notes</a> describe the wider format.</p>
 <div class="wide"><table>
@@ -606,7 +611,7 @@ until the last key equals home
 </table></div>
 <p>The paired selection invokes the prelude then the fugue. The profiler measures the first movement of a selected form. The complete probe captures both in separate machines with a shared tonic and seed. A visit to the route entry is a call, not a count of key changes. In particular the dance counts warrant further study of rejection in the caller.</p>
 <h2 id="s7">6. Three recursive searches</h2>
-<p>The second note of the seed-42 fugue could have been A or B. Both scored <strong>32</strong>. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached <strong>117</strong>. The best through B reached <strong>120</strong>.</p>
+<p>In the first draft of the seed-42 fugue, the second note could have been A or B. Both scored <strong>32</strong>. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached <strong>117</strong>. The best through B reached <strong>120</strong>. That won a place in a draft the composer would discard. The finished fugue begins G–D–B–C.</p>
 <p>Three decisions interact here. Which chords can come next? How can the parts realize those chords? Which notes should connect one beat to the next? The program can call the voicing search while it is still exploring chords. In other passages it sends the best available harmony for each pitch class to the melody search.</p>
 <div class="wide"><table>
 <thead>
@@ -640,7 +645,7 @@ until the last key equals home
 </table></div>
 <p>A completed candidate can lose. A visit can end before any pitch is scored, or try many pitches in succession. For example, the 26,194 melody visits produced <strong>44,053 scored trials</strong>. The voicing search received 13,926 calls from completed harmonic paths and four direct calls. The plain chorale exercises the harmonic search alone at this seed.</p>
 <figure id="opening" aria-labelledby="compare-title">
-<h3 id="compare-title">Listen to the three-point decision</h3>
+<h3 id="compare-title">A three-point win in the first draft</h3>
 <p>Both second notes earned 32. Play each four-note path at the same slow tempo.</p>
 <div class="paths">
 <button type="button" data-pitches="67 69 71 72" aria-label="Play G A B C, 117 points" disabled>
@@ -652,81 +657,11 @@ until the last key equals home
 <span class="rank"><b>Through B</b><strong>120</strong></span>
 <svg viewBox="0 0 260 88" aria-hidden="true"><path d="M25 71L95 31L165 51L235 71"/><circle cx="25" cy="71"/><circle cx="95" cy="31"/><circle cx="165" cy="51"/><circle cx="235" cy="71"/></svg>
 <span class="names" aria-hidden="true"><b>G</b><b>B</b><b>A</b><b>G</b></span>
-<span class="play">▶ &nbsp; Play winner</span></button>
+<span class="play">▶ &nbsp; Play local winner</span></button>
 </div>
 <figcaption aria-live="polite">Short synthesized examples. The full fugue is in the player above.</figcaption>
 </figure>
-<script>
-(() => {
-  const box = document.getElementById('opening');
-  const caption = box.querySelector('figcaption');
-  const initial = caption.textContent;
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context) {
-    caption.textContent = 'This browser cannot play the synthesized examples.';
-    return;
-  }
-  let context, current, sequence = 0;
-  const player = document.querySelector('#listen audio');
-  function stop() {
-    sequence++;
-    if (current) {
-      current.channel.disconnect();
-      current.button.classList.remove('playing');
-      current.button.querySelectorAll('circle').forEach(dot => dot.classList.remove('on'));
-      current = null;
-    }
-    caption.textContent = initial;
-  }
-  if (player) player.addEventListener('play', stop);
-  for (const button of box.querySelectorAll('button')) {
-    button.disabled = false;
-    button.addEventListener('click', async () => {
-      stop();
-      const token = sequence;
-      try {
-        if (player) player.pause();
-        context ||= new Context();
-        await context.resume();
-        if (sequence !== token) return;
-        const channel = context.createGain();
-        channel.connect(context.destination);
-        current = {channel, button};
-        button.classList.add('playing');
-        caption.textContent = button.getAttribute('aria-label').replace('Play ', 'Playing ');
-        const start = context.currentTime + 0.035;
-        const dots = button.querySelectorAll('circle');
-        button.dataset.pitches.split(' ').map(Number).forEach((pitch,i) => {
-          const onset = start + i * .38;
-          const osc = context.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-          const env = context.createGain();
-          env.gain.setValueAtTime(0, onset);
-          env.gain.linearRampToValueAtTime(.20, onset + .01);
-          env.gain.exponentialRampToValueAtTime(.0001, onset + .52);
-          osc.connect(env).connect(channel);
-          osc.start(onset);
-          osc.stop(onset + .54);
-          setTimeout(() => {
-            if (token === sequence) dots.forEach((dot,j) => dot.classList.toggle('on',i===j));
-          }, 35 + i * 380);
-          if (i===3) osc.onended = () => {
-            if (token === sequence) {
-              stop();
-              context.suspend();
-            }
-          };
-        });
-      } catch {
-        stop();
-        caption.textContent = 'Playback is unavailable. The note names and scores are shown above.';
-      }
-    });
-  }
-})();
-</script>
-<h3>Why the opening goes G–B–A–G</h3>
+<h3>Why the first draft begins G–B–A–G</h3>
 <p>The opening G is given to the second voice. The eight rows below show every second note that reached the scoring stage, in trial order. The last column gives a highest-scoring path through each note. Pitch names follow Partita's mapping to MIDI. The counts and endpoint scores were observed at <code>0x2b764</code> and independently reproduced from the inputs.</p>
 <div class="wide"><table>
 <thead>
@@ -798,7 +733,187 @@ until the last key equals home
 </tbody>
 </table></div>
 <p>Follow the winning path in internal pitch numbers. After the prepared 43, trial 47 scores 32. Pitch 45 brings the running score to 38. Returning to 43 raises it to 102. G fits the E minor alternative worth 20. At this boundary the register center is 44, one semitone away, with a multiplier of two. <strong>102 + 20 − 2 = 120</strong>. The first window used 166 small random draws and reached 117 endpoints. No appeal to a general rule about Bach's style is needed to explain the three-point win.</p>
-<p>Run <code>python3 -m research.opening</code> from the repository root with standard Python. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opening.py">worked example</a> calculates the random state from seed 42, reconstructs the rhythm and initial pitch, scores the 14 observed harmonic paths and searches for the melody. The section route, controller settings and surviving harmonic paths are inputs from this particular trace. It supplies neither the winning notes nor their scores. It does not generate a whole fugue from a seed on its own.</p>
+<p>Run <code>python3 -m research.opening 42</code> with standard Python. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">first phrase</a> continues through a second window worth 134, giving <strong>G4–B4–A4–G4–F♯4–E4–D4–C4</strong>. The last C is the attack on the following boundary. The model derives the route and harmonic choices from the seed. It uses a reduced major and minor vocabulary for this short search. The 14 endings arise during recursion.</p>
+<figure id="review" aria-labelledby="review-title">
+<h3 id="review-title">What survived the cut?</h3>
+<p>Hear the first eight attacks of each draft. The tenth enters later and moves at half the speed. Both use the same pulse.</p>
+<div class="paths">
+<button type="button" data-pitches="67 71 69 67 66 64 62 60" data-ms="205" aria-label="Play rejected draft, G B A G F♯ E D C" disabled>
+<span class="rank"><b>First draft</b><span>Penalty <strong>2</strong></span></span>
+<svg viewBox="0 0 260 88" aria-hidden="true"><path d="M18 25.8L50 13.0L82 19.4L114 25.8L146 29.0L178 35.4L210 41.8L242 48.2"/><circle cx="18" cy="25.8"/><circle cx="50" cy="13.0"/><circle cx="82" cy="19.4"/><circle cx="114" cy="25.8"/><circle cx="146" cy="29.0"/><circle cx="178" cy="35.4"/><circle cx="210" cy="41.8"/><circle cx="242" cy="48.2"/></svg>
+<span class="names" aria-hidden="true"><b>G</b><b>B</b><b>A</b><b>G</b><b>F♯</b><b>E</b><b>D</b><b>C</b></span>
+<span class="play">▶ &nbsp; Play rejected draft</span></button>
+<button type="button" data-pitches="67 62 59 60 60 55 52 54" data-ms="410" aria-label="Play accepted draft, G D B C C G E F♯" disabled>
+<span class="rank"><b>Tenth draft</b><span>Penalty <strong>1</strong></span></span>
+<svg viewBox="0 0 260 88" aria-hidden="true"><path d="M18 25.8L50 41.8L82 51.4L114 48.2L146 48.2L178 64.2L210 73.8L242 67.4"/><circle cx="18" cy="25.8"/><circle cx="50" cy="41.8"/><circle cx="82" cy="51.4"/><circle cx="114" cy="48.2"/><circle cx="146" cy="48.2"/><circle cx="178" cy="64.2"/><circle cx="210" cy="73.8"/><circle cx="242" cy="67.4"/></svg>
+<span class="names" aria-hidden="true"><b>G</b><b>D</b><b>B</b><b>C</b><b>C</b><b>G</b><b>E</b><b>F♯</b></span>
+<span class="play">▶ &nbsp; Play accepted draft</span></button>
+</div>
+<figcaption aria-live="polite">Synthesized from the two pitch grids. The lower penalty wins here.</figcaption>
+</figure>
+<script>
+(() => {
+  const boxes = document.querySelectorAll('#opening, #review');
+  const captions = new Map(Array.from(boxes, b => {
+    const c = b.querySelector('figcaption');
+    return [c, c.textContent];
+  }));
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) {
+    for (const caption of captions.keys()) caption.textContent = 'This browser cannot play the synthesized examples.';
+    return;
+  }
+  let context, current, sequence = 0;
+  const player = document.querySelector('#listen audio');
+  function stop() {
+    sequence++;
+    if (current) {
+      current.channel.disconnect();
+      current.button.classList.remove('playing');
+      current.button.querySelectorAll('circle').forEach(dot => dot.classList.remove('on'));
+      current = null;
+    }
+    for (const [caption, initial] of captions) caption.textContent = initial;
+  }
+  if (player) player.addEventListener('play', stop);
+  for (const box of boxes) for (const button of box.querySelectorAll('button')) {
+    const caption = box.querySelector('figcaption');
+    button.disabled = false;
+    button.addEventListener('click', async () => {
+      stop();
+      const token = sequence;
+      try {
+        if (player) player.pause();
+        context ||= new Context();
+        await context.resume();
+        if (sequence !== token) return;
+        const channel = context.createGain();
+        channel.connect(context.destination);
+        current = {channel, button};
+        button.classList.add('playing');
+        caption.textContent = button.getAttribute('aria-label').replace('Play ', 'Playing ');
+        const start = context.currentTime + 0.035;
+        const dots = button.querySelectorAll('circle');
+        const pitches = button.dataset.pitches.split(' ').map(Number);
+        const spacing = Number(button.dataset.ms || 380);
+        pitches.forEach((pitch,i) => {
+          const delay = 35 + spacing * (i + Number(!!button.dataset.ms));
+          const onset = start + (delay - 35) / 1000;
+          const osc = context.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+          const length = Math.min(.52, spacing / 800);
+          const env = context.createGain();
+          env.gain.setValueAtTime(0, onset);
+          env.gain.linearRampToValueAtTime(.20, onset + .01);
+          env.gain.exponentialRampToValueAtTime(.0001, onset + length);
+          osc.connect(env).connect(channel);
+          osc.start(onset);
+          osc.stop(onset + length + .02);
+          setTimeout(() => {
+            if (token === sequence) dots.forEach((dot,j) => dot.classList.toggle('on',i===j));
+          }, delay);
+          if (i===pitches.length-1) osc.onended = () => {
+            if (token === sequence) {
+              stop();
+              context.suspend();
+            }
+          };
+        });
+      } catch {
+        stop();
+        caption.textContent = 'Playback is unavailable. The note names and scores are shown above.';
+      }
+    });
+  }
+})();
+</script>
+<h3>Why the tenth draft survives</h3>
+<p>A fugue subject is the tune that other voices will take up. The composer judges it as a whole at <code>0x143d0</code>. The melody search rewards higher scores. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/review.py">subject review</a> counts penalties, so lower is better.</p>
+<p>Seed 42's first complete proposal gets two penalties. Its highest pitch arrives at subdivision 2, and the lowest pitch occurs more than once. That leaves no qualifying extreme in the second half. Its last pitch is D against the home chord of G major. The fifth costs another point here. The tenth proposal still loses a point for its contour, but it ends on G. The first eight attacks of this proposal also match the finished score. With the recognized disc configured, run <code>.venv/bin/python -m research.verify_review --seed 42</code> to print the attempts and their opening pitches.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Attempt</th>
+<th style="text-align:right">1</th>
+<th style="text-align:right">2</th>
+<th style="text-align:right">3</th>
+<th style="text-align:right">4</th>
+<th style="text-align:right">5</th>
+<th style="text-align:right">6</th>
+<th style="text-align:right">7</th>
+<th style="text-align:right">8</th>
+<th style="text-align:right">9</th>
+<th style="text-align:right">10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Penalty</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">101</td>
+<td style="text-align:right">102</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">102</td>
+<td style="text-align:right"><strong>1</strong></td>
+</tr>
+<tr>
+<td>Allowed</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><strong>1</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>At <code>0x132c4</code> the program increments the attempt counter before comparing. For an opening of length <em>L</em>, accept attempt <em>k</em>, counting from 1, if its penalty is at most <strong>floor((k + 1) × L / 64)</strong>. For eight units, a score of 1 fails on tries five and six. It could pass from try seven onward. The next 1 arrives on try ten. This explains how C.P.U. Bach can reject and later accept the same score. The branch for a later start divides by 16. The measurements below cover opening subjects.</p>
+<p>The review uses information that no single window has.</p>
+<ul>
+<li><strong>Shape and range.</strong> Track the highest and lowest attacks and where they occur. A repeated low invalidates its position. A repeated high does so when reached from a different pitch. Add one point if neither position reaches halfway. For ordinary opening motion the span in semitones must exceed <code>min(11, L + 2)</code> and stay at or below <code>L + 9</code>. At least <code>floor(L / 2)</code> moves must repeat a pitch or move more than two semitones. Failure, an octave jump or a failed range or motion test sets the penalty to 99. Later charges can raise it further.</li>
+<li><strong>Rhythm and repetition.</strong> For four units with matching mask pairs after setting the first attack bit, compare the two halves in diatonic steps. Sum the absolute differences at corresponding subdivisions, using 99 for missing steps. A sum below four returns 99 immediately. This comparison can also change the pitches. In minor, <code>0x375a8</code> adjusts degrees six and seven using harmony and nearby motion. For example, attempt six at seed 34 lowers C♯ to C at subdivision 6. The step comparison uses degrees recorded before these changes.</li>
+<li><strong>Balance.</strong> Count each attack once and give the current pitch class another count on each subdivision from the first attack onward. The tonic starts at −1. Each class above one third of the combined subdivision and attack count adds two. Other charges test density, syncopation, chord quality, register, the ending and the position of a preferred unit. That position follows byte 4 of each window's result history. A new value above the running threshold sets the position and replaces the threshold with that value minus three.</li>
+</ul>
+<h3>From the seed to the subject</h3>
+<p><a href="https://github.com/long-programming/cpu-bach/blob/main/partita/planner.py">The planner</a> supplies the length, subdivision width, initial rhythm bank, keys, preferences and random stream. Draw the entering voice once. The length determines the next steps in the type 7 opening.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th style="text-align:right">Planned units</th>
+<th style="text-align:right">First phrase</th>
+<th>How the controller prepares it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td>Aim for the home chord and submit the whole result for review.</td>
+</tr>
+<tr>
+<td style="text-align:right">6</td>
+<td style="text-align:right">4</td>
+<td>Draw a choice of home or dominant for the end of this phrase. Two units still follow.</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td style="text-align:right">2</td>
+<td>Consume a repetition pattern, rebuild the rhythm bank and leave the first destination open. Six units still follow.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For each unresolved boundary, search the short harmonic routes and project the scores onto twelve pitch classes. Prepare the voice, current rhythm, previous matching pattern, register target and contour bias. Run the melody search. Commit its notes, steps, flags, next chord and advanced random state before preparing the next window. A failed search ends this attempt. A successful one may still face subject review.</p>
+<p>For four units, <a href="https://github.com/long-programming/cpu-bach/blob/main/research/short_subject.py">the retry loop</a> restores the starting material while keeping the stream moving. From the second attempt onward, draw a fresh rhythm bank. On every fourth attempt, first redraw all 32 preferences and build an extra bank. Skipping that unused bank changes the music. Try <code>python3 -m research.opening 34 --accepted --midi subject.mid</code>. The ninth proposal in D minor survives. The MIDI uses Partita's pitch mapping, a harpsichord and a demonstration tempo of 90 BPM.</p>
+<p>The independent generator stops at the first phrase for longer subjects. Seed 42's later proposals come from tracing the original controller. The penalty calculations and retry decisions can be reproduced separately from each proposed subject.</p>
 <h3>How the opening rhythm arrives</h3>
 <p>A small <a href="https://github.com/long-programming/cpu-bach/blob/main/research/rhythm.py">pattern generator</a> makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At <code>0x40184</code> the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.</p>
 <p>When called from <code>0x276d0</code>, an extra pass at <code>0x3ffc8</code> shifts the fourth consecutive identical index by one modulo eight. If all six comparisons two positions apart agree, it shifts the final pair by two. In triple meter it expands the pattern by repeating every second entry. The index selects a rhythm row. Other callers can use the raw copy pattern.</p>
@@ -991,7 +1106,7 @@ for each permitted continuation
 <p>The measured seed-42 fugue has 192 harmonic units, width 4, 22 section records, 55,991 draws since reset and 1,078 attacks. SHA-256 of all eight raw lanes including unused cells is <code>ab09b7023d65ddceb79d0a8f904a778447c24b622b030320aaa9cfb6c64e3da0</code>. This fingerprint supports exact regression comparisons of the raw grid, including cells outside the playback window. The published MIDI represents the active musical events after Partita's conversion; it does not preserve the complete internal grid.</p>
 <p>Partita maps each harmonic unit to a quarter note at 24 pulses per quarter, adds 24 semitones to internal pitches, accents onsets at unit boundaries, reduces velocity by voice index, groups four units per displayed bar and rounds the ending up to a full bar. These are modern rendering choices. The labels in the roll are simplified readings of the key and chord lanes. The historical games have their own meters. SoundFont instrument programs, stereo audio, playback rate and visuals are local replacements. The original's live instrument scheduling, ornaments and display commentary have not been reconstructed.</p>
 <h2 id="s9">8. Reproduction and limits</h2>
-<p>For the worked example and regression tests, run <code>python3 -m research.opening</code> and <code>python3 -m unittest tests.test_searches</code> from the repository root. They require no disc or ARM emulator.</p>
+<p>For the worked example and regression tests, run <code>python3 -m research.opening</code> and <code>python3 -m unittest tests.test_searches tests.test_subject</code> from the repository root. They require no disc or ARM emulator.</p>
 <p>After the <a href="https://github.com/long-programming/cpu-bach/blob/main/README.md">local setup</a>, run from the repository root with <code>DISC</code> pointing to the owned BIN or ZIP. The following comparisons use the recognized pressing. They never write back to it.</p>
 <pre><code class="language-sh">.venv/bin/python -m research.inspect_arm &quot;$DISC&quot; 0x4adf0 0x48
 .venv/bin/python -m research.check &quot;$DISC&quot; --seeds 2048
@@ -1000,6 +1115,8 @@ for each permitted continuation
 .venv/bin/python -m research.verify_forms
 .venv/bin/python -m research.verify_rhythm
 .venv/bin/python -m research.verify_opening
+.venv/bin/python -m research.verify_subject --count 65536 --jobs 4
+.venv/bin/python -m research.verify_review --count 4096 --jobs 4
 .venv/bin/python -m research.verify_progression 2
 .venv/bin/python -m research.verify_voicing 2
 .venv/bin/python -m research.verify_melody 2
@@ -1048,6 +1165,16 @@ for each permitted continuation
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_opening.py">verify_opening.py</a></td>
 <td>Seed 42, first fugue window</td>
 <td>Every trial and completed continuation in order, the 12 boundary grades, initial and final generator states and the returned score.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_subject.py">verify_subject.py</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject-validation.json">All 65,536 seeds</a>, explicit Fugue, default home</td>
+<td>Predicted from seed before emulation. Across 223,008 windows the checked inputs, scores and outgoing random states matched. The 65,360 completed phrases matched in pitches, rhythms, chords and marks. The other 176 attempts matched on failure.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_review.py">verify_review.py</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/review-validation.json">Seeds 0–4,095</a>, 45,811 reviews</td>
+<td>Proposal inputs from the ARM worker reproduced all penalties, resulting lines and retry decisions. Only 289 passed immediately. For all 1,537 four-unit subjects the generator independently matched 20,312 attempts through acceptance. The 46 failed searches were compared by failure and stream state, without interpreting discarded buffers as music.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_progression.py">verify_progression.py</a></td>
@@ -1108,8 +1235,8 @@ for each permitted continuation
 <p>The combined fingerprint covers a line for each comparison, in ascending seed and menu order. Each line contains the seed, menu number and one grid digest per movement, separated by spaces and terminated by a newline. The script computes the fingerprint only after each comparison succeeds. A failed run cannot produce a successful summary.</p>
 <p>A further experiment with <code>--rebuild-weights</code> also replaced the draws of harmonic preferences and computation of the transition weights. It matched all 16 selections for seeds 0, 42, 93 and 65,535. This test exposed an unexpected dependency. In the seed-0 Allegro, the ARM instruction at <code>0x28840</code> reads a stack word that contains <code>0x4ad94</code>, the return address from a much earlier random draw. The next instructions write it into the rhythm workspace at <code>0x60da0</code>. Replacing those draws without preserving the stack contents changed the score. Reproducing the two call frames restored the original 806 attacks and grid digest. This is an observation in the isolated worker. A console run with different stack contents could behave differently.</p>
 <h3>What remains to be reconstructed</h3>
-<p>The three searches are independent implementations of the observed paths. <strong>The full composition still uses the original controller.</strong> It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The disc-free opening example supplies a single observed route through those decisions. The desktop and Android players retain their existing engines.</p>
-<p>To remove those remaining inputs, trace each form from setup to its first search, then compare every subsequent window's inputs before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
+<p>The three searches are independent implementations of the observed paths. <strong>The full composition still uses the original controller.</strong> It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The seed-only generator covers the first phrase of the explicit fugue and the review loop for four-unit openings. The short vocabulary has only been tested in that context. The desktop and Android players retain their existing engines.</p>
+<p>The next gaps in the fugue are the last two units of a six-unit subject, the assembly of an eight-unit subject and the entries of the other voices. Compare their intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
 <h2 id="s10">9. Research and source notes</h2>
 <h3>The 1994 program</h3>
 <p>The primary evidence is the US disc identified in <a href="https://github.com/long-programming/cpu-bach/blob/main/research/algorithm.md">the technical report</a>. Every address in that report is relative to the executable on that pressing. The factory menus were checked against the local image artwork, including the order of choices and the range of the weight indicators. Artwork, code and extracted settings stay on the owner's machine.</p>
