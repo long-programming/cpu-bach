@@ -4,6 +4,7 @@ from random import Random
 import sys
 from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_R3
 from .check import Arm, executable
+from .progression import distance
 from .harmony import chord_role, vertical, terminal, next_harmony, contour, diatonic
 
 
@@ -17,17 +18,22 @@ def verify(path):
         if actual != expected:
             raise AssertionError((label, actual, expected))
 
+    for case in range(1024):
+        first, second = (rng.randrange(16)*16+rng.randrange(12) for _ in range(2))
+        check(('distance',case,first,second),arm.run(0x22124,first,second),distance(first,second))
+    print('1,024 chord distances matched')
+    rng = Random(1765)
     for mode in range(4):
         arm.put(0x524ac, mode if mode < 3 else 0)
         for root in range(12):
             key = root | (32 if mode < 3 else 0)
             arm.put(0x54550,key)
-            for pitch in range(36,48):
+            for pitch in (*range(1,13), *range(36,48)):
                 for step in range(-7,8):
                     check(('diatonic',mode,key,pitch,step),
                           arm.run(0x36c44,pitch,step & 0xffffffff),
-                          diatonic(pitch,step,key,mode))
-    print('8,640 diatonic steps matched')
+                          diatonic(pitch,step,key,mode) & 0xffffffff)
+    print('17,280 diatonic steps matched')
     for flags in range(32):
         for root in range(12):
             chord = flags*16 + root

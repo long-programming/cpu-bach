@@ -36,7 +36,9 @@ def vertical(pitch, others):
         for v, other in enumerate(others):
             if other <= 0:
                 continue
-            d = (pitch-other) % 12
+            # The original indexes its pitch-class table at 48 + pitch - other.
+            # Negative indices reach zero-filled bytes before the table.
+            d = max(0, 48 + pitch - other) % 12
             if d == 0:
                 same |= 1 << v
             if d == 6 or d == (5 if other > pitch else 7):
@@ -120,13 +122,49 @@ def contour(grid, entries, key, ascending_only):
 
 
 def diatonic(pitch, steps, key, minor_mode=0):
-    """0x36c44. Scale-relative displacement, assuming the ordinary register range."""
+    """0x36c44. Snap off-scale pitches, then count scale members along the path."""
     if not steps:
         return pitch
     root = key & 15
     mask = (0x9ad, 0xaad, 0x5ad)[minor_mode] if key & 32 else 0xab5
     scale = [i for i in range(12) if mask & (1 << i)]
+    # Membership adds 12 before the table lookup, but the initial correction
+    # omits that offset. At a very low pitch its negative index reads zero.
+    if pitch < root or pitch-root < 2*abs(steps):
+        def member(n):
+            return mask & (1 << (max(0, n-root+12) % 12))
+        if not member(pitch):
+            pc = max(0, pitch-root) % 12
+            pitch += scale[(0,0,1,2,2,3,3,4,5,5,6,6)[pc]] - pc
+        direction = 1 if steps>0 else -1
+        for _ in range(abs(steps)):
+            pitch += direction
+            while not member(pitch):
+                pitch += direction
+        return pitch
     octave, pc = divmod(pitch-root,12)
     degree = (0,0,1,2,2,3,3,4,5,5,6,6)[pc]
     octaves, index = divmod(degree+steps,7)
     return root + 12*(octave+octaves) + scale[index]
+
+
+def boundary(*, chords, base, key, voice, elapsed, span, changed, flags,
+             enabled, earlier, reference, match, fixed, sounding, doubling, scale):
+    """Build all twelve upcoming pitch grades, after harmony selection."""
+    grades = []
+    for pc,(chord,score) in enumerate(zip(chords,base)):
+        if score > -9999:
+            role = chord_role(pc+12,chord)
+            score += next_harmony(role,chord,key,voice,elapsed,span,changed,flags,enabled,earlier)
+            if role and role == reference:
+                score += match
+        grades.append(score)
+    if fixed > 0:
+        grades[fixed%12] = 99
+    for i,pitch in enumerate(sounding):
+        if i != voice and pitch > 0:
+            pc = pitch%12
+            grades[pc] -= 2*doubling
+            if pc-scale == 11:
+                grades[pc] -= 99
+    return grades
