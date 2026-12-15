@@ -42,10 +42,14 @@ def compile_probe(directory, *, stage="cadence"):
             "response": ("116e0", "11c24"),
             "reprise": ("1127c",),
             "resolution": ("11778", "11c9c"),
+            "bass_return": (),
         }
         for label in exits[stage]:
             anchor = f"L_{label}:"
             hooks[anchor] = anchor + stop
+    if stage == "bass_return":
+        anchor = "lr = 0xffc0u; fugue_material_11044();"
+        hooks[anchor] = anchor + " longjmp(done, 1);"
     if stage == "response":
         # The direct paths advance the cursor inside a basic block.
         for label in ("1143c", "11a04"):
@@ -93,7 +97,7 @@ def translated(program, seed, home, instrument):
     return units, width, rows, word(0x57AE0), flags, word(0x57418)
 
 
-def next_attack(case, rows, state):
+def next_attack(case, rows, state, *, stage):
     """Advance past the worker checkpoint to the observed player frame."""
     from unicorn.arm_const import UC_ARM_REG_R0
 
@@ -133,6 +137,8 @@ def next_attack(case, rows, state):
 
         # Both recorded performances begin the reprise in the upper part.
         end = 0x11458 if case["route"] == "direct" else 0x116E0
+        if stage == "bass_return":
+            end = 0xFFC4
         advance(0x1127C, end)
         check(rows, state)
         draws = 0
@@ -145,9 +151,13 @@ def next_attack(case, rows, state):
 
         m.hook_add(UC_HOOK_CODE, count, begin=0x4AD6C, end=0x4AD6C)
         m.ctl_flush_tb()
-        m.emu_start(end, 0xFFC4, timeout=30_000_000)
+        m.emu_start(end, 0x10000 if end == 0xFFC4 else 0xFFC4, timeout=30_000_000)
         if draws != case["later_draws"] + 1:
             raise AssertionError("Missing random call")
+        if end == 0xFFC4:
+            rows = tuple(
+                row[:-1] + (note,) for row, note in zip(rows, case["boundary"], strict=True)
+            )
         check(rows, case["frame_state"])
         return
     check(rows, state)
@@ -187,11 +197,11 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
         instrument=instrument,
         units=units,
         width=width,
-        sha256=fingerprint([r[:-1] for r in rows] if stage == "reprise" else rows),
+        sha256=fingerprint([r[:-1] for r in rows] if stage in ("reprise", "bass_return") else rows),
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
-    if stage in ("response", "resolution"):
+    if stage in ("response", "resolution", "bass_return"):
         summary["route"] = run.last.route
     if case is not None:
         for name, value in summary.items():
@@ -206,11 +216,21 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
             from .verify_development import verify
 
             verify(seed, home=home, playback=True, instrument=instrument, resolution=True)
+        elif stage == "bass_return":
+            from .verify_development import verify
+
+            verify(seed, home=home, playback=True, instrument=instrument, bass_return=True)
+            next_attack(case, rows, state, stage=stage)
+            summary.update(
+                worker_boundary=[row[-1] for row in rows],
+                frame_boundary=case["boundary"],
+                later_draws=case["later_draws"],
+            )
         elif stage == "response":
-            next_attack(case, rows, state)
+            next_attack(case, rows, state, stage=stage)
             summary["later_draws"] = case["later_draws"]
         elif stage == "reprise":
-            next_attack(case, rows, state)
+            next_attack(case, rows, state, stage=stage)
             summary.update(
                 worker_boundary=[row[-1] for row in rows], frame_boundary=case["boundary"]
             )
@@ -272,12 +292,19 @@ def main():
         action="store_true",
         help="run the twelve-setting comparison using the original ARM worker instead",
     )
+    mode.add_argument(
+        "--bass-return",
+        action="store_const",
+        const="bass_return",
+        dest="stage",
+        help="compare the bass and the next attack in the strings frame at unit 74",
+    )
     args = cli.parse_args()
     if args.instruments:
         print(json.dumps(check_instruments(), indent=2))
         return
     stage = args.stage or "cadence"
-    filename = f"opera-{stage}s.json"
+    filename = f"opera-{stage.replace('_', '-')}s.json"
     cases = json.loads(Path(__file__).with_name(filename).read_text())
     with TemporaryDirectory() as folder:
         probe = compile_probe(Path(folder), stage=stage)

@@ -81,6 +81,12 @@ def rank(f, entry, model, voice, key):
     proposal = replace(
         f, weights=preferences(f.rng, 258, 7), home=key, goal=key & 32, chords=[origin] + [-1] * n
     )
+    if entry.carry:
+        # Only harmonic membership sees the old notes. Voicing starts
+        # with the clean grid above, after the controller clears them.
+        from .connection import constraints
+
+        proposal = replace(proposal, grid=constraints(entry), constrain_harmony=True)
     return fit_paths(proposal, context, grid, origin), opening
 
 

@@ -26,6 +26,7 @@ def compare(
     reprise=False,
     response=False,
     resolution=False,
+    bass_return=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -50,6 +51,7 @@ def compare(
         reprise=reprise,
         response=response,
         resolution=resolution,
+        bass_return=bass_return,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -89,6 +91,7 @@ def compare(
         or reprise
         or response
         or resolution
+        or bass_return
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -152,9 +155,21 @@ def main():
     )
     cli.add_argument("--response", action="store_true", help="check the second exposition answer")
     cli.add_argument("--reprise", action="store_true", help="check the subject after the cadence")
+    cli.add_argument(
+        "--bass-return",
+        action="store_true",
+        help="include the bass subject in the second exposition",
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
-        not (args.continuation or args.cadence or args.reprise or args.response or args.resolution)
+        not (
+            args.continuation
+            or args.cadence
+            or args.reprise
+            or args.response
+            or args.resolution
+            or args.bass_return
+        )
         or args.episode_late_at < 1
     ):
         cli.error(
@@ -170,6 +185,7 @@ def main():
             args.reprise,
             args.response,
             args.resolution,
+            args.bass_return,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -181,6 +197,7 @@ def main():
             or args.reprise
             or args.response
             or args.resolution
+            or args.bass_return
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -196,6 +213,7 @@ def main():
                 reprise=args.reprise,
                 response=args.response,
                 resolution=args.resolution,
+                bass_return=args.bass_return,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

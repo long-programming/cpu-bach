@@ -8,7 +8,7 @@ from .accompaniment import fill_line
 from .bass import reread_subject
 from .counterpoint import Texture, arrange
 from .development import Development
-from .episode import exchange_context, motif, trade
+from .episode import Carry, exchange_context, motif, trade
 from .imitation import fit_paths
 from .progression import preferences
 from .relay import subject_outline, weave
@@ -230,7 +230,10 @@ def exchange(f, x, t, key, answer, record, ranks):
         replace(f, preferences=g.preferences), x, answer, winner, record, returning=True
     )
     earlier = reread_subject(f, rows, src, 2, 2 * len(paths))
-    return part, masks, ok, earlier
+    # The winning voicing may specify another attack after the shared
+    # boundary. Keep it for ranking the next variation, outside the score.
+    carry = Carry(tuple(tuple(row[4 * w + 1 :]) for row in winner.path.rows))
+    return part, masks, ok, earlier, carry
 
 
 def resolve(f, x, t, entry, answer):
@@ -239,6 +242,7 @@ def resolve(f, x, t, entry, answer):
     ranks = []
     key = entry.part.home
     earlier = answer.opening
+    carry = None
 
     def record(stage, part, ok):
         if stage in ("post", "filled"):
@@ -246,7 +250,7 @@ def resolve(f, x, t, entry, answer):
 
     if entry.part.marks[0] & 1:
         route = "exchange"
-        part, masks, filled, earlier = exchange(f, x, t, key, answer, record, ranks)
+        part, masks, filled, earlier, carry = exchange(f, x, t, key, answer, record, ranks)
     elif answer.route == "direct":
         route = "variations"
         part, masks, filled = variations(f, x, entry, answer, record, ranks)
@@ -255,5 +259,12 @@ def resolve(f, x, t, entry, answer):
         part, masks, filled = short_link(f, key, answer, record)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(earlier, part.grid, strict=True))
     return Development(
-        part, tuple(map(tuple, masks)), rows, route, tuple(trials), filled, tuple(ranks)
+        part,
+        tuple(map(tuple, masks)),
+        rows,
+        route,
+        tuple(trials),
+        filled,
+        tuple(ranks),
+        carry=carry,
     )

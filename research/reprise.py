@@ -227,8 +227,19 @@ def reprise(f, episode, cadence):
     g.marks[-1] |= 32
     g.grid = inflect(g.grid, g.chords, previous, g.marks[0])
     masks = [(), (), (0,) * (n + 1), tuple(g.rhythms)]
+    # A discarded chain can extend beyond even the *next* subject.
+    # Preserve the boundary rhythm and the pitches beyond it separately.
+    carry = None
+    if episode.carry and not inverted:
+        end = n + (cadence.part.span if cadence.part else 0)
+        tail = episode.carry
+        if end <= len(tail.top_rhythms) and not voice:
+            active = active[:-1] + (active[-1] | tail.top_rhythms[end - 1],)
+        future = tuple(row[end * w :] for row in tail.tails)
+        if any(any(row) for row in future):
+            carry = Carry(future)
     masks[voice] = active
     masks[1 - voice] = (previous.masks[1 - voice][-1], *idle)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(earlier, g.grid, strict=True))
     route = ("inverted " if inverted else "") + ("middle" if voice else "upper")
-    return Development(g, tuple(masks), rows, route, tuple(trials), filled, scores)
+    return Development(g, tuple(masks), rows, route, tuple(trials), filled, scores, carry=carry)

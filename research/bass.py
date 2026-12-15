@@ -95,7 +95,7 @@ def statement(f, x, t, grid, inspect=None, *, omit_upper=False):
     return adapt(initial, source, True, inspect, previous=previous)
 
 
-def counterpoint(f, x, t, variation, inspect=None):
+def counterpoint(f, x, t, variation, inspect=None, *, previous=None, opening_key=None, record=None):
     """Choose a third line while keeping the bass and variation in place."""
     w, n, v = f.width, f.span, f.voice
     grid = [row.copy() for row in variation.grid]
@@ -114,7 +114,11 @@ def counterpoint(f, x, t, variation, inspect=None):
             pitches[0] = pitch
         voices.append(pitches)
     preferences(f.rng, 11, 7)
-    keys = (f.home,) * n + ((x.link.home if x.link else f.home),)
+    # Even at the second bass entry the three-part search reads the
+    # keys at the very start of the score, alongside the current chords.
+    home = f.home if opening_key is None else opening_key
+    keys = (home,) * n + ((x.link.home if x.link else home),)
+    lines, prior = (previous.opening, previous.part.local_keys) if previous else (t.lines, t.keys)
     texture = Texture(tuple(f.chords), keys, registers, 11, variation.minor)
     placed = arrange(texture, voices)
     if placed:
@@ -151,11 +155,13 @@ def counterpoint(f, x, t, variation, inspect=None):
         density=6,
         bias=4,
         recenter=True,
-        include_start=t.lines[v][-2] == 0,
+        include_start=lines[v][-2] == 0,
         prefix=(),
     )
     part.chords[-1] = f.home
     part, ok = fill_line(part, plan(f.seed).mask, inspect)
+    if record:
+        record("filled", part, ok)
     if f.home & 32:
         lines = inflect_parts(
             part.grid,
@@ -163,9 +169,9 @@ def counterpoint(f, x, t, variation, inspect=None):
             w,
             f.home,
             (2,) * 4,
-            tuple(row[-2] for row in t.lines) + (0, 0),
+            tuple(row[-2] for row in lines) + (0,) * (4 - len(lines)),
             keys=part.local_keys,
-            skip_first=range(4) if t.keys[-2] != f.home else (),
+            skip_first=range(4) if prior[-2] != f.home else (),
         )
         part.grid = [list(row) for row in lines]
     return part, ok
@@ -237,7 +243,7 @@ def reread_subject(f, opening, source, n, readings):
     return tuple(map(tuple, earlier))
 
 
-def revisit(rows, voice, start, n, w, chords, keys, marks, prior):
+def revisit(rows, voice, start, n, w, chords, keys, marks, prior, *, parts=2):
     """Re-read the motif in place (0x4dc54), including its last partial unit.
 
     A change of mode can rewrite pitches in the source itself. The opening
@@ -272,19 +278,19 @@ def revisit(rows, voice, start, n, w, chords, keys, marks, prior):
         octave, pc = divmod(row[tick] - root, 12)
         row[tick] = root + 12 * octave + intervals[DEGREES[pc]]
     if any(k & 32 for k in keys):
-        strengths = tuple(4 if marks == 4 + i else 2 for i in range(2))
-        parts = inflect_parts(
-            [r[lo : hi + 1] for r in rows[:2]],
+        strengths = tuple(4 if marks == 4 + i else 2 for i in range(parts))
+        revised = inflect_parts(
+            [r[lo : hi + 1] for r in rows[:parts]],
             tuple(chords[: n + 1]),
             w,
             key,
             strengths,
-            tuple(r[lo - 1] if lo else -1 for r in rows[:2]),
+            tuple(r[lo - 1] if lo else -1 for r in rows[:parts]),
             tuple(chords[n + 1 :]),
             keys=keys,
-            skip_first=tuple(i for i in (0, 1) if key != prior and strengths[i] < 4),
+            skip_first=tuple(i for i in range(parts) if key != prior and strengths[i] < 4),
         )
-        for r, notes in zip(rows, parts):
+        for r, notes in zip(rows, revised):
             r[lo : hi + 1] = notes
 
 

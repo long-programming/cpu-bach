@@ -32,6 +32,7 @@ STAGES = (
     "reprise",
     "response",
     "resolution",
+    "bass_return",
 )
 
 
@@ -85,7 +86,11 @@ def passages(f, x, t, d, late_at, episode_late_at):
     yield answer
     from .resolution import resolve
 
-    yield resolve(f, x, t, second, answer)
+    resolution = resolve(f, x, t, second, answer)
+    yield resolution
+    from .bass_return import bass_return
+
+    yield bass_return(f, x, t, second, answer, resolution, omit_upper=d.omit_upper)
 
 
 def compose_through(
@@ -124,13 +129,24 @@ def opening(
     reprise=False,
     response=False,
     resolution=False,
+    bass_return=False,
     instrument=None,
     episode_late_at=None,
 ):
     """Return the requested stand-alone type 7 checkpoint."""
     stage = "restatement"
     for requested, name in zip(
-        (development, connection, middle, continuation, cadence, reprise, response, resolution),
+        (
+            development,
+            connection,
+            middle,
+            continuation,
+            cadence,
+            reprise,
+            response,
+            resolution,
+            bass_return,
+        ),
         STAGES[2:],
         strict=True,
     ):

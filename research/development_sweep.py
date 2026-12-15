@@ -24,9 +24,13 @@ def generate(
     reprise=False,
     response=False,
     resolution=False,
+    bass_return=False,
     episode_late_at=None,
 ):
-    if resolution:
+    if bass_return:
+        stage = "bass_return"
+        middle = connection = False
+    elif resolution:
         stage = "resolution"
         middle = connection = False
     elif response:
@@ -84,7 +88,7 @@ def generate(
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if cadence or reprise or response or resolution:
+    if cadence or reprise or response or resolution or bass_return:
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
         report.update(transferred=result.transferred)
@@ -147,6 +151,11 @@ def main(worker, description):
     parser.add_argument(
         "--resolution", action="store_true", help="check the return to the local tonic"
     )
+    parser.add_argument(
+        "--bass-return",
+        action="store_true",
+        help="include the bass subject in the second exposition",
+    )
     args = parser.parse_args()
     if (
         sum(
@@ -158,11 +167,14 @@ def main(worker, description):
                 args.reprise,
                 args.response,
                 args.resolution,
+                args.bass_return,
             )
         )
         > 1
     ):
         parser.error("Choose a single checkpoint")
+    if args.bass_return:
+        worker = partial(worker, bass_return=True)
     if args.resolution:
         worker = partial(worker, resolution=True)
     if args.response:

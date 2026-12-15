@@ -120,6 +120,11 @@ def main():
         action="store_true",
         help="include the return to the local tonic before the next bass entry",
     )
+    mode.add_argument(
+        "--bass-return",
+        action="store_true",
+        help="include the bass subject in the second exposition",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -207,7 +212,7 @@ def main():
                     print(f"Middle entry at unit {item.part.offset}, through unit {stop}")
                 else:
                     print(
-                        f"{name.title()} at unit {item.part.offset} via {item.route}, through unit {stop}"
+                        f"{name.replace('_', ' ').title()} at unit {item.part.offset} via {item.route}, through unit {stop}"
                     )
                     if name == "continuation" and args.episode_late_at and item.route != "free":
                         print("No open search here. The second cutoff had no effect.")

@@ -3,7 +3,13 @@
 import struct
 
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3
+from unicorn.arm_const import (
+    UC_ARM_REG_R0,
+    UC_ARM_REG_R1,
+    UC_ARM_REG_R2,
+    UC_ARM_REG_R3,
+    UC_ARM_REG_SP,
+)
 
 from .development_sweep import generate, main
 from .original import machine
@@ -36,21 +42,38 @@ def verify(
     reprise=False,
     response=False,
     resolution=False,
+    bass_return=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
-        (connection or middle or continuation or cadence or reprise or response or resolution)
+        (
+            connection
+            or middle
+            or continuation
+            or cadence
+            or reprise
+            or response
+            or resolution
+            or bass_return
+        )
         and playback
     ):
         raise ValueError("Use the timed comparison with the connection and player startup")
     if episode_late_at is not None and not (
-        (continuation or cadence or reprise or response or resolution)
+        (continuation or cadence or reprise or response or resolution or bass_return)
         and playback
         and episode_late_at > 0
     ):
         raise ValueError("Use a positive path number in the episode after the middle entry")
     if observation is not None and (
-        not connection or middle or continuation or cadence or reprise or response or resolution
+        not connection
+        or middle
+        or continuation
+        or cadence
+        or reprise
+        or response
+        or resolution
+        or bass_return
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -66,6 +89,7 @@ def verify(
         reprise=reprise,
         response=response,
         resolution=resolution,
+        bass_return=bass_return,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -90,18 +114,23 @@ def verify(
         connection = middle = False
         begins = (0x11458, 0x11A20, 0x116E0, 0x11C24)
         ends = (0x11778, 0x11C9C)
+    if bass_return:
+        connection = middle = False
+        begins = (0x11778, 0x11C9C)
+        ends = (0xFFC4,)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
         m.mem_write(0x5496C, struct.pack(">i", instrument))
     w, start, n = result["width"], result["start"], result["span"]
-    reached_reprise = not (response or resolution)
+    reached_reprise = not (response or resolution or bass_return)
     active = False
     clock_window = None
     routes = []
     scores = ()
     done = False
     trials = []
+    bass_model = None
 
     def read(address, count=1):
         return words(m.mem_read(address, count * 4), 0, count)
@@ -114,7 +143,7 @@ def verify(
             raise AssertionError((name, result[name], actual))
 
     def capture(m, pc, *_):
-        nonlocal active, done, scores, voice, unit, reached_reprise
+        nonlocal bass_model, active, done, scores, voice, unit, reached_reprise
         # The same answer routine runs in the first exposition.
         if not reached_reprise:
             reached_reprise = pc == 0xFF5C
@@ -125,6 +154,9 @@ def verify(
             check("before", read(0x57AE0)[0] & 0xFFFFFFFF)
         elif not active:
             return
+        elif pc == 0x12618:
+            stack = m.reg_read(UC_ARM_REG_SP)
+            bass_model = "inversion" if read(stack + 4)[0] == 17 else "subject"
         elif pc == 0x23F84:
             if connection and not routes:
                 sources.append(m.reg_read(UC_ARM_REG_R1))
@@ -132,7 +164,7 @@ def verify(
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
             if (
-                not (reprise or response or resolution)
+                not (reprise or response or resolution or bass_return)
                 and (not routes or routes[-1] not in ("free", "fifths", "dominants"))
                 and not (connection and not routes)
             ):
@@ -171,10 +203,12 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if cadence or reprise or response or resolution:
+            if cadence or reprise or response or resolution or bass_return:
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
-            if resolution:
+            if bass_return:
+                check("route", bass_model)
+            elif resolution:
                 check("route", "exchange" if pc == 0x11C9C else "variations" if scores else "link")
             elif response:
                 route = "direct" if pc in (0x11458, 0x11A20) else "retry" if scores else "bridge"
@@ -276,8 +310,10 @@ def verify(
         for pc in (0xFE48, 0xE114, 0xFEAC, 0xFED8, 0xFEFC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
-    if response or resolution:
+    if response or resolution or bass_return:
         m.hook_add(UC_HOOK_CODE, capture, begin=0xFF5C, end=0xFF5C)
+    if bass_return:
+        m.hook_add(UC_HOOK_CODE, capture, begin=0x12618, end=0x12618)
     for pc in (*begins, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, *ends):
         m.hook_add(UC_HOOK_CODE, capture, begin=pc, end=pc)
     if playback:
@@ -303,6 +339,7 @@ def attempt(
     reprise=False,
     response=False,
     resolution=False,
+    bass_return=False,
 ):
     try:
         return verify(
@@ -315,6 +352,7 @@ def attempt(
             reprise=reprise,
             response=response,
             resolution=resolution,
+            bass_return=bass_return,
         )
     except Exception as exc:
         return seed, repr(exc)

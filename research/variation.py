@@ -14,6 +14,10 @@ from .voicing import search as voice_path
 def rank(f, source, grid, known=False, inspect=None):
     n, w, v = f.span, f.width, f.voice
     steps, extra, opening = outline(source.grid[source.voice], source.chords, w, source.home, n)
+    # Two written pitches can straddle a delayed entry. Only two
+    # successive attacks in the rhythm count as an opening interval.
+    if source.rhythms[0] & 3 != 3:
+        opening = 0
     delta = sum(d for d in steps + extra if abs(d) < 98)
 
     def rows(value, other):
@@ -71,7 +75,7 @@ def adapt(f, source, known=False, inspect=None, *, previous, record=None, ranks=
             )
         )
         masks = list(source.rhythms)
-        if abs(expected[1]) > 1 and abs(expected[1]) < 99:
+        if masks[0] & 3 == 3 and 1 < abs(expected[1]) < 99:
             masks[0] -= 1
         if previous.rhythms[-2]:
             masks[0] |= 1
@@ -104,7 +108,7 @@ def adapt(f, source, known=False, inspect=None, *, previous, record=None, ranks=
                 terminal_flags=flags,
                 expected=tuple(expected),
                 recenter=True,
-                include_start=False,
+                include_start=previous.grid[v][-2] == 0,
             )
             if not masks[0] & 1:
                 part.prefix = tuple(previous.grid[v][:-1])
