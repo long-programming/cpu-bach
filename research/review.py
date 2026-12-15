@@ -30,13 +30,31 @@ def minor_line(p):
     return inflect(p.line, p.chords, p.width, p.local, strength=4)
 
 
-def inflect(notes, chords, w, key, *, strength=2, preceding=-1, following_chords=()):
+def inflect(
+    notes, chords, w, key, *, strength=2, preceding=-1, following_chords=(), key_change=False
+):
     """Vote on the sixth and seventh degrees in minor (0x375a8).
 
     A phrase ending on a held chord may look into the next phrase for
     its resolution. Only pitches inside the phrase are changed.
     """
-    line = list(notes)
+    return inflect_parts(
+        (notes,),
+        chords,
+        w,
+        key,
+        (strength,),
+        (preceding,),
+        following_chords,
+        skip_first=(0,) if key_change else (),
+    )[0]
+
+
+def inflect_parts(
+    parts, chords, w, key, strengths, preceding, following_chords=(), *, skip_first=()
+):
+    """All parts vote on the same alteration. One descending sixth can be exempt."""
+    lines = [list(notes) for notes in parts]
     root = key & 15
     previous = 0
     for u, chord in enumerate(chords[:-1]):
@@ -52,38 +70,42 @@ def inflect(notes, chords, w, key, *, strength=2, preceding=-1, following_chords
         elif here == 37:
             vote = -3
         start = u * w
-        last = line[start - 1] if u else preceding
-        index = start
         exception = None
-        for i in range(start, start + w + 1):
-            pitch = line[i]
-            if pitch <= 0:
+        for voice, (line, strength) in enumerate(zip(lines, strengths, strict=True)):
+            if not u and voice in skip_first:
                 continue
-            pc = (pitch - root) % 12
-            now = degree(pitch, key) % 7
-            if last > 0 and abs(last - pitch) <= 3:
-                before = degree(last, key) % 7
-                step = (now - before) % 7
-                if step == 1 and (
-                    (i > start and before == 6) or pc == 11 or (i < start + w and now == 6)
-                ):
-                    vote += strength
-                if step == 6:
-                    if (i > start and before == 5) or pc == 8 or (i < start + w and now == 5):
-                        vote -= strength
-                    if exception is None and i > start and before == 5:
-                        exception = index
-            if now == 5 and i < start + w and exception != index:
-                exception = -2
-            last, index = pitch, i
+            last = line[start - 1] if u else preceding[voice]
+            index = start
+            for i in range(start, start + w + 1):
+                pitch = line[i]
+                if pitch <= 0:
+                    continue
+                pc = (pitch - root) % 12
+                now = degree(pitch, key) % 7
+                if last > 0 and abs(last - pitch) <= 3:
+                    before = degree(last, key) % 7
+                    step = (now - before) % 7
+                    if step == 1 and (
+                        (i > start and before == 6) or pc == 11 or (i < start + w and now == 6)
+                    ):
+                        vote += strength
+                    if step == 6:
+                        if (i > start and before == 5) or pc == 8 or (i < start + w and now == 5):
+                            vote -= strength
+                        if exception is None and i > start and before == 5:
+                            exception = (voice, index)
+                if now == 5 and i < start + w and exception != (voice, index):
+                    exception = -2
+                last, index = pitch, i
         if u and chord == chords[u - 1] and chord != key and previous and abs(vote) < 50:
             vote = previous
         previous = vote
-        for i in range(start, start + w):
-            pc = (line[i] - root) % 12
-            if line[i] > 0 and pc >= 8 and vote:
-                line[i] += int(vote > 0 and i != exception) - (pc & 1)
-    return tuple(line)
+        for voice, line in enumerate(lines):
+            for i in range(start, start + w):
+                pc = (line[i] - root) % 12
+                if line[i] > 0 and pc >= 8 and vote:
+                    line[i] += int(vote > 0 and (voice, i) != exception) - (pc & 1)
+    return tuple(tuple(line) for line in lines)
 
 
 def paired(p):

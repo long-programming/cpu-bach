@@ -7,7 +7,14 @@ from partita.planner import Stream, plan
 from .patterned import Memory, patterned
 from .review import Proposal, retry, review, reviewed_line
 from .rhythm import bank
-from .subject import REGISTERS, continuation, phase_weights, run_phrase, start_phrase
+from .subject import (
+    REGISTERS,
+    Phrase,
+    continuation,
+    phase_weights,
+    run_phrase,
+    start_phrase,
+)
 
 
 @dataclass
@@ -17,6 +24,7 @@ class Attempt:
     penalty: int | None
     accepted: bool
     recovered: bool = False
+    material: Phrase | None = None
 
     @property
     def line(self):
@@ -60,6 +68,9 @@ def attempts(seed):
                 f.grid[voice][-1:] = tail.grid[voice]
                 f.chords[-1:] = tail.chords
                 f.rhythms[-1:] = tail.rhythms
+                f.marks[-1:] = tail.marks
+                f.rows, f.preferences, f.projected = tail.rows, tail.preferences, tail.projected
+                f.span = setup.length
                 grades.extend(d.history[4] for d in ending)
                 choices = ending
             failed = not choices[-1].accepted
@@ -84,7 +95,7 @@ def attempts(seed):
         )
         penalty = review(p)
         accepted = not retry(penalty, number, setup.length, True)
-        yield Attempt(rng.state, p, penalty, accepted, recovered)
+        yield Attempt(rng.state, p, penalty, accepted, recovered, f if accepted else None)
         if accepted:
             return
     raise RuntimeError("No accepted subject within the research safety limit")

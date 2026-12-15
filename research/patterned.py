@@ -228,13 +228,20 @@ def adapt(f, source, goal, memory):
         priority = (matched, score)
         if best is None or priority > best:
             best = priority
-            memory.saved = (pair.grid[v][:], pair.chords, pair.rhythms, pair.marks, grades)
+            memory.saved = (
+                pair.grid[v][:],
+                pair.chords,
+                pair.rhythms,
+                pair.marks,
+                grades,
+                pair.indices[:2] or [-1, -1],
+            )
     f.projected = memory.projected = template.projected
     # Restore the winning music but leave the last search's failure flag
     # and random stream intact. The choice can affect the next review.
     if memory.saved is None:
-        memory.saved = ([0] * (2 * w + 1), [0] * 3, [0] * 3, [0] * 3, [0] * 2)
-    notes, chords, masks, marks, grades = map(list, memory.saved)
+        memory.saved = ([0] * (2 * w + 1), [0] * 3, [0] * 3, [0] * 3, [0] * 2, [-1, -1])
+    notes, chords, masks, marks, grades, indices = map(list, memory.saved)
     if notes[0] > 0 and notes[1] == 0:
         notes[1] = -1
     if line[-1] > 0:
@@ -244,7 +251,9 @@ def adapt(f, source, goal, memory):
     if goal & 15 == 0:
         marks[-1] |= 32
     grid[v] = notes
-    return replace(template, grid=grid, chords=chords, rhythms=masks, marks=marks), grades
+    return replace(
+        template, grid=grid, chords=chords, rhythms=masks, marks=marks, indices=indices
+    ), grades
 
 
 def patterned(seed, setup, rng, voice, memory, observe=None):
@@ -276,6 +285,7 @@ def patterned(seed, setup, rng, voice, memory, observe=None):
             f.chords[-1:] = pair.chords
             f.rhythms[-1:] = pair.rhythms
             f.marks[-1:] = pair.marks
+            f.indices[f.span : f.span + 2] = pair.indices[:2]
             f.span += 2
             grades.extend(more)
             if observe:

@@ -1,0 +1,21 @@
+{
+  "first_movements": 160,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    42,
+    65535
+  ],
+  "sha256": "90e74c107cbdf7a80b060033bee352fedcd7f5d08e2a8527507e0d8df995c0d1",
+  "totals": {
+    "failures": 160,
+    "passages": 3673,
+    "rankings": 33608
+  }
+}

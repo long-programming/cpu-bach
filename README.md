@@ -114,9 +114,10 @@ The [independent fugue model](research/short_subject.py) generates the opening s
 ```sh
 python3 -m research.opening 42 --midi first-phrase.mid
 python3 -m research.opening 42 --accepted --midi subject.mid
+python3 -m research.opening 42 --answer --midi duet.mid
 ```
 
-The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). These commands produce one voice through the end of the subject. The remaining voices and the development of the fugue are still under study.
+The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). For eight-unit subjects, `--answer` continues through a [two-voice passage](research/fugue.py). It matched the first answer and accompanying line for [all 1,218 such cases](research/entry-validation.json) in that sample, including 50 interrupted searches. The shorter subjects take a different route. Those answers and the rest of the piece remain under study.
 
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 

@@ -11,6 +11,7 @@ from partita import midi
 from partita.music import PPQ, Note, Score
 from partita.planner import key_name, plan
 
+from .fugue import opening_pair
 from .short_subject import attempts
 from .subject import compose, prepare
 
@@ -35,37 +36,66 @@ def example(seed, accepted=False):
 
 def score(f, line):
     """Render only this voice, including the attack on the far boundary."""
+    return render(f, {f.voice: line})
+
+
+def render(f, lines):
     tick = PPQ // f.width
     notes = []
-    for i, pitch in enumerate(line):
-        if pitch <= 0:
-            continue
-        j = i + 1
-        while j < len(line) and line[j] == -1:
-            j += 1
-        notes.append(Note(i * tick, f.voice, pitch + 24, (j - i) * tick, 80))
+    for voice, line in lines.items():
+        for i, pitch in enumerate(line):
+            if pitch <= 0:
+                continue
+            j = i + 1
+            while j < len(line) and line[j] == -1:
+                j += 1
+            notes.append(Note(i * tick, voice, pitch + 24, (j - i) * tick, 80))
     return Score(
-        "fugato", f.seed, notes, ["Opening"], [], key_name(f.home), bar_ticks=len(line) * tick
+        "fugato",
+        f.seed,
+        notes,
+        ["Opening"],
+        [],
+        key_name(f.home),
+        bar_ticks=max(map(len, lines.values())) * tick,
     )
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("seed", nargs="?", type=int, default=42)
-    cli.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--answer",
+        action="store_true",
+        help="include the bridge and answering pair for an eight-unit subject",
+    )
+    mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    f, line = example(args.seed, args.accepted)
-    if line:
+    if args.answer:
+        if plan(args.seed).length != 8:
+            cli.error("The direct answer requires an eight-unit subject. Try seed 42.")
+        f, lines, filled = opening_pair(args.seed)
+        music = render(f, dict(enumerate(lines)))
+        print(f"Seed {args.seed}   {music.tonic}   answering voice {1 - f.voice}")
+        if not filled:
+            print("The accompaniment search stopped early. The remaining grid is partial.")
+        for v, line in enumerate(lines):
+            print(f"Voice {v}", list(line))
+    else:
+        f, line = example(args.seed, args.accepted)
+        if not line:
+            if args.midi:
+                cli.error("No MIDI written for an incomplete attempt")
+            return
         music = score(f, line)
         print(f"Seed {args.seed}   {music.tonic}   voice {f.voice}   {f.span} units")
         print("Pitch grid", list(line))
-        if args.midi:
-            args.midi.write_bytes(midi.encode(music, 90, [6] * 4))
-    elif args.midi:
-        cli.error("No MIDI written for an incomplete attempt")
+    if args.midi:
+        args.midi.write_bytes(midi.encode(music, 90, [6] * 4))
 
 
 if __name__ == "__main__":

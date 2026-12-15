@@ -302,6 +302,16 @@ These are instruction visits measured with [profile.py](profile.py), each with s
 
 The paired selection invokes the prelude then the fugue. The profiler measures the first movement of a selected form. The complete probe captures both in separate machines with a shared tonic and seed. A visit to the route entry is a call, not a count of key changes. In particular the dance counts warrant further study of rejection in the caller.
 
+### Choosing simultaneous pitches
+
+At `0x1f72c`, the [counterpoint search](counterpoint.py) keeps two candidates for the current chord. For each candidate it ranks two ways to reach the next chord. It adds the current score to the better of those two continuation scores, commits the winning current chord, then keeps **both** of its continuations. A tie goes to the second parent.
+
+For example, in a [two-part test](../tests/test_counterpoint.py) the two approaches score −54 and −61. Their best continuations score −15 and −13. The second continuation sounds better in isolation according to the model, yet the first approach wins by five points, −69 to −74. This one-chord lookahead lets the parts move together without exploring every possible ending.
+
+The recursive step at `0x1fb34` checks spacing and part motion, penalizes repeated perfect intervals with an outer voice, and looks for chord tones and doubled leading notes. A tritone participates in both the fourth and fifth tests. An unset key label can affect the minor scale used on the next branch.
+
+[Testing this search in isolation](verify_counterpoint.py) across ten seeds and all 16 selections gave [33,608 matching rankings](counterpoint-validation.json) in 3,673 passages, including 160 unsuccessful searches. This test takes the chords, fixed pitches and other inputs from the original at each invocation. It covers the search in the first movement of each selection. It does not establish that we can generate those inputs independently for every form.
+
 ## 6. Three recursive searches
 
 In the first draft of the seed-42 fugue, the second note could have been A or B. Both scored **32**. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached **117**. The best through B reached **120**. That won a place in a draft the composer would discard. The finished fugue begins G–D–B–C.
@@ -390,9 +400,23 @@ The source itself can change. When seed 13 reaches its third proposal in A minor
 
 A failed search can leave surprisingly durable state. When no harmonic path qualifies, the arranger restores its last saved pair, initially empty. Restoring a winning pair leaves the random stream and the last search’s failure flag where the final trial put them. An aborted window can leave a rhythm word outside the meter’s range. We represent that unusable mask with one sentinel and check the review decision against the original word.
 
-Try `python3 -m research.opening 42 --accepted --midi subject.mid`. The independent generator produces penalties **2, 101, 102, 100, 1, 1, 4, 3, 102, 1**. At the tenth attempt the allowance is one, so the line survives. This is the complete opening subject in one voice. The answer in another key and the accompanying voices require further decisions.
+Try `python3 -m research.opening 42 --accepted --midi subject.mid`. The independent generator produces penalties **2, 101, 102, 100, 1, 1, 4, 3, 102, 1**. At the tenth attempt the allowance is one, so the line survives. This gives us the complete opening subject in one voice.
 
 To check the model without emulation, run `python3 -S -m research.subject_sweep --jobs 4` from the repository root. Compare the output to `independent_sha256` in [review-validation.json](review-validation.json). The [digest](subject_sweep.py) covers the stream state, acceptance decision, penalty and reviewed pitches of each independent attempt. It omits discarded pitches and penalties when the final search failed.
+
+### When the second voice comes in
+
+Run `python3 -S -m research.opening 42 --answer --midi duet.mid` to hear the next ten units. Listen for the delayed entrance. The first voice begins on G, halfway through the first unit. After eight units of subject and a two-unit link, the other voice enters on D with the same delay. The first voice keeps moving underneath it.
+
+The [entry procedure](fugue.py) makes three distinct decisions.
+
+1. **Move to the dominant.** The two-unit link inherits the last pitch of the subject. A temporary note in the other part constrains the arrival. The composer removes that note before placing the answer.
+2. **Choose the octave.** The transfer at `0x150fc` preserves the intervals. To place the first note, the controller looks for an attack in the first two ticks and otherwise uses the voice's register. It adjusts the lower limit by half the motion to the next strong beat, truncating toward zero. Seed 42 transposes the whole line up seven semitones.
+3. **Write against the answer.** First choose simultaneous pitches at harmonic boundaries. Then [fill the spaces](accompaniment.py) by comparing rhythms and notes while the answer sounds. Repetition can force an earlier rhythm. An unsuccessful trial still consumes random draws. Even a minor answer uses a major tonic as the target during this fill. Finally, both lines [vote together](review.py) on the sixth and seventh degrees in minor. A descending sixth can retain its lower form.
+
+The [comparison](verify_entries.py) starts from a seed with no musical inputs from the worker. It checks the opening pulse, pitches, chords, rhythm masks, marks and random state over [4,096 seeds](entry-validation.json). Unusable rhythm masks count as a single out-of-range bit. For all **1,218 eight-unit subjects**, it also checks the link, transposition, answer, fill and final pitches of both voices. In **50** cases the reference stopped filling early. Those partial grids count as matches only if the failure and remaining notes agree. The comparison ends before the next episode. Four- and six-unit subjects try a different entry first.
+
+Run `python3 -S -m research.entry_sweep --count 4096 --jobs 4` for the same digest using standard Python alone. The [seed-only test](entry_sweep.py) can detect a change to the model. Only the comparison with the original checks the model against the historical program.
 
 ### How the opening rhythm arrives
 
@@ -611,6 +635,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the three searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair for eight-unit subjects. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
-Next, trace how the subject enters another key and how the composer writes against it. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+Next, trace the overlapping entries of shorter subjects and the episodes between entries. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

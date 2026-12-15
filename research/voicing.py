@@ -13,10 +13,13 @@ from .harmony import chord_role, contour, diatonic
 def movement_key(chord, key, minor):
     """Scale for movement out of the preceding harmony (0x36b68)."""
     root = chord & 15
-    rel = (chord & 0xFFF0) | ((root - (key & 15)) % 12)
+    # Add one octave on underflow. With a missing key (-1) that can
+    # still leave a negative interval, which is not a secondary dominant.
+    interval = root - (key & 15)
+    rel = (chord & 0xFFF0) | (interval + 12 if interval < 0 else interval)
     if not chord & 64 or rel in (0x47, 0x7B) or chord & 48 == 32:
         return key, minor
-    destination = (root + (1 if chord & 16 else 5)) % 12
+    destination = (root + (1 if rel & 16 else 5)) % 12
     if rel in (0x44, 0x49, 0x4B, 0x78, 0x71, 0x73):
         return destination | 32, 1
     return destination, minor

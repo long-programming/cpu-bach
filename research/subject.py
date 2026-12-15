@@ -90,6 +90,10 @@ class Phrase:
     expected: tuple = ()
     terminal_flags: int = 0
     recenter: bool = False
+    direction: int = 0
+    restricted: int = 0
+    density: int = 0
+    bias: int = 2
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -218,7 +222,7 @@ def alternatives(f, u):
 
 
 def reference(f, j):
-    if f.indices and j < f.span:
+    if f.indices and j < f.span and f.indices[j] != -1:
         for gap in (1, 2, 4):
             if j >= gap and f.indices[j - gap] == f.indices[j]:
                 return j - gap
@@ -233,6 +237,13 @@ def window(f, u):
     fixed = tuple(line[tick : tick + w + 1])
     scratch = [[0] * 9 for _ in range(8)]
     scratch[v][0] = start
+    for i, row in enumerate(f.grid):
+        if i != v:
+            held = -1
+            for j, n in enumerate(row[tick : tick + w + 1]):
+                if n > 0:
+                    held = n
+                scratch[i][j] = held if n == -1 else n
     refs = reference(f, u), reference(f, u + 1)
     known = f.chords[u + 1]
     match = None
@@ -258,7 +269,7 @@ def window(f, u):
         reference=match,
         match=f.preferences[16],
         fixed=fixed[-1] if f.options & 1 else 0,
-        sounding=(),
+        sounding=tuple(row[tick + w] for row in f.grid),
         doubling=f.preferences[17],
         scale=f.home,
     )
@@ -271,7 +282,9 @@ def window(f, u):
     masks = f.rhythms.copy()
     masks[u + 1] = 5
     minor = 2 if relative(f.chords[u], f.home) in (37, 3, 8, 50, 39, 10) else 1
-    bias = 2 if f.goal & 15 else (2, 2, 0, -4)[u + 4 - f.span]
+    bias = f.bias
+    if not f.goal & 15:
+        bias -= {1: 6, 2: 2}.get(f.span - u, 0)
     c = Context(
         voice=v,
         start=0,
@@ -282,15 +295,15 @@ def window(f, u):
         minor=minor,
         registers=REGISTERS,
         target=f.target,
-        direction=0,
+        direction=f.direction,
         flags=f.goal,
         terminal_flags=f.terminal_flags,
-        restricted=0,
+        restricted=f.restricted,
         options=f.options,
         enabled=0,
         contour_weight=0,
-        transpose=bias,
-        density=0,
+        transpose=bias + 4 * f.direction,
+        density=f.density,
         pattern=(1 << w) - 1,
         fixed=fixed,
         expected=dict(enumerate(f.expected)),
@@ -413,10 +426,20 @@ def finish(f):
     """0x37128, ordinary upper voice at unit zero, followed by 0x28e98."""
     line = f.grid[f.voice]
     pitches = [n for n in line if n > 0]
-    for t in range(1, len(line) - 1, f.width):
-        if line[t] > 0 and line[t - 1] == line[t]:
-            line[t - 1] = -1
-            f.rhythms[t // f.width] &= ~1
+    if f.restricted:
+        last = None
+        for t, n in enumerate(line[:-1]):
+            if n <= 0:
+                continue
+            if n == last:
+                line[t] = -1
+                f.rhythms[t // f.width] &= ~1
+            last = n
+    else:
+        for t in range(1, len(line) - 1, f.width):
+            if line[t] > 0 and line[t - 1] == line[t]:
+                line[t - 1] = -1
+                f.rhythms[t // f.width] &= ~1
     if f.recenter and pitches:
         distance = sum(pitches) // len(pitches) - REGISTERS[f.voice]
         if abs(distance) > 9:
