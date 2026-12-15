@@ -8,16 +8,17 @@ from unicorn.arm_const import UC_ARM_REG_FP, UC_ARM_REG_R0, UC_ARM_REG_R4, UC_AR
 from partita.planner import plan
 
 from .melody import search
-from .opening import alternatives, opening
 from .original import DISC, executable, machine
-from .rhythm import first_fugue
+from .subject import alternatives, prepare, window
 from .verify_voicing import GRID, STRIDE, signed, words
 
 
 def verify(data):
     setup = plan(42)
-    rng, voice, patterns, indices, weights = first_fugue(setup)
-    context = opening()
+    f = prepare(42)
+    state = alternatives(f, 1)
+    expected = {k: v for k, v in zip(state.options, state.values) if v > -9999}
+    context, _ = window(f, 0)
     notes, steps, history = [0] * 4, [0] * 4, [2, 0, 0, 0, 0, 0, -1]
     trials = []
     endpoints = []
@@ -49,20 +50,20 @@ def verify(data):
             return
         if pc == 0x26D6C:
             if at_plan:
-                check("first pattern", words(m.mem_read(0x72264, 32), 0, 8), tuple(indices[0]))
+                check("first pattern", words(m.mem_read(0x72264, 32), 0, 8), f.discarded)
             return
         if pc == 0x286A0:
-            check("draws", get(0x57ADC), at_plan[0] + rng.draws)
-            check("second pattern", words(m.mem_read(0x72264, 32), 0, 8), tuple(indices[1]))
-            for i, row in enumerate(patterns):
+            check("draws", get(0x57ADC), at_plan[0] + f.rng.draws)
+            check("second pattern", words(m.mem_read(0x72264, 32), 0, 8), tuple(f.indices))
+            for i, row in enumerate(f.rows):
                 check("rhythm row", words(m.mem_read(0x69018 + 40 * i, 36), 0, 9), row)
-            check("harmonic preferences", words(m.mem_read(0x5320C, 32), 0, 8), tuple(weights))
+            check("harmonic preferences", words(m.mem_read(0x5320C, 32), 0, 8), tuple(f.weights))
             choices = dict(
                 (get(0x53B60 + 4 * i), get(0x53B3C + 4 * i))
                 for i in range(9)
                 if get(0x53B3C + 4 * i) > -9999
             )
-            check("alternatives", choices, dict(alternatives(weights)))
+            check("alternatives", choices, expected)
             check("state", get(0x57AE0) & 0xFFFFFFFF, initial)
             check("boundary", words(m.mem_read(0x54700, 48), 0, 12), context.upcoming)
             check("voice", m.reg_read(UC_ARM_REG_R0), context.voice)

@@ -78,29 +78,6 @@ def bank(rng, width, mask, weights, direction=0, kind=7):
     return tuple(rows)
 
 
-def first_fugue(seed_plan):
-    """Worked short-subject route, with one bank redraw and two index rows.
-
-    This route is observed at seed 42. The form controller determines the
-    number of regeneration attempts. Other seeds can have different routes.
-    """
-    from partita.planner import Stream
-
-    from .progression import preferences
-
-    rng = Stream(seed_plan.state)
-    voice = rng.draw(2)
-
-    def indices():
-        return vary(repetition(rng, 3), 2, 2)
-
-    first = repetition(rng, 3)
-    rows = bank(rng, seed_plan.width, seed_plan.mask, (8, 2, 6, 4, 7, 3))
-    second = indices()
-    weights = preferences(rng, 258, 7)
-    return rng, voice, rows, (first, second), weights
-
-
 def initial_mask(bits, width, length):
     """0x27ea0. Delay the entrance of a longer subject."""
     if length <= 4:

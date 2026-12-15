@@ -1,0 +1,17 @@
+{
+  "count": 65536,
+  "first_seed": 0,
+  "sha256": "b6a4e34c21007a7d9bdb97e2d120f6db923b47f02e083e3247371e6b7b36108e",
+  "totals": {
+    "attacks": 576353,
+    "completed": 65360,
+    "rejected": 176,
+    "span_2": 19459,
+    "span_4": 46077,
+    "trials": 16792343,
+    "width_3": 14337,
+    "width_4": 47104,
+    "width_6": 4095,
+    "windows": 223008
+  }
+}

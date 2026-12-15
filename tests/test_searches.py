@@ -7,9 +7,9 @@ from partita.planner import Stream, plan
 from research.harmony import boundary, diatonic, vertical
 from research.melody import FAIL
 from research.melody import search as melody
-from research.opening import alternatives, opening
 from research.progression import Plan, State, preferences, project, search, weight
-from research.rhythm import first_fugue, initial_mask, vary
+from research.rhythm import initial_mask, vary
+from research.subject import alternatives, prepare, window
 from research.voicing import Best, Passage, snap
 from research.voicing import search as voicing
 
@@ -17,16 +17,18 @@ from research.voicing import search as voicing
 class Searches(unittest.TestCase):
     def test_pattern_route(self):
         setup = plan(42)
-        rng, voice, rows, indices, p = first_fugue(setup)
-        self.assertEqual((rng.draws, rng.state, voice), (211, 4242312996, 1))
-        self.assertEqual(indices[0], [4, 5] * 4)
-        self.assertEqual(vary(indices[0], 2, 2), [4, 5, 4, 5, 4, 5, 6, 7])
-        self.assertEqual(indices[1], [2, 3, 2, 3, 5, 5, 7, 7])
-        self.assertEqual(initial_mask(rows[2][0], setup.width, setup.length), 14)
-        self.assertEqual(dict(alternatives(p)), {0: 16, 2: -24, 36: 20, 41: 0, 7: -16})
+        f = prepare(42)
+        state = alternatives(f, 1)
+        choices = {k: v for k, v in zip(state.options, state.values) if v > -9999}
+        self.assertEqual((f.rng.draws, f.rng.state, f.voice), (211, 4242312996, 1))
+        self.assertEqual(list(f.discarded), [4, 5] * 4)
+        self.assertEqual(vary(list(f.discarded), 2, 2), [4, 5, 4, 5, 4, 5, 6, 7])
+        self.assertEqual(f.indices, [2, 3, 2, 3, 5, 5, 7, 7])
+        self.assertEqual(initial_mask(f.rows[2][0], setup.width, setup.length), 14)
+        self.assertEqual(choices, {0: 16, 2: -24, 36: 20, 41: 0, 7: -16})
 
     def test_opening_contest(self):
-        c = opening()
+        c, _ = window(prepare(42), 0)
         branches = defaultdict(list)
         notes, steps, memory = [0] * 4, [0] * 4, [2, 0, 0, 0, 0, 0, -1]
 

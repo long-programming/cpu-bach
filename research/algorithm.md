@@ -13,7 +13,7 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [first decision](opening.py) can also run on its own without a disc. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For four-unit subjects we can also generate retries and select the accepted subject independently. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -242,7 +242,7 @@ The paired selection invokes the prelude then the fugue. The profiler measures t
 
 ## 6. Three recursive searches
 
-The second note of the seed-42 fugue could have been A or B. Both scored **32**. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached **117**. The best through B reached **120**.
+In the first draft of the seed-42 fugue, the second note could have been A or B. Both scored **32**. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached **117**. The best through B reached **120**. That won a place in a draft the composer would discard. The finished fugue begins G–D–B–C.
 
 Three decisions interact here. Which chords can come next? How can the parts realize those chords? Which notes should connect one beat to the next? The program can call the voicing search while it is still exploring chords. In other passages it sends the best available harmony for each pitch class to the melody search.
 
@@ -254,7 +254,7 @@ Three decisions interact here. Which chords can come next? How can the parts rea
 
 A completed candidate can lose. A visit can end before any pitch is scored, or try many pitches in succession. For example, the 26,194 melody visits produced **44,053 scored trials**. The voicing search received 13,926 calls from completed harmonic paths and four direct calls. The plain chorale exercises the harmonic search alone at this seed.
 
-### Why the opening goes G–B–A–G
+### Why the first draft begins G–B–A–G
 
 The opening G is given to the second voice. The eight rows below show every second note that reached the scoring stage, in trial order. The last column gives a highest-scoring path through each note. Pitch names follow Partita's mapping to MIDI. The counts and endpoint scores were observed at `0x2b764` and independently reproduced from the inputs.
 
@@ -271,7 +271,42 @@ The opening G is given to the second voice. The eight rows below show every seco
 
 Follow the winning path in internal pitch numbers. After the prepared 43, trial 47 scores 32. Pitch 45 brings the running score to 38. Returning to 43 raises it to 102. G fits the E minor alternative worth 20. At this boundary the register center is 44, one semitone away, with a multiplier of two. **102 + 20 − 2 = 120**. The first window used 166 small random draws and reached 117 endpoints. No appeal to a general rule about Bach's style is needed to explain the three-point win.
 
-Run `python3 -m research.opening` from the repository root with standard Python. The [worked example](opening.py) calculates the random state from seed 42, reconstructs the rhythm and initial pitch, scores the 14 observed harmonic paths and searches for the melody. The section route, controller settings and surviving harmonic paths are inputs from this particular trace. It supplies neither the winning notes nor their scores. It does not generate a whole fugue from a seed on its own.
+Run `python3 -m research.opening 42` with standard Python. The [first phrase](subject.py) continues through a second window worth 134, giving **G4–B4–A4–G4–F♯4–E4–D4–C4**. The last C is the attack on the following boundary. The model derives the route and harmonic choices from the seed. It uses a reduced major and minor vocabulary for this short search. The 14 endings arise during recursion.
+
+### Why the tenth draft survives
+
+A fugue subject is the tune that other voices will take up. The composer judges it as a whole at `0x143d0`. The melody search rewards higher scores. The [subject review](review.py) counts penalties, so lower is better.
+
+Seed 42's first complete proposal gets two penalties. Its highest pitch arrives at subdivision 2, and the lowest pitch occurs more than once. That leaves no qualifying extreme in the second half. Its last pitch is D against the home chord of G major. The fifth costs another point here. The tenth proposal still loses a point for its contour, but it ends on G. The first eight attacks of this proposal also match the finished score. With the recognized disc configured, run `.venv/bin/python -m research.verify_review --seed 42` to print the attempts and their opening pitches.
+
+| Attempt | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Penalty | 2 | 101 | 102 | 100 | 1 | 1 | 4 | 3 | 102 | **1** |
+| Allowed | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | **1** |
+
+At `0x132c4` the program increments the attempt counter before comparing. For an opening of length *L*, accept attempt *k*, counting from 1, if its penalty is at most **floor((k + 1) × L / 64)**. For eight units, a score of 1 fails on tries five and six. It could pass from try seven onward. The next 1 arrives on try ten. This explains how C.P.U. Bach can reject and later accept the same score. The branch for a later start divides by 16. The measurements below cover opening subjects.
+
+The review uses information that no single window has.
+
+* **Shape and range.** Track the highest and lowest attacks and where they occur. A repeated low invalidates its position. A repeated high does so when reached from a different pitch. Add one point if neither position reaches halfway. For ordinary opening motion the span in semitones must exceed `min(11, L + 2)` and stay at or below `L + 9`. At least `floor(L / 2)` moves must repeat a pitch or move more than two semitones. Failure, an octave jump or a failed range or motion test sets the penalty to 99. Later charges can raise it further.
+* **Rhythm and repetition.** For four units with matching mask pairs after setting the first attack bit, compare the two halves in diatonic steps. Sum the absolute differences at corresponding subdivisions, using 99 for missing steps. A sum below four returns 99 immediately. This comparison can also change the pitches. In minor, `0x375a8` adjusts degrees six and seven using harmony and nearby motion. For example, attempt six at seed 34 lowers C♯ to C at subdivision 6. The step comparison uses degrees recorded before these changes.
+* **Balance.** Count each attack once and give the current pitch class another count on each subdivision from the first attack onward. The tonic starts at −1. Each class above one third of the combined subdivision and attack count adds two. Other charges test density, syncopation, chord quality, register, the ending and the position of a preferred unit. That position follows byte 4 of each window's result history. A new value above the running threshold sets the position and replaces the threshold with that value minus three.
+
+### From the seed to the subject
+
+[The planner](../partita/planner.py) supplies the length, subdivision width, initial rhythm bank, keys, preferences and random stream. Draw the entering voice once. The length determines the next steps in the type 7 opening.
+
+| Planned units | First phrase | How the controller prepares it |
+|---:|---:|---|
+| 4 | 4 | Aim for the home chord and submit the whole result for review. |
+| 6 | 4 | Draw a choice of home or dominant for the end of this phrase. Two units still follow. |
+| 8 | 2 | Consume a repetition pattern, rebuild the rhythm bank and leave the first destination open. Six units still follow. |
+
+For each unresolved boundary, search the short harmonic routes and project the scores onto twelve pitch classes. Prepare the voice, current rhythm, previous matching pattern, register target and contour bias. Run the melody search. Commit its notes, steps, flags, next chord and advanced random state before preparing the next window. A failed search ends this attempt. A successful one may still face subject review.
+
+For four units, [the retry loop](short_subject.py) restores the starting material while keeping the stream moving. From the second attempt onward, draw a fresh rhythm bank. On every fourth attempt, first redraw all 32 preferences and build an extra bank. Skipping that unused bank changes the music. Try `python3 -m research.opening 34 --accepted --midi subject.mid`. The ninth proposal in D minor survives. The MIDI uses Partita's pitch mapping, a harpsichord and a demonstration tempo of 90 BPM.
+
+The independent generator stops at the first phrase for longer subjects. Seed 42's later proposals come from tracing the original controller. The penalty calculations and retry decisions can be reproduced separately from each proposed subject.
 
 ### How the opening rhythm arrives
 
@@ -429,7 +464,7 @@ Partita maps each harmonic unit to a quarter note at 24 pulses per quarter, adds
 
 ## 8. Reproduction and limits
 
-For the worked example and regression tests, run `python3 -m research.opening` and `python3 -m unittest tests.test_searches` from the repository root. They require no disc or ARM emulator.
+For the worked example and regression tests, run `python3 -m research.opening` and `python3 -m unittest tests.test_searches tests.test_subject` from the repository root. They require no disc or ARM emulator.
 
 After the [local setup](../README.md), run from the repository root with `DISC` pointing to the owned BIN or ZIP. The following comparisons use the recognized pressing. They never write back to it.
 
@@ -441,6 +476,8 @@ After the [local setup](../README.md), run from the repository root with `DISC` 
 .venv/bin/python -m research.verify_forms
 .venv/bin/python -m research.verify_rhythm
 .venv/bin/python -m research.verify_opening
+.venv/bin/python -m research.verify_subject --count 65536 --jobs 4
+.venv/bin/python -m research.verify_review --count 4096 --jobs 4
 .venv/bin/python -m research.verify_progression 2
 .venv/bin/python -m research.verify_voicing 2
 .venv/bin/python -m research.verify_melody 2
@@ -461,6 +498,8 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_forms.py](verify_forms.py) | All 16 menu selections at seed 42 | Regression counts and the fugue fingerprint on the isolated executable. This is a consistency check of the worker, not independent verification against hardware. |
 | [verify_rhythm.py](verify_rhythm.py) | 768 copy patterns, 256 meter adjustments, 768 banks, 176 entrance masks and 384 pitches | Pattern contents and stream position, with synthetic inputs. |
 | [verify_opening.py](verify_opening.py) | Seed 42, first fugue window | Every trial and completed continuation in order, the 12 boundary grades, initial and final generator states and the returned score. |
+| [verify_subject.py](verify_subject.py) | [All 65,536 seeds](subject-validation.json), explicit Fugue, default home | Predicted from seed before emulation. Across 223,008 windows the checked inputs, scores and outgoing random states matched. The 65,360 completed phrases matched in pitches, rhythms, chords and marks. The other 176 attempts matched on failure. |
+| [verify_review.py](verify_review.py) | [Seeds 0–4,095](review-validation.json), 45,811 reviews | Proposal inputs from the ARM worker reproduced all penalties, resulting lines and retry decisions. Only 289 passed immediately. For all 1,537 four-unit subjects the generator independently matched 20,312 attempts through acceptance. The 46 failed searches were compared by failure and stream state, without interpreting discarded buffers as music. |
 | [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
 | [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |
 | [verify_voicing.py](verify_voicing.py) | 13,930 calls in the seed-42 fugue | The working rows, three scores, replacement index and stored rows for improved slots. |
@@ -486,6 +525,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-The three searches are independent implementations of the observed paths. **The full composition still uses the original controller.** It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The disc-free opening example supplies a single observed route through those decisions. The desktop and Android players retain their existing engines.
+The three searches are independent implementations of the observed paths. **The full composition still uses the original controller.** It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The seed-only generator covers the first phrase of the explicit fugue and the review loop for four-unit openings. The short vocabulary has only been tested in that context. The desktop and Android players retain their existing engines.
 
-To remove those remaining inputs, trace each form from setup to its first search, then compare every subsequent window's inputs before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+The next gaps in the fugue are the last two units of a six-unit subject, the assembly of an eight-unit subject and the entries of the other voices. Compare their intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

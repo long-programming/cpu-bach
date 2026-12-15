@@ -1,0 +1,385 @@
+"""Seed-driven first phrase of a type 7 fugue. No disc or emulator inputs.
+
+The harmonic grammar describes the observed successful transitions in this
+short horizon. It intentionally omits branches that cannot finish here.
+"""
+
+from dataclasses import dataclass
+
+from partita.planner import Stream, plan
+
+from .harmony import boundary, chord_role, diatonic
+from .melody import FAIL, Context
+from .melody import search as melody
+from .progression import Plan, State, absolute, preferences, project, relative, weight
+from .progression import search as progress
+from .rhythm import bank, entrance, initial_mask, repetition, vary
+
+
+def vocabulary(minor, p):
+    """Home-key pathways grouped by harmonic function.
+
+    Each rule has a source weight index and ordered (cost index, destination)
+    pairs. Locations omitted from a cost sequence still affect the next cost.
+    The general search handles dominant-seventh simplification and holds.
+    """
+    tonic, subdominant, dominant, seventh = (32 if minor else 0), (37 if minor else 5), 7, 71
+    rules = {}
+
+    def add(source, index, *moves):
+        routes = []
+        for column, target in moves:
+            routes.append((target, weight(source, target, index, column, 258, p)))
+        rules[source] = (index, routes)
+
+    add(seventh, 2, (0, tonic))
+    add(dominant, 1, (0, tonic), (1, seventh), (2, 8 if minor else 41))
+    if minor:
+        add(tonic, 0, (0, subdominant), (1, seventh))
+        add(subdominant, 6, (0, seventh), (3, 10))
+        add(10, 9, (1, tonic))
+        add(8, 3)
+    else:
+        supertonic, submediant, suspended = 34, 41, 135
+        add(tonic, 0, (0, subdominant), (1, seventh), (2, submediant), (3, supertonic))
+        add(subdominant, 6, (1, seventh), (2, supertonic), (3, suspended))
+        add(supertonic, 5, (0, seventh), (2, suspended))
+        add(submediant, 7, (0, supertonic), (1, subdominant))
+        add(suspended, 4, (0, seventh))
+    return rules
+
+
+@dataclass
+class Phrase:
+    seed: int
+    voice: int
+    home: int
+    goal: int
+    span: int
+    width: int
+    phases: tuple
+    rows: tuple
+    indices: list
+    weights: list
+    preferences: tuple
+    rhythms: list
+    chords: list
+    grid: list
+    marks: list
+    moves: dict
+    rng: Stream
+    target: int
+    discarded: tuple = ()
+    reuse: int = 0
+    neighbour: int = 0
+    limit: int = 0
+
+
+REGISTERS = (48, 40, 32, 24)
+
+
+def prepare(seed):
+    setup = plan(seed)
+    rng = Stream(setup.state)
+    voice = rng.draw(2)
+    return start_phrase(seed, setup, rng, voice)
+
+
+def phase_weights(setup):
+    if setup.width == 6 and setup.mask == 45:
+        return (8, 2, 4, 6, 7, 3, 5, 3)
+    return (8, 4 if setup.width == 3 else 2, 6, 4, 7, 3, 5, 3)
+
+
+def start_phrase(seed, setup, rng, voice):
+    width = setup.width
+    home = setup.keys[0]
+    goal = home & 32
+    phases = phase_weights(setup)
+    span = 4
+    rows = setup.rows
+    discarded = ()
+    if setup.length == 8:
+        span = 2
+        goal = -1
+        discarded = tuple(repetition(rng, 3))
+        rows = bank(rng, width, setup.mask, phases)
+    elif setup.length == 6:
+        if not rng.draw(2):
+            goal = 7
+    indices = vary(repetition(rng, 3), 2, span)
+    rhythms = [rows[index][0] for index in indices[:span]]
+    if rhythms[-1] == 1:
+        rhythms[-1] |= 1 << (width - 1)
+    rhythms[0] = initial_mask(rhythms[0], width, setup.length)
+    rhythms.append(1)
+    chords = [home] + [-1] * (span - 1) + [absolute(goal, home) if goal >= 0 else -1]
+    if rhythms[0] == 4:
+        chords[1] = home
+    pitch = entrance(REGISTERS[voice], home, voice, False)
+    if not voice and not rhythms[0] & 1 and rng.draw(2):
+        pitch -= 5
+        chords[1] = home
+    weights = preferences(rng, 258, 7)
+    target = -1
+    if not voice and not goal & 15:
+        target = home & 15
+        while target < REGISTERS[voice] - 6:
+            target += 12
+    grid = [[0] * (span * width + 1) for _ in range(4)]
+    grid[voice][0] = pitch
+    values = list(setup.values)
+    values[14] = 0
+    return Phrase(
+        seed,
+        voice,
+        home,
+        goal,
+        span,
+        width,
+        phases,
+        rows,
+        indices,
+        weights,
+        tuple(values),
+        rhythms,
+        chords,
+        grid,
+        [voice + 4] + [0] * span,
+        dict.fromkeys(range(span * width + 1), 0),
+        rng,
+        target,
+        discarded,
+    )
+
+
+def alternatives(f, u):
+    """One unresolved boundary, indexed by the next harmonic unit."""
+    n = f.span + 1
+    rules = vocabulary(f.home & 32, f.weights)
+    p = Plan(
+        home=f.home,
+        end=f.span,
+        goal=f.goal,
+        period=2,
+        mask=15,
+        flags=258,
+        style=0,
+        costs=f.weights[2:],
+        fixed=[()] * n,
+        vocabulary=(rules, rules),
+        destinations=((), ()),
+        pivots=((), ()),
+        focus=u,
+        callback=False,
+    )
+    s = State(
+        chords=f.chords.copy(),
+        keys=[f.home] * n,
+        edges=[0] * n,
+        grades=[0] * (n + 1),
+        floors=[FAIL] * (n + 1),
+        best=-999,
+        winner=(),
+        slot=0,
+        values=[FAIL] * 9,
+        options=[0] * 9,
+        tags=[0] * 9,
+        leaves=0,
+        stop=False,
+    )
+    for _ in progress(p, s, u, 0, True):
+        raise AssertionError("Unexpected voicing callback")
+    return s
+
+
+def reference(f, j):
+    if j < f.span:
+        for gap in (1, 2, 4):
+            if j >= gap and f.indices[j - gap] == f.indices[j]:
+                return j - gap
+    return -1
+
+
+def window(f, u):
+    v, w = f.voice, f.width
+    line = f.grid[v]
+    tick = u * w
+    start = line[tick]
+    fixed = tuple(line[tick : tick + w + 1])
+    scratch = [[0] * 9 for _ in range(8)]
+    scratch[v][0] = start
+    refs = reference(f, u), reference(f, u + 1)
+    known = f.chords[u + 1]
+    match = None
+    if known == -1:
+        s = alternatives(f, u + 1)
+        grades, chords, _ = project(s.values, s.options, s.tags, [0] * 12, [0] * 12)
+    else:
+        grades, chords = [0] * 12, [known] * 12
+        if refs[1] != -1:
+            match = chord_role(line[refs[1] * w], f.chords[refs[1]])
+    upcoming = boundary(
+        chords=chords,
+        base=grades,
+        key=f.home,
+        voice=v,
+        elapsed=u + 1,
+        span=f.span,
+        changed=known != f.chords[u],
+        flags=f.goal,
+        enabled=0,
+        earlier=0,
+        reference=match,
+        match=f.preferences[16],
+        fixed=0,
+        sounding=(),
+        doubling=f.preferences[17],
+        scale=f.home,
+    )
+    rhythm = f.rhythms[u]
+    ignore = (rhythm & -rhythm).bit_length() - 1
+    line[tick : tick + ignore] = [-1 if u else 0] * ignore
+    line[tick + ignore] = start
+    masks = f.rhythms.copy()
+    masks[u + 1] = 5
+    minor = 2 if relative(f.chords[u], f.home) in (37, 3, 8, 50, 39, 10) else 1
+    bias = 2 if f.goal & 15 else (2, 2, 0, -4)[u]
+    c = Context(
+        voice=v,
+        start=0,
+        first=tick + 1,
+        width=w,
+        span=f.span,
+        key=f.home,
+        minor=minor,
+        registers=REGISTERS,
+        target=f.target,
+        direction=0,
+        flags=f.goal,
+        terminal_flags=0,
+        restricted=0,
+        options=2,
+        enabled=0,
+        contour_weight=0,
+        transpose=bias,
+        density=0,
+        pattern=(1 << w) - 1,
+        fixed=fixed,
+        expected={},
+        preferences=f.preferences,
+        phases=f.phases,
+        degrees=(3, 0, 0, 1, 2, 0, 0),
+        reuse=f.reuse,
+        neighbour=f.neighbour,
+        limit=f.limit,
+        ignore=ignore,
+        reference=refs,
+        chords=tuple(f.chords),
+        keys=(f.home,) * (f.span + 1),
+        marks=tuple(f.marks),
+        rhythms=tuple(masks),
+        scratch=scratch,
+        grid=f.grid,
+        moves=f.moves,
+        upcoming=tuple(upcoming),
+        rng=Stream(f.rng.state),
+        maxima=[FAIL] * (w + 1),
+    )
+    return c, chords
+
+
+def advance(f, u, c, chords, notes, steps, history):
+    w = f.width
+    t = u * w
+    line = f.grid[f.voice]
+    line[t] = c.fixed[0] if f.rhythms[u] & 1 else 0
+    tag = history[3]
+    if tag & 4:
+        f.marks[u + 1] |= 8
+    if tag & 1:
+        line[t] = -1
+        f.rhythms[u] &= ~1
+        f.marks[u] |= 8
+    elif tag & 2:
+        line[t] = diatonic(line[t], 1, f.home, 2)
+    line[t + 1 : t + w + 1] = notes
+    f.moves.update(enumerate(steps, t + 1))
+    last = line[t]
+    f.limit = 1
+    for pitch in notes[:-1]:
+        if pitch > 0:
+            last = pitch
+            f.limit = 1
+        else:
+            f.limit += 1
+    f.reuse = int(
+        abs(steps[-1]) <= 1 and bool(chord_role(last, f.chords[u])) and not f.marks[u + 1] & 8
+    )
+    f.neighbour = int(notes[-1] > last + 2)
+    if f.chords[u + 1] == -1:
+        f.chords[u + 1] = chords[notes[-1] % 12]
+        if u == 0 and not f.rhythms[0] & 1 and chord_role(notes[-1], f.home):
+            f.chords[1] = f.home
+    f.rng.state = c.rng.state
+    f.rng.draws += c.rng.draws
+
+
+@dataclass
+class Decision:
+    grade: int
+    notes: tuple
+    steps: tuple
+    history: tuple
+    trials: int
+    state: int
+    accepted: bool
+
+
+def decide(f, u, inspect=None):
+    """Run one window and commit its winner. Stop the phrase on failure."""
+    c, chords = window(f, u)
+    if inspect:
+        inspect(c)
+    notes, steps = [0] * f.width, [0] * f.width
+    history = [1 << f.voice, 0, 0, 0, 0, 0, -1]
+    grade = melody(c, notes, steps, history)
+    accepted = grade >= -7500 and notes[-1] > 0
+    if accepted:
+        advance(f, u, c, chords, notes, steps, history)
+    else:
+        # The original can leave incidental workspace in a failed unit.
+        # Return the failure rather than treating this as a playable path.
+        f.rng.state = c.rng.state
+        f.rng.draws += c.rng.draws
+    return Decision(
+        grade, tuple(notes), tuple(steps), tuple(history), c.rng.draws, c.rng.state, accepted
+    )
+
+
+def finish(f):
+    """0x37128, ordinary upper voice at unit zero, followed by 0x28e98."""
+    line = f.grid[f.voice]
+    for t in range(1, len(line) - 1, f.width):
+        if line[t] > 0 and line[t - 1] == line[t]:
+            line[t - 1] = -1
+            f.rhythms[t // f.width] &= ~1
+    if not f.goal & 15:
+        f.marks[-1] |= 32
+
+
+def compose(seed, inspect=None):
+    """First attempt up to the first phrase boundary, before subject review."""
+    return run_phrase(prepare(seed), inspect)
+
+
+def run_phrase(f, inspect=None):
+    decisions = []
+    for u in range(f.span):
+        choice = decide(f, u, inspect)
+        decisions.append(choice)
+        if not choice.accepted:
+            break
+    else:
+        finish(f)
+    return f, decisions
