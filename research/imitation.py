@@ -108,7 +108,9 @@ def rank_paths(f, inspect=None):
     return fit_paths(g, context, grid, f.home, inspect)
 
 
-def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False, late_at=None):
+def fit_paths(
+    g, context, grid, origin, inspect=None, *, secondary=False, late_at=None, established=None
+):
     """Use the same voicing workspace across successive harmonic paths."""
     p, state = harmonic_search(g, 1, voicing=True)
     p.style = 2048 if origin == g.home else 0
@@ -130,7 +132,9 @@ def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False, late_a
                 rules[source] = (index, [(target, score)])
     best = Best()
     paths = {}
-    for grade in progress(p, state, 1, 0, origin != g.home):
+    if established is None:
+        established = origin != g.home
+    for grade in progress(p, state, 1, 0, established):
         passage = replace(context, chords=tuple(state.chords), keys=tuple(state.keys))
         if inspect:
             inspect(passage, grade)

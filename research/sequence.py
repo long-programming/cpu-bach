@@ -48,9 +48,13 @@ def outline_pair(f, third, destination, src, *, closing=False, carry=None):
         grid[3][-1] = near_register(end & 15, 3)
     if carry:
         stop = 2 * w - int(middle == -1)
-        for i, pitch in enumerate(carry.tails[0][:stop], 1):
-            if pitch:
-                grid[0][i] = pitch
+        # A restored variation can supply all three parts. Only the
+        # middle part can retain its pitch at the final boundary.
+        voices = (0, 1, 3) if carry.indices else (0,)
+        for v in voices:
+            for i, pitch in enumerate(carry.tails[v][: 2 * w if v == 1 else stop], 1):
+                if pitch or (carry.indices and third.grid[v][-1] <= 0):
+                    grid[v][i] = pitch
         if middle == -1 and carry.chords:
             middle = carry.chords[0]
     masks = f.rhythms[src : src + 2] + [1]
@@ -232,6 +236,8 @@ def next_pair(blocks, direction, destination, cadence, carry=None):
     for i in (0, 1, 3):
         grid[i][0] = prev.grid[i][-1]
     if carry:
+        if n == 1 and carry.indices:
+            grid[3][1:w] = [-1] * (w - 1)
         for row, tail in zip(grid, carry.tails, strict=True):
             for i, note in enumerate(tail[n * 2 * w : (n + 1) * 2 * w], 1):
                 if note:
@@ -378,7 +384,9 @@ def alternate(
                 first.home,
                 (2,) * 4,
                 preceding or (-1,) * 4,
-                tuple(pair.chords[1:]),
+                # The same two units follow the original model even
+                # while a later pair is being prepared.
+                tuple((blocks[1] if n > 1 and preceding is not None else pair).chords[1:]),
                 keys=first.local_keys,
             )
             first.grid = [list(row) for row in lines]
@@ -542,6 +550,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
     same_key = same_key or closing
     source = motif(f) if t.source is None else t.source
     model = replace(f, home=d.part.home) if same_key else f
+    if closing and new_key is not None:
+        model = replace(model, home=d.part.local_keys[-1])
     destination = model.home if same_key else plan(f.seed, f.home).keys[1]
     if new_key is not None:
         destination = new_key
@@ -569,7 +579,7 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
             fills=fills,
             destination=destination,
             preceding=tuple(r[-2] for r in d.opening) if closing or new_key is not None else None,
-            open_end=new_key is not None,
+            open_end=new_key is not None and not closing,
             carry=d.carry if closing else None,
         )
     fallback = not ok
@@ -579,7 +589,9 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
         # Failed imitations discard the new music but keep every draw.
         # An unusable rhythm skips the note search, preserving its scale.
         minor = int(f.rhythms[source] >= 1 << f.width)
-        open_ending = same_key and not (new_key is not None and cadence_attempt)
+        if minor and closing and new_key is not None:
+            minor = minor_mode(first.chords[0], first.home, 1)
+        open_ending = same_key and not (new_key is not None and not closing and cadence_attempt)
         draft = choose(
             f,
             x,
@@ -613,6 +625,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
             revisit_fragment(f, source, draft.readings)
     else:
         p, masks = join_pairs(blocks, fills)
+        if closing and d.carry and d.carry.middle_rhythms:
+            masks[1][1] = d.carry.middle_rhythms[1]
         if same_key and not closing and (new_key is None or p.chords[-1] != destination):
             p.goal = p.target = -1
         p, filled = bass_line(p, plan(f.seed, f.home).mask)

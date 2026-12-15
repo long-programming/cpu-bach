@@ -130,6 +130,11 @@ def main():
         action="store_true",
         help="include the change of key after the second exposition",
     )
+    mode.add_argument(
+        "--arrival",
+        action="store_true",
+        help="include the connection to the next tonic after the second exposition",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -207,6 +212,8 @@ def main():
                     print(f"First modulation to {key_name(item.part.home)} via {route}")
                 elif name == "restatement":
                     print(f"Subject returns in the upper part at unit {item.part.offset}")
+                elif name == "arrival":
+                    print(f"Arrival via {item.route}, through unit {stop}")
                 elif name == "connection":
                     print(f"Connection via {item.route}, through unit {stop}")
                     if args.late_at and item.route != "alternating":

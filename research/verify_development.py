@@ -44,6 +44,7 @@ def verify(
     resolution=False,
     bass_return=False,
     modulation=False,
+    arrival=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
@@ -57,12 +58,22 @@ def verify(
             or resolution
             or bass_return
             or modulation
+            or arrival
         )
         and playback
     ):
         raise ValueError("Use the timed comparison with the connection and player startup")
     if episode_late_at is not None and not (
-        (continuation or cadence or reprise or response or resolution or bass_return or modulation)
+        (
+            continuation
+            or cadence
+            or reprise
+            or response
+            or resolution
+            or bass_return
+            or modulation
+            or arrival
+        )
         and playback
         and episode_late_at > 0
     ):
@@ -77,6 +88,7 @@ def verify(
         or resolution
         or bass_return
         or modulation
+        or arrival
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -94,6 +106,7 @@ def verify(
         resolution=resolution,
         bass_return=bass_return,
         modulation=modulation,
+        arrival=arrival,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -126,6 +139,11 @@ def verify(
         connection = middle = False
         begins = (0xFFC4,)
         ends = (0x10000,)
+    if arrival:
+        connection = True
+        middle = False
+        begins = (0x10000,)
+        ends = (0x10064,)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
@@ -211,7 +229,7 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if cadence or reprise or response or resolution or bass_return or modulation:
+            if cadence or reprise or response or resolution or bass_return or modulation or arrival:
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
             if bass_return:
@@ -349,6 +367,7 @@ def attempt(
     resolution=False,
     bass_return=False,
     modulation=False,
+    arrival=False,
 ):
     try:
         return verify(
@@ -363,6 +382,7 @@ def attempt(
             resolution=resolution,
             bass_return=bass_return,
             modulation=modulation,
+            arrival=arrival,
         )
     except Exception as exc:
         return seed, repr(exc)

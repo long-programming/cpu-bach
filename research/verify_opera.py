@@ -28,6 +28,7 @@ def compare(
     resolution=False,
     bass_return=False,
     modulation=False,
+    arrival=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -54,10 +55,13 @@ def compare(
         resolution=resolution,
         bass_return=bass_return,
         modulation=modulation,
+        arrival=arrival,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
         raise ValueError("This cadence is skipped. Compare the continuation checkpoint instead.")
+    if arrival and model.part is None:
+        raise ValueError("Already on the tonic. Compare the modulation checkpoint instead.")
     if model.part is None:
         raise ValueError("Already on the tonic. Compare the development checkpoint instead.")
     units = model.part.offset + model.part.span
@@ -95,6 +99,7 @@ def compare(
         or resolution
         or bass_return
         or modulation
+        or arrival
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -168,6 +173,11 @@ def main():
         action="store_true",
         help="include the change of key after the second exposition",
     )
+    cli.add_argument(
+        "--arrival",
+        action="store_true",
+        help="include the connection to the next tonic after the second exposition",
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
         not (
@@ -178,6 +188,7 @@ def main():
             or args.resolution
             or args.bass_return
             or args.modulation
+            or args.arrival
         )
         or args.episode_late_at < 1
     ):
@@ -196,6 +207,7 @@ def main():
             args.resolution,
             args.bass_return,
             args.modulation,
+            args.arrival,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -209,6 +221,7 @@ def main():
             or args.resolution
             or args.bass_return
             or args.modulation
+            or args.arrival
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -226,6 +239,7 @@ def main():
                 resolution=args.resolution,
                 bass_return=args.bass_return,
                 modulation=args.modulation,
+                arrival=args.arrival,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

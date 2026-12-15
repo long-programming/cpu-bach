@@ -34,6 +34,7 @@ STAGES = (
     "resolution",
     "bass_return",
     "modulation",
+    "arrival",
 )
 
 
@@ -98,7 +99,9 @@ def passages(f, x, t, d, late_at, episode_late_at):
     from .episode import reprise_fragments
 
     t = replace(t, source=reprise_fragments(f, second, 2)[0])
-    yield develop(f, x, t, low, destination=plan(f.seed, f.home).keys[2])
+    modulation = develop(f, x, t, low, destination=plan(f.seed, f.home).keys[2])
+    yield modulation
+    yield connect(f, x, t, modulation, fragments=reprise_fragments(f, second, 1))
 
 
 def compose_through(
@@ -139,6 +142,7 @@ def opening(
     resolution=False,
     bass_return=False,
     modulation=False,
+    arrival=False,
     instrument=None,
     episode_late_at=None,
 ):
@@ -156,6 +160,7 @@ def opening(
             resolution,
             bass_return,
             modulation,
+            arrival,
         ),
         STAGES[2:],
         strict=True,

@@ -26,9 +26,14 @@ def generate(
     resolution=False,
     bass_return=False,
     modulation=False,
+    arrival=False,
     episode_late_at=None,
 ):
-    if modulation:
+    if arrival:
+        stage = "arrival"
+        middle = False
+        connection = True
+    elif modulation:
         stage = "modulation"
         middle = connection = False
     elif bass_return:
@@ -66,7 +71,7 @@ def generate(
     )
     f = run.subject
     result = run.last
-    episode = run.stages["continuation" if cadence else "development"]
+    episode = run.stages["modulation" if arrival else "continuation" if cadence else "development"]
     before = run.before
     direct = result.part is None
     p = episode.part if direct else result.part
@@ -92,11 +97,11 @@ def generate(
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if cadence or reprise or response or resolution or bass_return or modulation:
+    if cadence or reprise or response or resolution or bass_return or modulation or arrival:
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
         report.update(transferred=result.transferred)
-    elif connection:
+    if connection:
         report.update(sources=result.sources)
     if playback:
         report.update(flags=run.flags, choice=run.choice)
@@ -165,6 +170,11 @@ def main(worker, description):
         action="store_true",
         help="include the change of key after the second exposition",
     )
+    parser.add_argument(
+        "--arrival",
+        action="store_true",
+        help="include the connection to the next tonic after the second exposition",
+    )
     args = parser.parse_args()
     if (
         sum(
@@ -178,11 +188,14 @@ def main(worker, description):
                 args.resolution,
                 args.bass_return,
                 args.modulation,
+                args.arrival,
             )
         )
         > 1
     ):
         parser.error("Choose a single checkpoint")
+    if args.arrival:
+        worker = partial(worker, arrival=True)
     if args.modulation:
         worker = partial(worker, modulation=True)
     if args.bass_return:

@@ -109,7 +109,18 @@ def paths(f, episode, passage, late_at):
         constrain_harmony=True,
         chords=[episode.part.chords[-1]] + [-1] * 6,
     )
-    return fit_paths(proposal, passage, grid, key, late_at=late_at)
+    # A restored bass draft can end in its old key, even though the
+    # global destination has already changed.
+    origin = episode.part.local_keys[-1]
+    return fit_paths(
+        proposal,
+        passage,
+        grid,
+        origin,
+        secondary=origin != key,
+        late_at=late_at,
+        established=origin != key and origin == episode.part.chords[-1],
+    )
 
 
 def player_late(tick, start, width, *, long_lead=False):
@@ -118,7 +129,7 @@ def player_late(tick, start, width, *, long_lead=False):
     return tick != -1 and tick > (start - lead) * width
 
 
-def connect(f, x, t, episode, *, late_at=None):
+def connect(f, x, t, episode, *, late_at=None, fragments=None):
     """Resolve the harmony only when the last chord differs from the tonic."""
     if late_at is not None and late_at < 1:
         raise ValueError("The first late path must be positive")
@@ -126,14 +137,14 @@ def connect(f, x, t, episode, *, late_at=None):
     if episode.part.chords[-1] == key:
         return Connection(None, episode.opening, (), "direct")
     if not f.rng.draw(3):
-        q = modulate(f, x, t, episode, closing=True)
+        q = modulate(f, x, t, episode, closing=True, new_key=key if fragments else None)
         route = "relay" if q.fallback else "exchange"
         return Connection(
             q.part, q.opening, q.masks, route, q.trials, filled=q.filled, carry=q.carry
         )
 
     sign = f.rng.draw(2) * 2 - 1
-    ranked = singles(f)
+    ranked = fragments or singles(f)
     sources = tuple(ranked[f.rng.draw(2)] for _ in range(2))
     passage, motifs = outline_pair(f, episode, sources, sign)
     choices = paths(f, episode, passage, late_at)
@@ -159,6 +170,7 @@ def connect(f, x, t, episode, *, late_at=None):
             length=1,
             contour_weight=16,
             alternating=motifs,
+            first_index=episode.carry.indices[0] if episode.carry and episode.carry.indices else -1,
         )
         for path in choices
     ]
@@ -170,7 +182,9 @@ def connect(f, x, t, episode, *, late_at=None):
         winner = deepcopy(episode.carry.draft)
     else:
         raise ValueError("Missing saved voicing for the connection")
-    part, masks, filled = weave(f, x, episode, winner, record, bass_only=True)
+    part, masks, filled = weave(
+        f, x, episode, winner, record, bass_only=True, new_key=key if fragments else None
+    )
     earlier = list(map(list, episode.opening))
     for _ in drafts:
         for index in range(6):

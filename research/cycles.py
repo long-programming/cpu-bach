@@ -265,6 +265,16 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None):
     # search sees these notes and can restore the winning draft as
     # it stood before the counterpoint and bass were filled.
     carry = None
+    if not drafts and h.saved.span > span:
+        # The restored eight-unit draft leaves two units beyond the
+        # six-unit passage. They are still present during the connection.
+        g = h.saved
+        carry = Carry(
+            tuple(tuple(row[span * w + 1 :]) for row in g.grid),
+            tuple(g.chords[span + 1 :]),
+            indices=tuple(g.indices[span:]),
+            middle_rhythms=tuple(g.rhythms[span:]) if g.voice == 1 else (),
+        )
     if drafts and abandoned and span < extent:
         future = tuple(tuple(row[span * w + 1 :]) for row in fixed)
         if any(any(r) for r in future):

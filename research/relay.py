@@ -117,7 +117,7 @@ def choose(
         minor,
         same_key=same_key,
         closing=d if closing else None,
-        origin=d.part.home if new_key is not None else None,
+        origin=d.part.local_keys[-1] if new_key is not None else None,
     )
     if not paths and closing and d.carry:
         from copy import deepcopy
@@ -128,7 +128,7 @@ def choose(
         index = x.link.indices[0]
     if x.link and not same_key:
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
-    if new_key is not None:
+    if new_key is not None and not closing:
         index = d.part.indices[f.span] if len(d.part.indices) > f.span else -1
     previous = d.part if same_key or new_key is not None or not f.voice else d.variation
     drafts = [

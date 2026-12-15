@@ -144,6 +144,8 @@ class Carry:
     chords: tuple = ()
     draft: Draft | None = None
     top_rhythms: tuple = ()
+    indices: tuple = ()
+    middle_rhythms: tuple = ()
 
 
 def episode_path(f, x, path, sign, src, opening):
