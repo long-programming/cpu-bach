@@ -30,22 +30,36 @@ def verify(
     late_at=None,
     observation=None,
     middle=False,
+    continuation=False,
+    episode_late_at=None,
 ):
-    if late_at is not None and not ((connection or middle) and playback):
+    if late_at is not None and not ((connection or middle or continuation) and playback):
         raise ValueError("Use the timed comparison with the connection and player startup")
-    if observation is not None and (not connection or middle):
+    if episode_late_at is not None and not (continuation and playback and episode_late_at > 0):
+        raise ValueError("Use a positive path number in the episode after the middle entry")
+    if observation is not None and (not connection or middle or continuation):
         raise ValueError("Observe the player only during a connection")
     result = generate(
-        seed, playback=playback, home=home, connection=connection, late_at=late_at, middle=middle
+        seed,
+        playback=playback,
+        home=home,
+        connection=connection,
+        late_at=late_at,
+        middle=middle,
+        continuation=continuation,
+        episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
     if middle:
         begin, end = 0xFEAC, 0xFED8
+    if continuation:
+        connection = middle = False
+        begin, end = 0xFED8, 0xFEFC
     sources = []
     m = machine(image(), seed, 2)
     w, start, n = result["width"], result["start"], result["span"]
     active = False
-    clock_window = False
+    clock_window = None
     routes = []
     scores = ()
     done = False
@@ -160,10 +174,10 @@ def verify(
         # Supply the player position only during the original controller's
         # test. Do not change the program, scores or the stop flag.
         nonlocal clock_window
-        if pc in (0xFE48, 0xFEAC, 0xE114):
-            clock_window = pc == 0xFE48
+        if pc in (0xFE48, 0xFEAC, 0xE114, 0xFED8, 0xFEFC):
+            clock_window = {0xFE48: late_at, 0xFED8: episode_late_at}.get(pc)
             return
-        if not clock_window:
+        if clock_window is None and not (observation is not None and active and not routes):
             return
         from .connection import player_late
 
@@ -172,10 +186,10 @@ def verify(
         count = read(0x531B8)[0]
         long_lead = bool(read(0x540E4)[0])
         if pc == 0x23470:
-            if late_at is None:
+            if clock_window is None:
                 return
             lead = 20 if long_lead else 12
-            cursor = (origin - lead) * w + int(count >= late_at)
+            cursor = (origin - lead) * w + int(count >= clock_window)
         else:
             tick = read(0x57314)[0]
             expected = (
@@ -187,13 +201,13 @@ def verify(
                 raise AssertionError(("stop flag", count, tick, expected))
             if observation is not None:
                 observation.update(paths=count, stopped=expected)
-            if late_at is None:
+            if clock_window is None:
                 return
             cursor = -1
         m.mem_write(0x57314, struct.pack(">i", cursor))
 
-    if late_at is not None or observation is not None:
-        for pc in (0xFE48, 0xE114, 0xFEAC, 0x23470, 0x234F0):
+    if late_at is not None or episode_late_at is not None or observation is not None:
+        for pc in (0xFE48, 0xE114, 0xFEAC, 0xFED8, 0xFEFC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
     for pc in (begin, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, end):
@@ -210,9 +224,11 @@ def verify(
     return result
 
 
-def attempt(seed, *, playback=False, connection=False, middle=False):
+def attempt(seed, *, playback=False, connection=False, middle=False, continuation=False):
     try:
-        return verify(seed, playback=playback, connection=connection, middle=middle)
+        return verify(
+            seed, playback=playback, connection=connection, middle=middle, continuation=continuation
+        )
     except Exception as exc:
         return seed, repr(exc)
 

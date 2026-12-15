@@ -119,7 +119,7 @@ def context(f, h, source, n, chords, sign, minor):
     return passage, order
 
 
-def rank(f, p, grid, fixed):
+def rank(f, p, grid, fixed, late_at=None):
     """With a prescribed progression only the placement of notes is open."""
     if not p.preserve:
         g = replace(
@@ -132,13 +132,13 @@ def rank(f, p, grid, fixed):
             constrain_harmony=True,
             chords=[p.key] + [-1] * 6,
         )
-        return fit_paths(g, p, grid, p.key)
+        return fit_paths(g, p, grid, p.key, late_at=late_at)
     best = Best()
     voice(p, grid, 0, best)
     return [Path(best.scores[i], p.chords, p.keys, best.saved[i][:2]) for i in sorted(best.saved)]
 
 
-def compose(f, x, t, h, abandoned, record):
+def compose(f, x, t, h, abandoned, record, *, late_at=None):
     """0x225b0. Fit three voicings and prefer the fewest relaxed imitations."""
     name, n, chords, sign = route(f.rng, h.part.home)
     w = f.width
@@ -167,9 +167,21 @@ def compose(f, x, t, h, abandoned, record):
             marks[u : u + g.span + 1] = g.marks
     marks[0] |= mark
     grid = [[r[-1]] + [0] * (w * (span + 1) - 1) for r in h.opening]
-    if abandoned and chords:
-        grid[0][1:w] = fixed[0][1:w]
-    paths = rank(f, p, grid, fixed)
+    if chords:
+        # The voicing search can still see the interior of the first
+        # unit, even if the abandoned chain predates the middle entry.
+        if abandoned:
+            grid[0][1:w] = fixed[0][1:w]
+        elif h.carry:
+            grid[0][1:w] = h.carry.tails[0][: w - 1]
+    # A prescribed progression clears the top attack after a rest.
+    # An open search inherits the first attack of the failed chain.
+    if chords and not h.opening[0][-2]:
+        grid[0][0] = 0
+    elif not chords:
+        grid[0][0] = fixed[0][0]
+    attack = grid[0][0]
+    paths = rank(f, p, grid, fixed, late_at)
 
     def observe(stage, g, ok):
         if stage in ("post", "filled"):
@@ -211,6 +223,11 @@ def compose(f, x, t, h, abandoned, record):
                 tuple(top_rhythms[span + 1 :]),
             )
     extra = fixed[0][span * w + 1 : (span + 1) * w] if chords else ()
+    # Weaving restores an incoming pitch at the shared boundary. Keep
+    # the earlier checkpoint intact while passing the updated arrival.
+    prior_grid = [row.copy() for row in h.part.grid]
+    prior_grid[0][-1] = attack
+    h = replace(h, part=replace(h.part, grid=prior_grid))
     part, rhythm, filled = weave(
         f,
         x,

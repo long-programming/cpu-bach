@@ -14,7 +14,16 @@ from .now_playing import LIMIT, inspect_ram, memory
 from .performance import fingerprint, opening
 
 
-def compare(ram, *, development=False, connection=False, late_at=None, middle=False):
+def compare(
+    ram,
+    *,
+    development=False,
+    connection=False,
+    late_at=None,
+    middle=False,
+    continuation=False,
+    episode_late_at=None,
+):
     playing, pending = inspect_ram(ram)
     if not playing or playing.kind != 7 or playing.display != 7 or playing.group != 10:
         raise ValueError("Expected a standalone fugue in the first concert slot")
@@ -24,7 +33,14 @@ def compare(ram, *, development=False, connection=False, late_at=None, middle=Fa
     if home < 0:
         raise ValueError("Expected an explicit concert tonic")
     model = opening(
-        seed, home, development=development, connection=connection, late_at=late_at, middle=middle
+        seed,
+        home,
+        development=development,
+        connection=connection,
+        late_at=late_at,
+        middle=middle,
+        continuation=continuation,
+        episode_late_at=episode_late_at,
     )
     if model.part is None:
         raise ValueError("Already on the tonic. Compare the development checkpoint instead.")
@@ -52,7 +68,7 @@ def compare(ram, *, development=False, connection=False, late_at=None, middle=Fa
     )
     expected = model.opening
     detail = {}
-    if development or connection or middle:
+    if development or connection or middle or continuation:
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
@@ -99,11 +115,21 @@ def main():
         type=int,
         help="simulate the first late harmonic path of the alternating connection",
     )
+    cli.add_argument(
+        "--continuation",
+        action="store_true",
+        help="check through the episode after the middle entry",
+    )
+    cli.add_argument(
+        "--episode-late-at", type=int, help="first late harmonic path after the middle entry"
+    )
     args = cli.parse_args()
-    if sum([args.development, args.connection, args.middle]) > 1 or (
-        args.late_at is not None and not (args.connection or args.middle)
+    if args.episode_late_at is not None and (not args.continuation or args.episode_late_at < 1):
+        cli.error("--episode-late-at requires --continuation and a positive number")
+    if sum([args.development, args.connection, args.middle, args.continuation]) > 1 or (
+        args.late_at is not None and not (args.connection or args.middle or args.continuation)
     ):
-        cli.error("Choose a single checkpoint. Use --late-at only with --connection or --middle")
+        cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
     try:
         with args.state.open("rb") as f:
             result = compare(
@@ -111,6 +137,8 @@ def main():
                 development=args.development,
                 connection=args.connection,
                 middle=args.middle,
+                continuation=args.continuation,
+                episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )
     except (ValueError, OSError, zlib.error) as e:

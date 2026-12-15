@@ -6,6 +6,7 @@ from partita.planner import plan
 
 from .accompaniment import fill_line
 from .bass import revisit
+from .episode import Carry
 from .fugue import entry_shift
 from .melody import DEGREES
 from .progression import absolute, preferences, relative
@@ -230,6 +231,7 @@ class Restatement:
     trials: tuple
     filled: bool
     strict: bool
+    carry: Carry | None = None
 
 
 def resume_subject(f, x, t, d, q):
@@ -284,6 +286,7 @@ class Duet:
     transferred: tuple
     trials: tuple
     filled: bool
+    carry: Carry | None = None
 
 
 def middle_entry(f, x, t, d, previous):
@@ -307,4 +310,12 @@ def middle_entry(f, x, t, d, previous):
     tail = previous.carry.top_rhythms if previous.carry else ()
     top = (int(g.grid[0][0] > 0),) + (tail + (0,) * f.span)[: f.span]
     masks = (top, tuple(f.rhythms[: f.span]) + (1,), (0,) * (f.span + 1), tuple(g.rhythms))
-    return Duet(g, masks, rows, before, transferred, trials, filled)
+    carry = None
+    # The six-unit connection can restore an old draft, including
+    # a discarded chain longer than both the draft and this entry.
+    if previous.carry and len(previous.carry.chords) > f.span:
+        tails = tuple(row[f.span * f.width :] for row in previous.carry.tails)
+        carry = Carry(tails, previous.carry.chords[f.span :])
+    # The last bass window resets the temporary minor-scale selection.
+    g.minor = 0
+    return Duet(g, masks, rows, before, transferred, trials, filled, carry)

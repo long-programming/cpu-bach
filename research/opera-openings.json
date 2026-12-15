@@ -83,6 +83,18 @@
         0,
         21
       ]
+    },
+    "continuation": {
+      "units": 58,
+      "route": "fifths",
+      "sha256": "9c3be7460767b0c5c18419a1e248d2fb1273fcd5f026102cf9d1b796ceb930c6",
+      "boundary": [
+        45,
+        36,
+        0,
+        21
+      ],
+      "example_late_at": null
     }
   },
   {
@@ -126,6 +138,18 @@
         0,
         25
       ]
+    },
+    "continuation": {
+      "units": 54,
+      "route": "fifths",
+      "sha256": "0ac1b01e6659bbfc5bb992d4b2d0ceb61d67f808b39490cdef7b6bb3ec233dc6",
+      "boundary": [
+        49,
+        41,
+        0,
+        13
+      ],
+      "example_late_at": null
     }
   },
   {
@@ -169,6 +193,18 @@
         0,
         23
       ]
+    },
+    "continuation": {
+      "units": 56,
+      "route": "chain",
+      "sha256": "5cfe29912709456b0d61d0e07eb28ab0fc3cfbe0c8655e5a5095927dc4a88362",
+      "boundary": [
+        54,
+        46,
+        0,
+        30
+      ],
+      "example_late_at": null
     }
   },
   {
@@ -212,6 +248,18 @@
         0,
         26
       ]
+    },
+    "continuation": {
+      "units": 80,
+      "route": "exchange",
+      "sha256": "684a4dbde8593d34765e0de61a364c967cb30e72eb005e9829306e2049a55190",
+      "boundary": [
+        45,
+        33,
+        0,
+        21
+      ],
+      "example_late_at": null
     }
   },
   {
@@ -255,6 +303,18 @@
         0,
         23
       ]
+    },
+    "continuation": {
+      "units": 62,
+      "route": "free",
+      "sha256": "7ef9e2bc43b0bebd171dbe27c4719c0afb77eb2f57c6e1578dc82bfa28c9ddd3",
+      "boundary": [
+        47,
+        38,
+        0,
+        23
+      ],
+      "example_late_at": 326
     }
   }
 ]

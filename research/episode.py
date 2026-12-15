@@ -227,6 +227,8 @@ def trade(
                 last_mask=0,
                 expected=tuple(expected),
                 recenter=flags != 7,
+                # After a gap the very first attack can move an octave too.
+                include_start=lo == 0 and previous[v][-2] == 0,
                 contour_weight=contour_weight,
             )
             if inspect:

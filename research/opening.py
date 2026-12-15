@@ -99,6 +99,17 @@ def main():
         action="store_true",
         help="include the subject in the middle voice and the new bass",
     )
+    mode.add_argument(
+        "--continuation",
+        action="store_true",
+        help="include the episode following the middle subject",
+    )
+    cli.add_argument(
+        "--episode-late-at",
+        type=int,
+        metavar="N",
+        help="first late path of the open search after the middle subject",
+    )
     cli.add_argument(
         "--late-at",
         type=int,
@@ -109,94 +120,73 @@ def main():
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection or --middle",
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection, --middle or --continuation",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence, --restatement, --development, --connection or --middle",
+        help="include the original player's startup draws for --sequence, --restatement, --development, --connection, --middle or --continuation",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    through_connection = args.connection or args.middle
+    from .performance import STAGES, compose_through
+
+    stage = next((name for name in STAGES if getattr(args, name)), None)
     if args.late_at is not None and (
-        not through_connection or not args.playback or args.late_at < 1
+        stage not in STAGES[3:] or not args.playback or args.late_at < 1
     ):
         cli.error(
-            "--late-at needs --playback, a positive number and either --connection or --middle"
+            "--late-at needs --playback, a positive number and a checkpoint at or after --connection"
         )
-    through_return = args.restatement or args.development or through_connection
-    through_sequence = args.sequence or through_return
-    if (args.playback or args.home is not None) and not through_sequence:
-        cli.error(
-            "Use --sequence, --restatement, --development, --connection or --middle with --home or --playback"
-        )
+    if args.episode_late_at is not None and (
+        not args.continuation or not args.playback or args.episode_late_at < 1
+    ):
+        cli.error("--episode-late-at needs --playback, --continuation and a positive number")
+    if (args.playback or args.home is not None) and not stage:
+        cli.error("--home and --playback need a checkpoint at or after --sequence")
     if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
         cli.error("Use 0–11 for major or 32–43 for minor")
-    if args.answer or args.episode or args.bass or through_sequence:
-        if args.bass or through_sequence:
+    if args.answer or args.episode or args.bass or stage:
+        if stage:
+            run = compose_through(
+                args.seed,
+                args.home,
+                stage,
+                playback=args.playback,
+                late_at=args.late_at,
+                episode_late_at=args.episode_late_at,
+            )
+            f, lines, filled = run.subject, run.last.opening, run.filled
+            for name, item in run.stages.items():
+                stop = (len(item.opening[0]) - 1) // f.width
+                if name == "sequence":
+                    route = "six-unit fallback" if item.fallback else "sequence"
+                    print(f"First modulation to {key_name(item.part.home)} via {route}")
+                elif name == "restatement":
+                    print(f"Subject returns in the upper part at unit {item.part.offset}")
+                elif name == "connection":
+                    print(f"Connection via {item.route}, through unit {stop}")
+                    if args.late_at and item.route != "alternating":
+                        print("No alternating connection here. The playback cutoff had no effect.")
+                elif name == "middle":
+                    print(f"Middle entry at unit {item.part.offset}, through unit {stop}")
+                else:
+                    print(
+                        f"{name.title()} at unit {item.part.offset} via {item.route}, through unit {stop}"
+                    )
+                    if name == "continuation" and args.episode_late_at and item.route != "free":
+                        print("No open search here. The second cutoff had no effect.")
+        elif args.bass:
             from .bass import assemble, trio
             from .fugue import exchange, subject
 
-            f = subject(args.seed, args.home)
+            f = subject(args.seed)
             x = exchange(f)
             t, d = trio(f, x)
+            lines = assemble(f, x, t, d)
             filled = x.filled and d.filled
-            if through_sequence:
-                from .sequence import modulate
-
-                if args.playback:
-                    from .performance import start_player
-
-                    start_player(f.rng)
-                passage = modulate(f, x, t, d)
-                lines = passage.opening
-                filled = filled and passage.filled
-                route = "six-unit fallback" if passage.fallback else "sequence"
-                print(f"First modulation to {key_name(passage.part.home)} via {route}")
-                if through_return:
-                    from .restatement import resume_subject
-
-                    result = resume_subject(f, x, t, d, passage)
-                    lines = result.opening
-                    filled = filled and result.filled
-                    print(f"Subject returns in the upper part at unit {result.part.offset}")
-                    if args.development or through_connection:
-                        from .development import develop
-
-                        episode = develop(f, x, t, result)
-                        lines = episode.opening
-                        filled = filled and episode.filled
-                        print(
-                            f"Development at unit {episode.part.offset} via {episode.route}, through unit {episode.part.offset + episode.part.span}"
-                        )
-                        if through_connection:
-                            from .connection import connect
-
-                            link = connect(f, x, t, episode, late_at=args.late_at)
-                            lines = link.opening
-                            filled = filled and link.filled
-                            print(
-                                f"Connection via {link.route}, through unit {(len(lines[0]) - 1) // f.width}"
-                            )
-                            if args.late_at and link.route != "alternating":
-                                print(
-                                    "No alternating connection here. The playback cutoff had no effect."
-                                )
-                            if args.middle:
-                                from .restatement import middle_entry
-
-                                previous = episode if link.part is None else link
-                                entry = middle_entry(f, x, t, d, previous)
-                                lines = entry.opening
-                                filled = filled and entry.filled
-                                print(
-                                    f"Middle entry at unit {entry.part.offset}, through unit {entry.part.offset + f.span}"
-                                )
-            else:
-                lines = assemble(f, x, t, d)
         else:
             f, lines, filled = opening_pair(args.seed, include_episode=args.episode)
         music = render(f, dict(enumerate(lines)))

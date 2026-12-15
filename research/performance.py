@@ -1,11 +1,13 @@
 """Model the musical effect of starting the US player. No emulator required."""
 
+from dataclasses import dataclass
 from hashlib import sha256
 
 from .bass import trio
 from .fugue import exchange, subject
 from .restatement import resume_subject
 from .sequence import modulate
+from .subject import Phrase
 
 
 def start_player(rng):
@@ -19,6 +21,66 @@ def start_player(rng):
     return flags, rng.draw(3)
 
 
+STAGES = ("sequence", "restatement", "development", "connection", "middle", "continuation")
+
+
+@dataclass
+class Performance:
+    """Material composed so far. All passages share the same random stream."""
+
+    subject: Phrase
+    stages: dict
+    before: int
+    filled: bool
+    flags: tuple
+    choice: int | None
+
+    @property
+    def last(self):
+        return next(reversed(self.stages.values()))
+
+
+def passages(f, x, t, d, late_at, episode_late_at):
+    """Advance lazily so the caller can stop at an exact musical boundary."""
+    q = modulate(f, x, t, d)
+    yield q
+    h = resume_subject(f, x, t, d, q)
+    yield h
+    from .development import develop
+
+    episode = develop(f, x, t, h)
+    yield episode
+    from .connection import connect
+
+    link = connect(f, x, t, episode, late_at=late_at)
+    yield link
+    from .restatement import middle_entry
+
+    entry = middle_entry(f, x, t, d, episode if link.part is None else link)
+    yield entry
+    yield develop(f, x, t, entry, late_at=episode_late_at)
+
+
+def compose_through(seed, home, stage, *, playback, late_at=None, episode_late_at=None):
+    """Build the score once, retaining earlier checkpoints for inspection."""
+    if stage not in STAGES:
+        raise ValueError("Unknown fugue checkpoint")
+    f = subject(seed, home)
+    x = exchange(f)
+    t, d = trio(f, x)
+    flags, choice = start_player(f.rng) if playback else ((), None)
+    result = Performance(f, {}, f.rng.state, x.filled and d.filled, flags, choice)
+    stream = passages(f, x, t, d, late_at, episode_late_at)
+    for name in STAGES:
+        result.before = f.rng.state
+        part = next(stream)
+        result.stages[name] = part
+        result.filled &= part.filled
+        if name == stage:
+            break
+    return result
+
+
 def opening(
     seed,
     home=None,
@@ -28,30 +90,19 @@ def opening(
     connection=False,
     late_at=None,
     middle=False,
+    continuation=False,
+    episode_late_at=None,
 ):
-    """Follow a stand-alone type 7 fugue through the return or the following episode."""
-    f = subject(seed, home)
-    x = exchange(f)
-    t, d = trio(f, x)
-    if playback:
-        start_player(f.rng)
-    q = modulate(f, x, t, d)
-    h = resume_subject(f, x, t, d, q)
-    if development or connection or middle:
-        from .development import develop
-
-        episode = develop(f, x, t, h)
-        if connection or middle:
-            from .connection import connect
-
-            link = connect(f, x, t, episode, late_at=late_at)
-            if middle:
-                from .restatement import middle_entry
-
-                return middle_entry(f, x, t, d, episode if link.part is None else link)
-            return link
-        return episode
-    return h
+    """Return the requested stand-alone type 7 checkpoint."""
+    stage = "restatement"
+    for requested, name in zip(
+        (development, connection, middle, continuation), STAGES[2:], strict=True
+    ):
+        if requested:
+            stage = name
+    return compose_through(
+        seed, home, stage, playback=playback, late_at=late_at, episode_late_at=episode_late_at
+    ).last
 
 
 def fingerprint(rows):

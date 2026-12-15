@@ -527,14 +527,18 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
     source = motif(f) if t.source is None else t.source
     model = replace(f, home=d.part.home) if same_key else f
     destination = model.home if same_key else plan(f.seed, f.home).keys[1]
+    # A restored draft can leave preferences for the first model.
+    # Subsequent imitations go back to the ordinary subject weights.
+    carry = d.carry if same_key else None
+    first_model = replace(model, preferences=d.part.preferences) if carry and not closing else model
     direction, first, ok = first_pair(
-        model,
+        first_model,
         d.part,
         record,
         source=source,
         destination=destination,
         closing=closing,
-        carry=d.carry if closing else None,
+        carry=carry,
     )
     attempts = len(trials)
     fills = {}

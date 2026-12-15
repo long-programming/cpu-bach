@@ -65,12 +65,25 @@ def sketch(previous, n, direction, repeat):
     return grid, chords
 
 
-def top_line(f, previous, n, direction, masks, expected, mask, record):
+def top_line(f, previous, n, direction, masks, expected, mask, record, carry=None):
     """Try up to four models, then use a single trial for each imitation."""
     key, w, rng = previous.home, f.width, f.rng
     grid, chords = sketch(previous, n, direction, bool(expected))
     flags = 7 if expected else (3 if n == 2 else 1)
-    values = list(f.preferences)
+    if carry:
+        # Fixed harmonies and upper pitches from a longer discarded chain
+        # survive. Preserve bass ties wherever there is no residual pitch.
+        for j, chord in enumerate(carry.chords[: n - 1], 1):
+            chords[j] = chord
+        for v in (0, 3):
+            tail = carry.tails[v][: n * f.width - 1]
+            for j, note in enumerate(tail, 1):
+                if note or v == 0:
+                    grid[v][j] = note
+        end = len(carry.chords)
+        if end < n:
+            grid[0][end * f.width + 1 : (end + 1) * f.width] = [-1] * (f.width - 1)
+    values = list(previous.preferences if carry else f.preferences)
     for trial in range(4):
         ids = [-1] * n
         if not flags & 2:
@@ -124,7 +137,8 @@ def top_line(f, previous, n, direction, masks, expected, mask, record):
             break
         _, span, jumps = profile(p.grid[0])
         wide = jumps >= n and span >= 2 * (n + 1)
-        if wide and (n == 2 or p.grid[0][2 * w] not in (grid[0][0], p.grid[0][-1])):
+        # Compare with the incoming note before substituting for a rest.
+        if wide and (n == 2 or p.grid[0][2 * w] not in (previous.grid[0][-1], p.grid[0][-1])):
             break
         values = [(4, 6, 8, 11, 16)[rng.draw(5)] for _ in range(32)]
         if wide:
@@ -174,7 +188,8 @@ def chain(f, h, source, record):
                 previous.grid = [list(r) for r in lines]
             expected = tuple(motions(previous.grid[0], key))
         masks[0] |= 1
-        p = top_line(f, previous, n, direction, masks, expected, mask, record)
+        carry = h.carry if not k else None
+        p = top_line(f, previous, n, direction, masks, expected, mask, record, carry)
         if p is None:
             return None
         blocks.append(p)
@@ -246,7 +261,7 @@ def harmonize(f, h, blocks, record):
     return g, tuple(map(tuple, masks)), filled
 
 
-def develop(f, x, t, h):
+def develop(f, x, t, h, *, late_at=None):
     """Select the next episode, keeping the draws from every abandoned trial."""
     trials = []
 
@@ -274,7 +289,9 @@ def develop(f, x, t, h):
             return Development(part, masks, rows, "chain", tuple(trials), filled)
     from .cycles import compose
 
-    part, masks, filled, name, scores, source, n, carry = compose(f, x, t, h, tried, record)
+    part, masks, filled, name, scores, source, n, carry = compose(
+        f, x, t, h, tried, record, late_at=late_at
+    )
     from .bass import reread_subject
 
     earlier = reread_subject(f, h.opening, source, n, len(scores) * part.span // n)

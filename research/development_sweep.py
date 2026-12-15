@@ -7,36 +7,36 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from hashlib import sha256
 
-from .bass import trio
-from .development import develop
-from .fugue import exchange, subject
-from .performance import start_player
-from .restatement import resume_subject
-from .sequence import modulate
+from .performance import compose_through
 
 
-def generate(seed, *, playback=False, home=None, connection=False, late_at=None, middle=False):
-    f = subject(seed, home)
-    x = exchange(f)
-    t, d = trio(f, x)
-    if playback:
-        flags, choice = start_player(f.rng)
-    q = modulate(f, x, t, d)
-    h = resume_subject(f, x, t, d, q)
-    before = f.rng.state
-    result = develop(f, x, t, h)
-    if connection or middle:
-        from .connection import connect
-
-        episode = result
-        before = f.rng.state
-        result = connect(f, x, t, episode, late_at=late_at)
-    if middle:
-        from .restatement import middle_entry
-
-        previous = episode if result.part is None else result
-        before = f.rng.state
-        result = middle_entry(f, x, t, d, previous)
+def generate(
+    seed,
+    *,
+    playback=False,
+    home=None,
+    connection=False,
+    late_at=None,
+    middle=False,
+    continuation=False,
+    episode_late_at=None,
+):
+    if continuation:
+        stage = "continuation"
+        middle = connection = False
+    elif middle:
+        stage = "middle"
+    elif connection:
+        stage = "connection"
+    else:
+        stage = "development"
+    run = compose_through(
+        seed, home, stage, playback=playback, late_at=late_at, episode_late_at=episode_late_at
+    )
+    f = run.subject
+    result = run.last
+    episode = run.stages["development"]
+    before = run.before
     direct = result.part is None
     p = episode.part if direct else result.part
     start = p.offset + p.span if direct else p.offset
@@ -66,7 +66,7 @@ def generate(seed, *, playback=False, home=None, connection=False, late_at=None,
     elif connection:
         report.update(sources=result.sources)
     if playback:
-        report.update(flags=flags, choice=choice)
+        report.update(flags=run.flags, choice=run.choice)
     return report
 
 
@@ -107,7 +107,12 @@ def main(worker, description):
     parser.add_argument(
         "--middle", action="store_true", help="check the next subject in the middle voice"
     )
+    parser.add_argument(
+        "--continuation", action="store_true", help="check the episode after the middle entry"
+    )
     args = parser.parse_args()
+    if args.continuation:
+        worker = partial(worker, continuation=True)
     if args.middle:
         worker = partial(worker, middle=True)
     if args.connection:

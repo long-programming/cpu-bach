@@ -1,6 +1,6 @@
 """Compare simulated playback positions with the ARM worker and Opera samples.
 
-The two late-path numbers are examples that reproduce the observed result.
+The late-path numbers are examples that reproduce the observed result.
 A frame taken after the search does not identify the precise stopping path.
 """
 
@@ -43,6 +43,33 @@ def check(case):
         raise AssertionError("Unexpected middle entry")
     if fingerprint([row[:-1] for row in entry["opening"]]) != case["middle"]["sha256"]:
         raise AssertionError("Middle entry differs from Opera")
+    if "continuation" in case:
+        point = case["continuation"]
+        after = verify(
+            case["seed"],
+            home=case["home"],
+            playback=True,
+            continuation=True,
+            late_at=late,
+            episode_late_at=point["example_late_at"],
+        )
+        lanes = after["opening"]
+        if (
+            after["start"] != case["middle"]["units"]
+            or after["start"] + after["span"] != point["units"]
+            or after["route"] != point["route"]
+            or fingerprint([r[:-1] for r in lanes]) != point["sha256"]
+            or [r[-1] for r in lanes] != point["boundary"]
+        ):
+            raise AssertionError("Following episode differs from Opera")
+        observation["continuation_scores"] = after["scores"]
+        if point["example_late_at"]:
+            full = verify(
+                case["seed"], home=case["home"], playback=True, continuation=True, late_at=late
+            )
+            if full["opening"] == lanes:
+                raise AssertionError("The second cutoff did not change the episode")
+            observation["full_continuation_scores"] = full["scores"]
     return dict(
         middle_entry_ticks_match=True,
         seed=case["seed"],
