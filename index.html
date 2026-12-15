@@ -60,7 +60,7 @@ li{padding-bottom:6px}.wide{overflow-x:auto}code{font:0.9em monospace;color:#814
 <li><strong>Interpreted</strong> describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.</li>
 <li><strong>Design context</strong> comes from <a href="https://patents.google.com/patent/US5496962A/en">Meier and Briggs, US5496962A</a>. Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See <a href="#s10">historical sources and related work</a>.</li>
 </ul>
-<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">opening model</a> takes just a seed. It matched the first fugue phrase attempt for <strong>all 65,536 seeds</strong>. For <strong>all three lengths</strong>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/short_subject.py">independent subject generator</a> also reproduced the accepted line and the number of attempts for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/review-validation.json">4,096 seeds</a>. The independent reconstruction continues through the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/sequence.py">first modulation</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement.py">return of the subject in the new key</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/development.py">following episode</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/connection.py">connection</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement.py">middle-voice entry</a> and the <a href="#when-the-bass-changes-first">next episode</a>. It matched <a href="https://github.com/long-programming/cpu-bach/blob/main/research/continuation-validation.json">4,096 seeds</a> through that episode. Six performances in Opera helped reveal how playback itself can change the harmony. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
+<p>The <a href="#s7">three recursive searches</a> now run independently in Python. With those three searches replaced inside the original controller, <strong>2,048 of 2,048 comparisons matched</strong> across all 16 selections. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/validation.json">verification results</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/subject.py">opening model</a> takes just a seed. It matched the first fugue phrase attempt for <strong>all 65,536 seeds</strong>. For <strong>all three lengths</strong>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/short_subject.py">independent subject generator</a> also reproduced the accepted line and the number of attempts for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/review-validation.json">4,096 seeds</a>. The independent reconstruction continues through the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/sequence.py">first modulation</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement.py">return of the subject in the new key</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/development.py">following episode</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/connection.py">connection</a>, the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement.py">middle-voice entry</a>, the <a href="#when-the-bass-changes-first">next episode</a> and its <a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence.py">cadence</a>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence-validation.json">offline run</a> and <a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence-playback-validation.json">player startup run</a> each cover 4,096 seeds. Comparing the running game in Opera with both workers revealed how <a href="#can-an-instrument-change-the-notes">the concert instrument</a> and playback itself can change the notes. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. <strong>Studio variations</strong> uses the reconstructed planner and new arrangements.</p>
 <h2 id="s2">1. Locating the program</h2>
 <p>Offsets are hexadecimal, relative to the start of <code>launchme</code> mapped at zero. Words are big-endian. The tested single-track MODE1/2352 image has 2,048 payload bytes beginning 16 bytes into each sector. The first copy of the root directory starts at logical block <code>0x12bfb</code>. <a href="https://github.com/long-programming/cpu-bach/blob/main/research/check.py">check.py</a> reads its block number at label byte 100. A directory record has byte length of file at +16, name at +32, last copy index at +64 and first block at +68. Advance by <code>72 + 4 × last_copy_index</code>. <a href="https://github.com/trapexit/3dt/blob/master/docs/filesystem.md">3dt filesystem notes</a> describe the wider format.</p>
 <div class="wide"><table>
@@ -1428,6 +1428,98 @@ python3 -S -m research.opening 14187 --home 2 --playback --continuation --episod
 </code></pre>
 <p>Five of the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-openings.json">six Opera runs</a> had a frame for this comparison. They agree through units <strong>58, 54, 56, 80 and 62</strong>, using the earlier timing settings for the connection and the new one for 14187. The capture of 14351 stops before unit 82. To compare your own matching frame for 14187, use <code>python3 -S -m research.verify_opera --continuation --episode-late-at 326 path/to/game.state</code>.</p>
 <p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/continuation-validation.json">offline sweep</a> and <a href="https://github.com/long-programming/cpu-bach/blob/main/research/continuation-playback-validation.json">player startup sweep</a> each cover seeds 0–4,095 with the playback clock idle. Both compare the route, trial melodies, random state, rhythms, harmonies and four pitch rows at <code>0xfefc</code>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/development_sweep.py">independent sweep</a> needs only Python. Run it with <code>--continuation --count 4096</code> and add <code>--playback</code> for the second result.</p>
+<h3>Four units in the space of two</h3>
+<p>At <strong>56 seconds</strong> in seed <strong>42</strong>, the upper voice plays F♯, C♯, B, D, C♯, G, E, F♯ and lands on D. The bass comes home to B. Use <code>python3 -S -m research.opening 42 --cadence --midi cadence.mid</code> to hear the arrival.</p>
+<p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence.py">cadence</a> starts with a question at <code>0xff1c</code>. Does the final chord already equal the local tonic? If it does, the composer skips this entire passage. Otherwise it writes the bass first, adds the middle voice and then the upper voice. Each new line can use notes from the ones already written.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Condition</th>
+<th style="text-align:right">Offline</th>
+<th style="text-align:right">Player startup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Skip</td>
+<td>Already on the tonic</td>
+<td style="text-align:right">616</td>
+<td style="text-align:right">693</td>
+</tr>
+<tr>
+<td>Ordinary</td>
+<td>Two units at the current pulse</td>
+<td style="text-align:right">1,205</td>
+<td style="text-align:right">1,145</td>
+</tr>
+<tr>
+<td>Compressed</td>
+<td>Four ticks per unit and bit 3 of the rhythm mask set</td>
+<td style="text-align:right">2,275</td>
+<td style="text-align:right">2,258</td>
+</tr>
+</tbody>
+</table></div>
+<p>On the fast route, <code>0x419c</code> doubles the requested length, changes the rhythm mask and raises the melody search’s direction parameter by nine. The routine at <code>0x4338</code> keeps ticks <strong>0, 2, 4, …, 16</strong> of the four-unit draft. Its chord, key and marking labels follow a different rule. Each pair is written twice to the same slot, leaving the second label in place. In seed 42 the four draft harmonies are F♯ major, G major, C♯ diminished and F♯ seventh, resolving to B minor. The two surviving labels before the resolution are G major and F♯ seventh.</p>
+<p><strong>A failed bass still leaves a chord.</strong> The search remembers the most recent suggested chord and key for each pitch class. When a line fails, the program writes zero in the last note slot. For an unresolved harmony, that zero selects the suggestion for C. It can come from an earlier passage. In seed <strong>1110</strong>, preserving the chord alone still gave the wrong stream state. The chord was C major but its remembered key was G major. This also explains why treating a chord code of zero as empty loses information. The <a href="https://github.com/long-programming/cpu-bach/blob/main/tests/test_cadence.py">tests</a> cover both keys, the short pulse and the compressed draft.</p>
+<p>In seed <strong>1369</strong> with player startup, the notes and random state agreed even when four suggestions were wrong. A rhythm mask of 17 cannot fit into four ticks. The program still evaluates the harmony <em>before</em> rejecting the rhythm. That changes the suggestion for C from C major to F major. The episode ends on the tonic, so the cadence leaves that choice intact.</p>
+<p>Across seeds 0–4,095 in both settings, the four pitch rows, outgoing random state, final chord, key and mark labels, and all twelve chord and key suggestions matched the ARM worker at <code>0xff5c</code>. The rhythm comparison uses the same sentinel for all unplayable masks. Run <code>python3 -S -m research.development_sweep --cadence --count 4096</code> with or without <code>--playback</code> to reproduce the independent digests. They also include the internal trial melodies. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_development.py">ARM verifier</a> checks those trials individually on selected cases.</p>
+<h3 id="can-an-instrument-change-the-notes">Can an instrument change the notes?</h3>
+<p>Listen to the <strong>same seed in E♭ major</strong> twice. Start just before <strong>9½ seconds</strong>. The lower voice takes up the subject. With keyboard scoring there is a moving upper part above it. With Strings, the upper voice holds its arrival and falls silent. The difference is easiest to hear when the sound itself stays the same.</p>
+<pre><code class="language-sh">python3 -S -m research.opening 52127 --home 3 --playback --scoring harpsichord --cadence --midi keyboard.mid
+python3 -S -m research.opening 52127 --home 3 --playback --scoring strings --cadence --midi strings.mid
+</code></pre>
+<p>The <code>--scoring</code> option sets the instrument used <strong>while composing</strong>. Both sketches use the same harpsichord patch. The first pitch difference is in the middle voice at tick <strong>43</strong>. The keyboard version reaches this checkpoint at unit <strong>50</strong>, the Strings version at <strong>58</strong>.</p>
+<p><strong>What Opera revealed.</strong> For this performance the isolated C translation and the independent model agreed with each other but disagreed with Opera. At unit 14 the original game had left the upper slot empty. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_choices.py">concert lottery</a> stores the instrument number at <code>0x5496c</code>. At <code>0xfcc8</code> the composer adds four to the number and tests bit 3. It consults the result again at <code>0x1182c</code> and <code>0x11d08</code>, depending on which voice introduced the subject.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Instrument positions</th>
+<th>Concert choices</th>
+<th>Third entry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–3</td>
+<td>Piano, harpsichord, organ, synthesizer</td>
+<td>Write both accompanying voices</td>
+</tr>
+<tr>
+<td>4–11</td>
+<td>Oboe, flute, recorder, violin, strings, woodwinds, chorus, trumpet</td>
+<td>Omit the upper line</td>
+</tr>
+</tbody>
+</table></div>
+<p>In 52127 the missing variation also changes which rhythm the middle voice follows. The original uses the <strong>subject’s repetition pattern</strong>. Before the player starts, the random stream is at 2,249,686,948 with keyboard scoring and 4,000,616,185 with Strings. The later episodes can now take different routes. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/scoring-validation.json">twelve-instrument test</a> checks the split on four seeds by changing the setting supplied to the ARM worker.</p>
+<p><strong>Three ways to check the same passage.</strong> Opera runs the full game from the owner’s disc. The private translation runs separately, with the player’s random choices enabled and a stop at <code>0xff5c</code>. The independent Python composer starts with the seed, key and instrument. In both <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-cadences.json">captured performances</a>, all four pitch rows agree through unit <strong>58</strong>, including the shared endpoint. At three ticks per unit that gives 700 positions per performance. The two isolated workers also agree on the outgoing stream state. The full game has already drawn more numbers by the sampled frame.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th style="text-align:right">Seed</th>
+<th>Concert setting</th>
+<th style="text-align:right">State at the worker boundary</th>
+<th style="text-align:right">State in the later frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">48595</td>
+<td>D major, organ</td>
+<td style="text-align:right">3,499,788,306</td>
+<td style="text-align:right">3,211,793,515</td>
+</tr>
+<tr>
+<td style="text-align:right">52127</td>
+<td>E♭ major, strings</td>
+<td style="text-align:right">851,158,751</td>
+<td style="text-align:right">3,937,562,234</td>
+</tr>
+</tbody>
+</table></div>
+<p>To repeat the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_audition.py">three-way check</a>, generate the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/decompile.py">local C worker</a> and run <code>python3 -S -m research.verify_audition</code>. It builds a temporary diagnostic copy and compares against the recorded fingerprints. Run <code>python3 -m research.verify_audition --instruments</code> for the original ARM comparison. To compare a matching live frame from your own copy, use <code>python3 -S -m research.verify_opera --cadence path/to/game.state</code>. The frame supplies the scoring choice automatically. The listening examples above need only Python.</p>
 <h3>Which seed is playing?</h3>
 <p>Save a state in RetroArch during a performance and run <code>python3 -S -m research.now_playing path/to/game.state</code>. This <a href="https://github.com/long-programming/cpu-bach/blob/main/research/now_playing.py">read-only tool</a> reads the US program's records from Opera memory. It works locally with raw Opera states and RetroArch states, including RZIP compression. Keep the states private.</p>
 <p>The composer works ahead. The record at <code>0x54890</code> may already describe the next piece. The handoff copies seven words into the player's record at <code>0x548ac</code>. In one snapshot, seed <strong>41979</strong> was playing while the composer held <strong>26209</strong>. The distinction matters even if all you want is the seed. Identifying a piece by ear or from a recording alone remains a different problem.</p>
@@ -1739,6 +1831,16 @@ for each permitted continuation
 <td>All six routes and the complete opening through <code>0xfefc</code> matched. Five more <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_timing.py">frame comparisons</a> include a second timing test in D major.</td>
 </tr>
 <tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_development.py">Cadence</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence-validation.json">Offline</a> and <a href="https://github.com/long-programming/cpu-bach/blob/main/research/cadence-playback-validation.json">player startup</a>, seeds 0–4,095</td>
+<td>Score through <code>0xff5c</code>, local harmonies and outgoing random state.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_audition.py">Instrument comparison</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/scoring-validation.json">Four seeds × twelve settings</a> and <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-cadences.json">two Opera performances</a></td>
+<td>The upper line depends on the instrument. The live examples match through unit 58.</td>
+</tr>
+<tr>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_timing.py">Playback timing</a></td>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-openings.json">Six Opera performances</a></td>
 <td>Four agree with the idle clock. Two require an early stop. The next ARM call accounts for the shared note in all six.</td>
@@ -1807,8 +1909,8 @@ for each permitted continuation
 <p>The combined fingerprint covers a line for each comparison, in ascending seed and menu order. Each line contains the seed, menu number and one grid digest per movement, separated by spaces and terminated by a newline. The script computes the fingerprint only after each comparison succeeds. A failed run cannot produce a successful summary.</p>
 <p>A further experiment with <code>--rebuild-weights</code> also replaced the draws of harmonic preferences and computation of the transition weights. It matched all 16 selections for seeds 0, 42, 93 and 65,535. This test exposed an unexpected dependency. In the seed-0 Allegro, the ARM instruction at <code>0x28840</code> reads a stack word that contains <code>0x4ad94</code>, the return address from a much earlier random draw. The next instructions write it into the rhythm workspace at <code>0x60da0</code>. Replacing those draws without preserving the stack contents changed the score. Reproducing the two call frames restored the original 806 attacks and grid digest. This is an observation in the isolated worker. A console run with different stack contents could behave differently.</p>
 <h3>What remains to be reconstructed</h3>
-<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice and the episode after it. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
-<p>Next, trace the short cadence and the longer return that follows it. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
+<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode and its cadence. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
+<p>Next, trace the longer return that follows the cadence. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
 <h2 id="s10">9. Research and source notes</h2>
 <h3>The 1994 program</h3>
 <p>The primary evidence is the US disc identified in <a href="https://github.com/long-programming/cpu-bach/blob/main/research/algorithm.md">the technical report</a>. Every address in that report is relative to the executable on that pressing. The factory menus were checked against the local image artwork, including the order of choices and the range of the weight indicators. Artwork, code and extracted settings stay on the owner's machine.</p>
