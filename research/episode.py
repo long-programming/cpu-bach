@@ -19,22 +19,42 @@ from .subject import REGISTERS, finish, run_phrase
 from .voicing import Passage
 
 
-def motif(f):
-    """Prefer busy two-unit fragments, breaking ties in favor of later pairs.
+def ranked_fragments(f, length, *lines):
+    """Replay the ranked insertions at 0x364ac in order of examination.
 
-    In the observed opening calls a positive boundary attack attracts a
-    penalty of 64. Count that attack only in the final leap test.
+    A new grade wins a tie. Only an identical fragment at the insertion
+    point with an identical grade is skipped. Revisiting a changed subject
+    can therefore put the same fragment into two places on the list.
     """
+    w = f.width
+    ranked = []
+    for row in lines:
+        # The one-unit scan sees the final pitch from the preceding
+        # two-unit scan. The pair scan measures against zero.
+        anchor = max(0, row[f.span * w]) if length == 1 else 0
+        for j in range(0, f.span, length):
+            a = row[j * w : (j + length) * w + 1]
+            notes = [n for n in a if n > 0]
+            jumps = sum(abs(x - y) > 2 for x, y in zip(notes, notes[1:]))
+            distant = abs(max(0, a[-1]) - anchor) > 7
+            grade = 2 * (sum(n > 0 for n in a[:-1]) + jumps) - 64 * distant
+            at = next((i for i, (score, _) in enumerate(ranked) if score <= grade), len(ranked))
+            if at == len(ranked) or ranked[at] != (grade, j):
+                ranked.insert(at, (grade, j))
+    return [j for _, j in ranked]
 
-    def grade(j):
-        w = f.width
-        a = f.grid[f.voice][j * w : (j + 2) * w + 1]
-        notes = [n for n in a if n > 0]
-        return 2 * (
-            sum(n > 0 for n in a[:-1]) + sum(abs(x - y) > 2 for x, y in zip(notes, notes[1:]))
-        ) - 64 * (a[-1] > 0)
 
-    return max(range(0, f.span, 2), key=lambda i: (grade(i), i))
+def motif(f):
+    """Prefer busy two-unit fragments, breaking ties in favor of later pairs."""
+    return ranked_fragments(f, 2, f.grid[f.voice])[0]
+
+
+def reprise_fragments(f, entry, length):
+    """0x1116c and 0x11184 re-examine the opening only on the ordinary return."""
+    lines = [f.original_line]
+    if not entry.scores:
+        lines.append(entry.opening[f.voice])
+    return ranked_fragments(f, length, *lines)
 
 
 def exchange_context(w, destination, seq, extra, first_step, direction, *, bass_offset=0):

@@ -126,6 +126,8 @@ def adapt(f, source, known=False, inspect=None, *, previous, record=None, ranks=
         if best is None or merit > best:
             best = merit
             winner = part
+    if inspect:
+        inspect("saved", winner)
     winner.minor = decisions[-1].history[3] & 2
     if f.grid[v][0] > 0:
         winner.grid[v][0] = f.grid[v][0]

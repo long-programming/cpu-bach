@@ -283,7 +283,13 @@ def harmonic_search(f, u, *, voicing=False):
 def alternatives(f, u):
     """One unresolved boundary, indexed by the next harmonic unit."""
     p, s = harmonic_search(f, u)
-    for _ in progress(p, s, u, 0, f.chords[0] == f.home if f.expanded else True):
+    established = True
+    if f.expanded:
+        established = f.chords[0] == f.home
+        if f.local_keys:
+            s.keys = list(f.local_keys)
+            established = f.chords[0] == s.keys[0]
+    for _ in progress(p, s, u, 0, established):
         raise AssertionError("Unexpected voicing callback")
     if f.expanded:
         f.search_history = s.best, s.leaves

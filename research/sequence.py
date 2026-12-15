@@ -350,7 +350,16 @@ def support(g, mask, inspect=None):
 
 
 def alternate(
-    f, direction, first, inspect=None, *, fills=None, destination=None, preceding=None, carry=None
+    f,
+    direction,
+    first,
+    inspect=None,
+    *,
+    fills=None,
+    destination=None,
+    preceding=None,
+    carry=None,
+    open_end=False,
 ):
     """Trade phrases until a dominant or tonic in the new key allows a cadence."""
     setup = plan(f.seed, f.home)
@@ -386,7 +395,7 @@ def alternate(
             return blocks, g.home == dst
         ending = relative(g.chords[-1], dst)
         if n >= 2 and g.home == dst and ending in (7, 59, dst & 32):
-            if first.home == dst and preceding is None:
+            if open_end or first.home == dst and preceding is None:
                 return blocks, True
             if ending == dst & 32 and relative(g.chords[-2], dst) & 31 == 7:
                 return blocks, True
@@ -460,7 +469,7 @@ def retry_bass(p, inspect=None):
         density=0,
         bias=0,
         weights=preferences(p.rng, 2, 7),
-        rhythms=[5] * p.span + [1],
+        rhythms=[17 if plan(p.seed, p.home).mask == 25 else 5] * p.span + [1],
         last_mask=0,
         neighbour=0,
         reuse=0,
@@ -471,7 +480,7 @@ def retry_bass(p, inspect=None):
     return q, d[-1].accepted
 
 
-def complete(p, preceding):
+def complete(p, preceding, *, prior_vote=None):
     """Mark the sequence and resolve minor sixths and sevenths across all parts.
 
     The first minor unit can inherit a positive vote when a chord is
@@ -488,7 +497,7 @@ def complete(p, preceding):
             (2,) * 4,
             preceding,
             keys=p.local_keys,
-            prior_vote=p.span,
+            prior_vote=p.span if prior_vote is None else prior_vote,
         )
         p.grid = [list(row) for row in parts]
     return p
@@ -510,7 +519,7 @@ class Modulation:
     carry: Carry | None = None
 
 
-def modulate(f, x, t, d, *, same_key=False, closing=False):
+def modulate(f, x, t, d, *, same_key=False, closing=False, new_key=None):
     """Trade phrases into the new key, or stay there after the return."""
     from .bass import assemble
     from .relay import choose, weave
@@ -521,7 +530,12 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
     def record(g, ok):
         trials.append((g.voice, g.span, g.rng.state, ok, tuple(g.grid[g.voice])))
 
+    cadence_attempt = False
+
     def observe(stage, g, ok):
+        nonlocal cadence_attempt
+        if stage == "post":
+            cadence_attempt = g.goal >= 0
         if stage in ("post", "filled"):
             record(g, ok)
 
@@ -529,6 +543,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
     source = motif(f) if t.source is None else t.source
     model = replace(f, home=d.part.home) if same_key else f
     destination = model.home if same_key else plan(f.seed, f.home).keys[1]
+    if new_key is not None:
+        destination = new_key
     # A restored draft can leave preferences for the first model.
     # Subsequent imitations go back to the ordinary subject weights.
     carry = d.carry if same_key else None
@@ -552,7 +568,8 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
             observe,
             fills=fills,
             destination=destination,
-            preceding=tuple(r[-2] for r in d.opening) if closing else None,
+            preceding=tuple(r[-2] for r in d.opening) if closing or new_key is not None else None,
+            open_end=new_key is not None,
             carry=d.carry if closing else None,
         )
     fallback = not ok
@@ -562,6 +579,7 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
         # Failed imitations discard the new music but keep every draw.
         # An unusable rhythm skips the note search, preserving its scale.
         minor = int(f.rhythms[source] >= 1 << f.width)
+        open_ending = same_key and not (new_key is not None and cadence_attempt)
         draft = choose(
             f,
             x,
@@ -570,15 +588,16 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
             minor,
             observe,
             initial_preferences=first.preferences,
-            same_key=same_key,
+            same_key=open_ending,
             closing=closing,
+            new_key=new_key,
         )
         # Without a fresh voicing the last failed model supplied the weights.
         fill_model = (
             replace(f, preferences=first.preferences) if closing and not draft.readings else f
         )
         p, masks, filled = weave(
-            fill_model, x, d, draft, observe, same_key=same_key and not closing
+            fill_model, x, d, draft, observe, same_key=open_ending and not closing, new_key=new_key
         )
         if closing and not draft.readings:
             # Reusing the old draft also copies its unfinished continuation.
@@ -594,7 +613,7 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
             revisit_fragment(f, source, draft.readings)
     else:
         p, masks = join_pairs(blocks, fills)
-        if same_key and not closing:
+        if same_key and not closing and (new_key is None or p.chords[-1] != destination):
             p.goal = p.target = -1
         p, filled = bass_line(p, plan(f.seed, f.home).mask)
         record(p, filled)

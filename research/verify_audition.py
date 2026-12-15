@@ -43,10 +43,14 @@ def compile_probe(directory, *, stage="cadence"):
             "reprise": ("1127c",),
             "resolution": ("11778", "11c9c"),
             "bass_return": (),
+            "modulation": (),
         }
         for label in exits[stage]:
             anchor = f"L_{label}:"
             hooks[anchor] = anchor + stop
+    if stage == "modulation":
+        anchor = "lr = 0x10000u; routine_43ed8();"
+        hooks[anchor] = anchor + stop
     if stage == "bass_return":
         anchor = "lr = 0xffc0u; fugue_material_11044();"
         hooks[anchor] = anchor + " longjmp(done, 1);"
@@ -139,6 +143,8 @@ def next_attack(case, rows, state, *, stage):
         end = 0x11458 if case["route"] == "direct" else 0x116E0
         if stage == "bass_return":
             end = 0xFFC4
+        if stage == "modulation":
+            end = 0x10000
         advance(0x1127C, end)
         check(rows, state)
         draws = 0
@@ -151,10 +157,10 @@ def next_attack(case, rows, state, *, stage):
 
         m.hook_add(UC_HOOK_CODE, count, begin=0x4AD6C, end=0x4AD6C)
         m.ctl_flush_tb()
-        m.emu_start(end, 0x10000 if end == 0xFFC4 else 0xFFC4, timeout=30_000_000)
+        m.emu_start(end, {0xFFC4: 0x10000, 0x10000: 0x10154}.get(end, 0xFFC4), timeout=30_000_000)
         if draws != case["later_draws"] + 1:
             raise AssertionError("Missing random call")
-        if end == 0xFFC4:
+        if end in (0xFFC4, 0x10000):
             rows = tuple(
                 row[:-1] + (note,) for row, note in zip(rows, case["boundary"], strict=True)
             )
@@ -201,7 +207,7 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
-    if stage in ("response", "resolution", "bass_return"):
+    if stage in ("response", "resolution", "bass_return", "modulation"):
         summary["route"] = run.last.route
     if case is not None:
         for name, value in summary.items():
@@ -216,10 +222,10 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
             from .verify_development import verify
 
             verify(seed, home=home, playback=True, instrument=instrument, resolution=True)
-        elif stage == "bass_return":
+        elif stage in ("bass_return", "modulation"):
             from .verify_development import verify
 
-            verify(seed, home=home, playback=True, instrument=instrument, bass_return=True)
+            verify(seed, home=home, playback=True, instrument=instrument, **{stage: True})
             next_attack(case, rows, state, stage=stage)
             summary.update(
                 worker_boundary=[row[-1] for row in rows],
@@ -298,6 +304,13 @@ def main():
         const="bass_return",
         dest="stage",
         help="compare the bass and the next attack in the strings frame at unit 74",
+    )
+    mode.add_argument(
+        "--modulation",
+        action="store_const",
+        const="modulation",
+        dest="stage",
+        help="check the strings frame after the key change at unit 84",
     )
     args = cli.parse_args()
     if args.instruments:

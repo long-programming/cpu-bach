@@ -125,6 +125,11 @@ def main():
         action="store_true",
         help="include the bass subject in the second exposition",
     )
+    mode.add_argument(
+        "--modulation",
+        action="store_true",
+        help="include the change of key after the second exposition",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,

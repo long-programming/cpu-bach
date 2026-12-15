@@ -27,6 +27,7 @@ def compare(
     response=False,
     resolution=False,
     bass_return=False,
+    modulation=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -52,6 +53,7 @@ def compare(
         response=response,
         resolution=resolution,
         bass_return=bass_return,
+        modulation=modulation,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -92,6 +94,7 @@ def compare(
         or response
         or resolution
         or bass_return
+        or modulation
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -160,6 +163,11 @@ def main():
         action="store_true",
         help="include the bass subject in the second exposition",
     )
+    cli.add_argument(
+        "--modulation",
+        action="store_true",
+        help="include the change of key after the second exposition",
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
         not (
@@ -169,6 +177,7 @@ def main():
             or args.response
             or args.resolution
             or args.bass_return
+            or args.modulation
         )
         or args.episode_late_at < 1
     ):
@@ -186,6 +195,7 @@ def main():
             args.response,
             args.resolution,
             args.bass_return,
+            args.modulation,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -198,6 +208,7 @@ def main():
             or args.response
             or args.resolution
             or args.bass_return
+            or args.modulation
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -214,6 +225,7 @@ def main():
                 response=args.response,
                 resolution=args.resolution,
                 bass_return=args.bass_return,
+                modulation=args.modulation,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

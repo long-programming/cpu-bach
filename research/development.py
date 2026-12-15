@@ -23,6 +23,7 @@ from .sequence import (
     profile,
     retry_bass,
     shifted,
+    triads,
 )
 from .subject import REGISTERS, Phrase, run_phrase, window
 
@@ -38,9 +39,10 @@ class Development:
     scores: tuple = ()
     abandoned: bool = False
     carry: Carry | None = None
+    saved: Phrase | None = None
 
 
-def sketch(previous, n, direction, repeat):
+def sketch(previous, n, direction, repeat, destination=None):
     """Place outer anchors one degree away and leave space for the inner notes."""
     key, w = previous.home, previous.width
     grid = [[0] * (n * w + 1) for _ in range(4)]
@@ -58,17 +60,31 @@ def sketch(previous, n, direction, repeat):
     for v in (0, 3):
         grid[v][-1] = diatonic(grid[v][0], direction, key, minor_mode(end, key, direction))
     if repeat:
+        # Switch on the first common triad. The outer pitches use the
+        # new scale and the mode of the original endpoint chord.
+        if (
+            destination is not None
+            and key != destination
+            and relative(chord, destination) in triads(destination)
+        ):
+            key = destination
+            for v in (0, 3):
+                grid[v][-1] = diatonic(
+                    grid[v][0], direction, key, minor_mode(end, previous.home, direction)
+                )
         for i, c in enumerate(previous.chords):
             moved = shifted(c, key, direction)
             if moved != -1:
                 chords[i] = moved
-    return grid, chords
+    return grid, chords, key
 
 
-def top_line(f, previous, n, direction, masks, expected, mask, record, carry=None):
+def top_line(
+    f, previous, n, direction, masks, expected, mask, record, carry=None, destination=None
+):
     """Try up to four models, then use a single trial for each imitation."""
     key, w, rng = previous.home, f.width, f.rng
-    grid, chords = sketch(previous, n, direction, bool(expected))
+    grid, chords, key = sketch(previous, n, direction, bool(expected), destination)
     flags = 7 if expected else (3 if n == 2 else 1)
     if carry:
         # Fixed harmonies and upper pitches from a longer discarded chain
@@ -154,7 +170,7 @@ def top_line(f, previous, n, direction, masks, expected, mask, record, carry=Non
     return p
 
 
-def chain(f, h, source, record):
+def chain(f, h, source, record, *, destination=None):
     """0x44b18. Shift a model by one scale degree per repetition."""
     rng, key = f.rng, h.part.home
     n = 2 if rng.draw(2) else 4
@@ -165,10 +181,14 @@ def chain(f, h, source, record):
     elif 0 < top < REGISTERS[0] - 5:
         direction = 1
     cycles = 4 if rng.draw(3) and n == 2 else 3
+    if destination is not None and key != destination:
+        # The three preliminary draws are still consumed.
+        n, cycles = 2, 4
     mask = 1 if n == 4 else 15
     previous = h.part
     blocks = []
     for k in range(cycles):
+        key = previous.home
         if k >= 3 and relative(previous.chords[-1], key) in (key & 32, 7):
             break
         masks = f.rhythms[source : source + 2] + [1]
@@ -178,7 +198,7 @@ def chain(f, h, source, record):
             if key & 32:
                 # Reading the previous model again can change its minor inflections.
                 before = blocks[-2] if k > 1 else h.part
-                _, chords = sketch(previous, n, direction, True)
+                _, chords, _ = sketch(previous, n, direction, True, destination)
                 lines = inflect_parts(
                     previous.grid,
                     tuple(previous.chords),
@@ -188,18 +208,19 @@ def chain(f, h, source, record):
                     tuple(row[-2] for row in before.grid),
                     tuple(chords[1:]),
                     keys=previous.local_keys,
+                    skip_first=range(4) if before.home != key else (),
                 )
                 previous.grid = [list(r) for r in lines]
             expected = tuple(motions(previous.grid[0], key))
         masks[0] |= 1
         carry = h.carry if not k else None
-        p = top_line(f, previous, n, direction, masks, expected, mask, record, carry)
+        p = top_line(f, previous, n, direction, masks, expected, mask, record, carry, destination)
         if p is None:
             return None
         blocks.append(p)
         mask = p.harmonic_mask
         previous = p
-    return blocks
+    return blocks if destination is None or blocks[-1].home == destination else None
 
 
 def harmonize(f, h, blocks, record):
@@ -211,7 +232,7 @@ def harmonize(f, h, blocks, record):
     n, w = blocks[0].span, f.width
     length = n * len(blocks)
     grid = [join(lambda p: p.grid[v]) for v in range(4)]
-    key = h.part.home
+    key = blocks[-1].home
     g = replace(
         f,
         home=key,
@@ -219,7 +240,7 @@ def harmonize(f, h, blocks, record):
         offset=blocks[0].offset,
         grid=grid,
         chords=join(lambda p: p.chords),
-        local_keys=(key,) * (length + 1),
+        local_keys=tuple(join(lambda p: p.local_keys)),
         marks=join(lambda p: p.marks),
         indices=list(range(n)) * len(blocks),
     )
@@ -230,7 +251,7 @@ def harmonize(f, h, blocks, record):
         if v == 1:
             g.grid[v][1:w] = [0] * (w - 1)
             if g.grid[v][0] <= 0:
-                g.grid[v][0] = close_tone(1, key)
+                g.grid[v][0] = close_tone(1, h.part.home)
         g = replace(
             g,
             voice=v,
@@ -260,12 +281,14 @@ def harmonize(f, h, blocks, record):
             record(g, ok)
         masks[v] = g.rhythms
         filled &= ok
-    complete(g, tuple(r[-2] for r in h.part.grid))
+    complete(g, tuple(r[-2] for r in h.part.grid), prior_vote=0)
+    if g.chords[-1] == key:
+        g.marks[-1] |= 32
     g.marks[0] |= 3
     return g, tuple(map(tuple, masks)), filled
 
 
-def develop(f, x, t, h, *, late_at=None):
+def develop(f, x, t, h, *, late_at=None, destination=None):
     """Select the next episode, keeping the draws from every abandoned trial."""
     trials = []
 
@@ -273,7 +296,7 @@ def develop(f, x, t, h, *, late_at=None):
         trials.append((g.voice, g.span, g.rng.state, ok, tuple(g.grid[g.voice])))
 
     if not f.rng.draw(2):
-        q = modulate(f, x, t, h, same_key=True)
+        q = modulate(f, x, t, h, same_key=True, new_key=destination)
         route = "relay" if q.fallback else "exchange"
         return Development(q.part, q.masks, q.opening, route, q.trials, q.filled, carry=q.carry)
     tried = []
@@ -284,7 +307,7 @@ def develop(f, x, t, h, *, late_at=None):
 
     if f.rng.draw(3):
         source = t.source if t.source is not None else motif(f)
-        blocks = chain(f, h, source, remember)
+        blocks = chain(f, h, source, remember, destination=destination)
         if blocks:
             part, masks, filled = harmonize(f, h, blocks, record)
             rows = tuple(
@@ -294,7 +317,7 @@ def develop(f, x, t, h, *, late_at=None):
     from .cycles import compose
 
     part, masks, filled, name, scores, source, n, carry = compose(
-        f, x, t, h, tried, record, late_at=late_at
+        f, x, t, h, tried, record, late_at=late_at, destination=destination
     )
     from .bass import reread_subject
 

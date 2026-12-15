@@ -32,7 +32,9 @@ def subject_outline(f, x, t, rows, src):
     return outline(line, cs[src:], w, ks[src + 7], 8)
 
 
-def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None):
+def rank(
+    f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None, origin=None
+):
     """Fit the same two-unit outline three times across a modulation."""
     w = f.width
     seq, extra, opening = subject_outline(f, x, t, rows, src)
@@ -66,7 +68,8 @@ def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closin
         preserve=False,
         ascending=False,
     )
-    origin = destination if same_key else f.home
+    if origin is None:
+        origin = destination if same_key else f.home
     g = replace(
         f,
         home=destination,
@@ -85,11 +88,21 @@ def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closin
 
 
 def choose(
-    f, x, t, d, minor, inspect=None, *, initial_preferences=None, same_key=False, closing=False
+    f,
+    x,
+    t,
+    d,
+    minor,
+    inspect=None,
+    *,
+    initial_preferences=None,
+    same_key=False,
+    closing=False,
+    new_key=None,
 ):
     """Rank variations by how many strict imitations survive, then by score."""
-    rows = d.opening if same_key else assemble(f, x, t, d)
-    destination = plan(f.seed, f.home).keys[1]
+    rows = d.opening if same_key or new_key is not None else assemble(f, x, t, d)
+    destination = plan(f.seed, f.home).keys[1] if new_key is None else new_key
     src = motif(f) if t.source is None else t.source
     sign = f.rng.draw(2) * 2 - 1
     f.rng.draw(2)
@@ -104,6 +117,7 @@ def choose(
         minor,
         same_key=same_key,
         closing=d if closing else None,
+        origin=d.part.home if new_key is not None else None,
     )
     if not paths and closing and d.carry:
         from copy import deepcopy
@@ -114,7 +128,9 @@ def choose(
         index = x.link.indices[0]
     if x.link and not same_key:
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
-    previous = d.part if same_key or not f.voice else d.variation
+    if new_key is not None:
+        index = d.part.indices[f.span] if len(d.part.indices) > f.span else -1
+    previous = d.part if same_key or new_key is not None or not f.voice else d.variation
     drafts = [
         trade(
             f,
@@ -124,7 +140,7 @@ def choose(
             opening,
             (0, 1, 0),
             rows,
-            d.masks[0][-2] if same_key else previous.rhythms[-2],
+            d.masks[0][-2] if same_key or new_key is not None else previous.rhythms[-2],
             d.part.marks[-1],
             first_index=index,
             destination=destination,
@@ -151,6 +167,8 @@ def weave(
     following=(),
     bass_only=False,
     returning=False,
+    restored=False,
+    new_key=None,
 ):
     """Complete the counterpoint, then write the bass.
 
@@ -166,11 +184,12 @@ def weave(
     from .subject import run_phrase
 
     setup = plan(f.seed, f.home)
-    dest = setup.keys[1]
+    dest = setup.keys[1] if new_key is None else new_key
     grid = draft.grid
     path = draft.path
     w = f.width
-    keys = path.labels
+    keys = tuple(dest if k < 0 else k for k in path.labels)
+    incomplete = -1 in path.chords
     marks = draft.marks
     span = len(keys) - 1
     rhythm = draft.rhythms + [[0] * (span + 1), [1] + [0] * span]
@@ -231,7 +250,7 @@ def weave(
             texture = Texture(chords, tuple(initial_keys[: n + 1]), (48, 40, 24), 11, minor)
             if inspect:
                 inspect("arrange", texture, voices)
-            placed = arrange(texture, voices)
+            placed = not incomplete and arrange(texture, voices)
             if placed:
                 for j, pitch in enumerate(voices[min(v, 2)]):
                     if pitch > 0 and grid[v][lo + j * w] <= 0:
@@ -263,14 +282,25 @@ def weave(
             last_mask=(1 << w) if length is not None else 0,
             moves=dict.fromkeys(range(n * w + 1), 0),
             recenter=True,
-            include_start=bool(u and not grid[v][lo - 1]),
+            include_start=not grid[v][lo - 1]
+            if u
+            else new_key is not None and not d.opening[v][-2],
             contour_weight=32 if length is not None else 8,
             restricted=2,
             density=6,
             bias=4,
         )
+        if incomplete:
+            h.offset = d.part.offset + d.part.span
+            h.constrain_harmony = h.expanded = True
         if bass:
-            h.options = 2
+            h.options = 3 if restored and not incomplete else 2
+            if incomplete:
+                h.grid[v][1:] = [0] * hi
+            if restored and h.grid[v][0] <= 0:
+                from .sequence import close_tone
+
+                h.grid[v][0] = close_tone(v, h.chords[0])
             h.restricted = 14
             h.density = h.bias = 0
             h.rhythms = [17 if setup.mask == 25 else 5] * n + [1]
@@ -285,6 +315,13 @@ def weave(
 
                 h.grid[v][0] = close_tone(v, h.chords[0])
             h, ok = fill_line(h, setup.mask)
+        if incomplete and not ok:
+            j = h.chords.index(-1)
+            h.chords[j] = h.projection.chords[0]
+            local = list(h.local_keys)
+            local[j] = h.projection.keys[0]
+            keys = h.local_keys = tuple(local)
+            path = replace(path, chords=tuple(h.chords))
         if inspect:
             inspect("filled", h, ok)
         if v == 0 and length is None or length and u + n < span:
@@ -298,7 +335,7 @@ def weave(
                 grid[v][i] = -1
         marks[u : u + n + 1] = h.marks
         rhythm[v][u : u + n + 1] = h.rhythms
-    grid[0] = grid[0][: span * w + 1]
+    grid = [row[: span * w + 1] for row in grid]
     for i, row in enumerate(grid):
         if d.part.grid[i][-1] > 0:
             row[0] = d.part.grid[i][-1]
@@ -317,7 +354,7 @@ def weave(
                     (2,) * 4,
                     tuple(z[-2] for z in d.part.grid),
                     keys=keys,
-                    prior_vote=span,
+                    prior_vote=span if new_key is None or length is None else 0,
                     following_chords=following,
                 )
             ]

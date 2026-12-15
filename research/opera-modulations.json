@@ -1,0 +1,22 @@
+[
+  {
+    "seed": 52127,
+    "home": 3,
+    "instrument": 8,
+    "scoring": "Strings",
+    "width": 3,
+    "units": 84,
+    "sha256": "bcf44f8cc130633121c6d1bfc6de2e7af7c4b3289a35698fe37305cee3045e1a",
+    "player_flags": "0101001110110110",
+    "choice": 1,
+    "frame_state": 3475079360,
+    "route": "exchange",
+    "boundary": [
+      39,
+      36,
+      0,
+      24
+    ],
+    "later_draws": 8
+  }
+]

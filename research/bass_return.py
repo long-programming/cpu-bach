@@ -136,6 +136,19 @@ def bass_return(f, x, t, entry, answer, resolution, *, omit_upper=False):
     trials = []
     ranks = []
 
+    saved = None
+
+    def remember(stage, part):
+        nonlocal saved
+        if stage == "saved":
+            # Preserve the winning variation before the minor-key pass.
+            saved = replace(
+                part,
+                grid=[row.copy() for row in part.grid],
+                marks=part.marks.copy(),
+                rhythms=part.rhythms.copy(),
+            )
+
     def record(stage, part, ok):
         trials.append((part.voice, part.span, part.rng.state, ok, tuple(part.grid[part.voice])))
 
@@ -145,9 +158,23 @@ def bass_return(f, x, t, entry, answer, resolution, *, omit_upper=False):
         variation = replace(initial, rhythms=silent)
     else:
         theme, earlier = countertheme(f, entry, answer, resolution)
-        initial.indices = theme.indices
+        # The variation also copies the index at the shared boundary.
+        # A later failed sequence can expose that untouched byte.
+        if not v:
+            next_index = resolution.part.indices[0]
+        elif answer.route == "direct":
+            next_index = answer.part.indices[0]
+        else:
+            next_index = answer.part.indices[n]
+        initial.indices = list(theme.indices) + [next_index]
         previous = replace(resolution.part, rhythms=resolution.masks[1 - v])
-        variation, _ = adapt(initial, theme, True, previous=previous, record=record, ranks=ranks)
+        variation, _ = adapt(
+            initial, theme, True, remember, previous=previous, record=record, ranks=ranks
+        )
+    # The variation is saved before the third line is filled in.
+    # It can be read back if no later voicing wins the next search.
+    if saved is None:
+        saved = variation
     if omit_upper and not v:
         part = replace(variation, voice=0, rhythms=silent)
         filled = True
@@ -175,4 +202,5 @@ def bass_return(f, x, t, entry, answer, resolution, *, omit_upper=False):
         tuple(trials),
         filled,
         ranks[0] if ranks else (),
+        saved=saved,
     )

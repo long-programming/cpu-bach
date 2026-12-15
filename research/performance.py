@@ -1,6 +1,6 @@
 """Model the musical effect of starting the US player. No emulator required."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 
 from .bass import trio
@@ -33,6 +33,7 @@ STAGES = (
     "response",
     "resolution",
     "bass_return",
+    "modulation",
 )
 
 
@@ -90,7 +91,14 @@ def passages(f, x, t, d, late_at, episode_late_at):
     yield resolution
     from .bass_return import bass_return
 
-    yield bass_return(f, x, t, second, answer, resolution, omit_upper=d.omit_upper)
+    low = bass_return(f, x, t, second, answer, resolution, omit_upper=d.omit_upper)
+    yield low
+    from partita.planner import plan
+
+    from .episode import reprise_fragments
+
+    t = replace(t, source=reprise_fragments(f, second, 2)[0])
+    yield develop(f, x, t, low, destination=plan(f.seed, f.home).keys[2])
 
 
 def compose_through(
@@ -130,6 +138,7 @@ def opening(
     response=False,
     resolution=False,
     bass_return=False,
+    modulation=False,
     instrument=None,
     episode_late_at=None,
 ):
@@ -146,6 +155,7 @@ def opening(
             response,
             resolution,
             bass_return,
+            modulation,
         ),
         STAGES[2:],
         strict=True,

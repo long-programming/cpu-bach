@@ -3,14 +3,43 @@
 from copy import deepcopy
 from dataclasses import replace
 
-from .episode import Carry, motif, trade
+from .episode import Carry, Draft, motif, ranked_fragments, trade
 from .imitation import Path, fit_paths
 from .patterned import outline
-from .progression import absolute, preferences
+from .progression import absolute, preferences, relative
 from .relay import weave
 from .subject import REGISTERS
 from .voicing import Best, Passage
 from .voicing import search as voice
+
+
+def modulation(rng, origin, key):
+    """Try the remaining progressions in order when the first chord permits.
+
+    The previous tonic might lie partway along a familiar progression.
+    Join it there. If neither prescribed pattern fits, search for chords.
+    A rejected pattern restores the notes but leaves preferences in place.
+    """
+    choice = rng.draw(3)
+    first = relative(origin, key)
+
+    def expand(tail):
+        return tuple(absolute(c, key) for c in tail for _ in range(2)) + (key,)
+
+    if choice == 1:
+        # Approach ii and V through their dominants in major. In
+        # minor, descend from III by fifths into the final dominant.
+        if first == 3:
+            return "fifths", 2, expand((3, 8, 50, 7)), 1, False
+        if first in (41, 34):
+            steps = (41, 73, 34, 66, 7, 123)
+            return "fifths", 2, expand(steps[steps.index(first) :]), 1, False
+    if choice:
+        if first == 7:
+            return "dominants", 2, expand((7, 71)), 1, choice == 1
+        if first == 3:
+            return "dominants", 2, expand((3, 64, 37, 66, 7, 71)), 1, False
+    return "free", 2, (), 1 if rng.draw(3) else -1, bool(choice)
 
 
 def route(rng, key):
@@ -47,27 +76,13 @@ def route(rng, key):
 
 
 def singles(f):
-    """Rank one-unit motifs, using the same tie break as the pair search.
-
-    The range test at 0x364ac compares the boundary with the pitch left
-    by the preceding two-unit scan, the final subject pitch.
-    """
-    w = f.width
-    row = f.original_line or f.grid[f.voice]
-
-    def grade(j):
-        a = row[j * w : (j + 1) * w + 1]
-        notes = [n for n in a if n > 0]
-        jumps = sum(abs(x - y) > 2 for x, y in zip(notes, notes[1:]))
-        distant = abs(max(0, a[-1]) - max(0, row[-1])) > 7
-        return 2 * (sum(n > 0 for n in a[:-1]) + jumps) - 64 * distant
-
-    return sorted(range(f.span), key=lambda j: (grade(j), j), reverse=True)
+    """Rank one-unit fragments of the original subject."""
+    return ranked_fragments(f, 1, f.original_line or f.grid[f.voice])
 
 
-def context(f, h, source, n, chords, sign, minor):
+def context(f, h, source, n, chords, sign, minor, destination=None):
     """Place a repeated melodic outline over the planned harmonic rhythm."""
-    w, key = f.width, h.part.home
+    w, key = f.width, h.part.home if destination is None else destination
     span = len(chords) - 1 if chords else 6
     order = tuple(k % 2 if chords else 0 for k in range(span // n))
     seq, extra, opening = outline(h.opening[f.voice][source * w :], f.chords[source:], w, f.home, n)
@@ -119,8 +134,10 @@ def context(f, h, source, n, chords, sign, minor):
     return passage, order
 
 
-def rank(f, p, grid, fixed, late_at=None):
+def rank(f, p, grid, fixed, late_at=None, *, origin=None):
     """With a prescribed progression only the placement of notes is open."""
+    if origin is None:
+        origin = p.key
     if not p.preserve:
         g = replace(
             f,
@@ -130,20 +147,55 @@ def rank(f, p, grid, fixed, late_at=None):
             goal=-1,
             grid=fixed,
             constrain_harmony=True,
-            chords=[p.key] + [-1] * 6,
+            chords=[origin] + [-1] * 6,
         )
-        return fit_paths(g, p, grid, p.key, late_at=late_at)
+        return fit_paths(g, p, grid, origin, late_at=late_at)
     best = Best()
     voice(p, grid, 0, best)
     return [Path(best.scores[i], p.chords, p.keys, best.saved[i][:2]) for i in sorted(best.saved)]
 
 
-def compose(f, x, t, h, abandoned, record, *, late_at=None):
+def recover(h):
+    """When all three slots are empty, retrieve the previous unfinished bass entry."""
+    g = h.saved
+    w, n = g.width, g.span
+    marks = g.marks[: min(7, n)] + [0] * (7 - n)
+    indices = list(g.indices[:6]) + [-1] * (6 - len(g.indices))
+    rows = []
+    for row in g.grid:
+        data = row[: 7 * w]
+        if n < 6:
+            data.extend([-1 if row[-1] > 0 else 0] * (w - 1))
+            data.extend([0] * (w + 1))
+        rows.append(data)
+    chords = tuple(g.chords[:7]) + (-1,) * (6 - n)
+    keys = (g.home,) * min(n + 1, 7) + (-1,) * (6 - n)
+    rhythm = [[], []]
+    rhythm[g.voice] = g.rhythms[:7] + [0] * (6 - n)
+    rhythm[1 - g.voice] = [int(rows[1 - g.voice][0] > 0)] + [0] * 6
+    path = Path(0, chords, keys[1:] + (keys[-1],), ())
+    return Draft(path, 0, rows, marks, rhythm, indices, 0)
+
+
+def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None):
     """0x225b0. Fit three voicings and prefer the fewest relaxed imitations."""
-    name, n, chords, sign = route(f.rng, h.part.home)
+    cleared = False
+    if destination is None:
+        name, n, chords, sign = route(f.rng, h.part.home)
+    else:
+        name, n, chords, sign, cleared = modulation(f.rng, h.part.home, destination)
     w = f.width
     source = singles(f)[0] if n == 1 else t.source if t.source is not None else motif(f)
-    p, order = context(f, h, source, n, chords, sign, 0 if abandoned else h.part.minor)
+    p, order = context(
+        f,
+        h,
+        source,
+        n,
+        chords,
+        sign,
+        0 if abandoned or destination is not None else h.part.minor,
+        destination,
+    )
     span = n * len(order)
     mark = 32 if name == "dominants" else 35
     pattern = [i % 4 for i in range(span)] if chords else [0] + [-1] * (span - 1)
@@ -157,7 +209,7 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None):
     marks = [mark] + [0] * extent
     harmonies = [-1] * (extent + 1)
     top_rhythms = [0] * (extent + 1)
-    for g in abandoned:
+    for g in [] if cleared else abandoned:
         u = g.offset - start
         for target, row in zip(fixed, g.grid, strict=True):
             target[u * w : u * w + len(row)] = row
@@ -181,7 +233,7 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None):
     elif not chords:
         grid[0][0] = fixed[0][0]
     attack = grid[0][0]
-    paths = rank(f, p, grid, fixed, late_at)
+    paths = rank(f, p, grid, fixed, late_at, origin=h.part.home)
 
     def observe(stage, g, ok):
         if stage in ("post", "filled"):
@@ -208,12 +260,12 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None):
             initial_preferences=abandoned[-1].preferences if abandoned and not drafts else None,
         )
         drafts.append(draft)
-    winner = max(drafts, key=lambda d: d.merit)
+    winner = max(drafts, key=lambda d: d.merit) if drafts else recover(h)
     # A rejected chain may extend beyond this passage. The next
     # search sees these notes and can restore the winning draft as
     # it stood before the counterpoint and bass were filled.
     carry = None
-    if abandoned and span < extent:
+    if drafts and abandoned and span < extent:
         future = tuple(tuple(row[span * w + 1 :]) for row in fixed)
         if any(any(r) for r in future):
             carry = Carry(
@@ -235,6 +287,8 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None):
         winner,
         observe,
         length=n if chords else 0,
+        new_key=destination,
+        restored=not drafts,
         extra=extra,
         following=tuple(harmonies[span + 1 :]),
     )

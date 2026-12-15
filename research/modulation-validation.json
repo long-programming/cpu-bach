@@ -1,0 +1,16 @@
+{
+  "abandoned": 224,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 4275,
+  "routes": {
+    "chain": 1087,
+    "dominants": 76,
+    "exchange": 2008,
+    "fifths": 128,
+    "free": 741,
+    "relay": 56
+  },
+  "searches": 39595,
+  "sha256": "1e9f63dab9b186e4d24246521cc5fbc9a5bdd81a920ac017840453a3a9bcab39"
+}
