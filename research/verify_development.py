@@ -21,17 +21,31 @@ ROUTES = {
 }
 
 
-def verify(seed, *, playback=False, home=None, connection=False, late_at=None, observation=None):
-    if late_at is not None and not (connection and playback):
+def verify(
+    seed,
+    *,
+    playback=False,
+    home=None,
+    connection=False,
+    late_at=None,
+    observation=None,
+    middle=False,
+):
+    if late_at is not None and not ((connection or middle) and playback):
         raise ValueError("Use the timed comparison with the connection and player startup")
-    if observation is not None and not connection:
+    if observation is not None and (not connection or middle):
         raise ValueError("Observe the player only during a connection")
-    result = generate(seed, playback=playback, home=home, connection=connection, late_at=late_at)
+    result = generate(
+        seed, playback=playback, home=home, connection=connection, late_at=late_at, middle=middle
+    )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
+    if middle:
+        begin, end = 0xFEAC, 0xFED8
     sources = []
     m = machine(image(), seed, 2)
     w, start, n = result["width"], result["start"], result["span"]
     active = False
+    clock_window = False
     routes = []
     scores = ()
     done = False
@@ -67,6 +81,14 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
                 return
             scores = tuple(v for v in read(0x541D0, 3) if v != -9999)
         elif pc == 0x27688:
+            if middle:
+                check(
+                    "transferred",
+                    (
+                        read(0x6010C + start * 4, n + 1),
+                        signed(GRID + STRIDE + start * w, n * w + 1),
+                    ),
+                )
             voice = m.reg_read(UC_ARM_REG_R2)
             unit = m.reg_read(UC_ARM_REG_R3)
         elif pc == 0x28E98:
@@ -86,7 +108,9 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if connection:
+            if middle:
+                check("route", str(read(0x52E28)[0]))
+            elif connection:
                 check("sources", tuple(sources))
                 check("route", routes[-1] if routes else "alternating" if sources else "direct")
                 check("abandoned", "relay" in routes)
@@ -135,9 +159,15 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
     def set_cursor(m, pc, *_):
         # Supply the player position only during the original controller's
         # test. Do not change the program, scores or the stop flag.
-        if not active or routes:
+        nonlocal clock_window
+        if pc in (0xFE48, 0xFEAC, 0xE114):
+            clock_window = pc == 0xFE48
+            return
+        if not clock_window:
             return
         from .connection import player_late
+
+        origin = read(0x541E0)[0]
 
         count = read(0x531B8)[0]
         long_lead = bool(read(0x540E4)[0])
@@ -145,13 +175,13 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
             if late_at is None:
                 return
             lead = 20 if long_lead else 12
-            cursor = (start - lead) * w + int(count >= late_at)
+            cursor = (origin - lead) * w + int(count >= late_at)
         else:
             tick = read(0x57314)[0]
             expected = (
                 count >= 8
                 and read(0x541D0)[0] > -9999
-                and player_late(tick, start, w, long_lead=long_lead)
+                and player_late(tick, origin, w, long_lead=long_lead)
             )
             if bool(read(0x531BC)[0]) != expected:
                 raise AssertionError(("stop flag", count, tick, expected))
@@ -163,7 +193,7 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
         m.mem_write(0x57314, struct.pack(">i", cursor))
 
     if late_at is not None or observation is not None:
-        for pc in (0x23470, 0x234F0):
+        for pc in (0xFE48, 0xE114, 0xFEAC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
     for pc in (begin, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, end):
@@ -180,9 +210,9 @@ def verify(seed, *, playback=False, home=None, connection=False, late_at=None, o
     return result
 
 
-def attempt(seed, *, playback=False, connection=False):
+def attempt(seed, *, playback=False, connection=False, middle=False):
     try:
-        return verify(seed, playback=playback, connection=connection)
+        return verify(seed, playback=playback, connection=connection, middle=middle)
     except Exception as exc:
         return seed, repr(exc)
 

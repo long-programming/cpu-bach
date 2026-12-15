@@ -19,7 +19,16 @@ def start_player(rng):
     return flags, rng.draw(3)
 
 
-def opening(seed, home=None, *, playback=True, development=False, connection=False, late_at=None):
+def opening(
+    seed,
+    home=None,
+    *,
+    playback=True,
+    development=False,
+    connection=False,
+    late_at=None,
+    middle=False,
+):
     """Follow a stand-alone type 7 fugue through the return or the following episode."""
     f = subject(seed, home)
     x = exchange(f)
@@ -28,14 +37,19 @@ def opening(seed, home=None, *, playback=True, development=False, connection=Fal
         start_player(f.rng)
     q = modulate(f, x, t, d)
     h = resume_subject(f, x, t, d, q)
-    if development or connection:
+    if development or connection or middle:
         from .development import develop
 
         episode = develop(f, x, t, h)
-        if connection:
+        if connection or middle:
             from .connection import connect
 
-            return connect(f, x, t, episode, late_at=late_at)
+            link = connect(f, x, t, episode, late_at=late_at)
+            if middle:
+                from .restatement import middle_entry
+
+                return middle_entry(f, x, t, d, episode if link.part is None else link)
+            return link
         return episode
     return h
 

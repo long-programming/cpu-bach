@@ -94,6 +94,11 @@ def main():
     mode.add_argument(
         "--connection", action="store_true", help="resolve the episode before the next tonic entry"
     )
+    mode.add_argument(
+        "--middle",
+        action="store_true",
+        help="include the subject in the middle voice and the new bass",
+    )
     cli.add_argument(
         "--late-at",
         type=int,
@@ -104,24 +109,29 @@ def main():
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development or --connection",
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection or --middle",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence, --restatement, --development or --connection",
+        help="include the original player's startup draws for --sequence, --restatement, --development, --connection or --middle",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.late_at is not None and (not args.connection or not args.playback or args.late_at < 1):
-        cli.error("--late-at needs a positive number, --connection and --playback")
-    through_return = args.restatement or args.development or args.connection
+    through_connection = args.connection or args.middle
+    if args.late_at is not None and (
+        not through_connection or not args.playback or args.late_at < 1
+    ):
+        cli.error(
+            "--late-at needs --playback, a positive number and either --connection or --middle"
+        )
+    through_return = args.restatement or args.development or through_connection
     through_sequence = args.sequence or through_return
     if (args.playback or args.home is not None) and not through_sequence:
         cli.error(
-            "Use --sequence, --restatement, --development or --connection with --home or --playback"
+            "Use --sequence, --restatement, --development, --connection or --middle with --home or --playback"
         )
     if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
         cli.error("Use 0–11 for major or 32–43 for minor")
@@ -153,7 +163,7 @@ def main():
                     lines = result.opening
                     filled = filled and result.filled
                     print(f"Subject returns in the upper part at unit {result.part.offset}")
-                    if args.development or args.connection:
+                    if args.development or through_connection:
                         from .development import develop
 
                         episode = develop(f, x, t, result)
@@ -162,7 +172,7 @@ def main():
                         print(
                             f"Development at unit {episode.part.offset} via {episode.route}, through unit {episode.part.offset + episode.part.span}"
                         )
-                        if args.connection:
+                        if through_connection:
                             from .connection import connect
 
                             link = connect(f, x, t, episode, late_at=args.late_at)
@@ -174,6 +184,16 @@ def main():
                             if args.late_at and link.route != "alternating":
                                 print(
                                     "No alternating connection here. The playback cutoff had no effect."
+                                )
+                            if args.middle:
+                                from .restatement import middle_entry
+
+                                previous = episode if link.part is None else link
+                                entry = middle_entry(f, x, t, d, previous)
+                                lines = entry.opening
+                                filled = filled and entry.filled
+                                print(
+                                    f"Middle entry at unit {entry.part.offset}, through unit {entry.part.offset + f.span}"
                                 )
             else:
                 lines = assemble(f, x, t, d)

@@ -30,6 +30,16 @@
         21
       ],
       "example_late_at": null
+    },
+    "middle": {
+      "units": 70,
+      "sha256": "9c43740ddca88d2eb49953522fc984bdbb458ec1b82b297943c0d62f92ee39a9",
+      "boundary": [
+        45,
+        33,
+        0,
+        29
+      ]
     }
   },
   {
@@ -63,6 +73,16 @@
         21
       ],
       "example_late_at": 35
+    },
+    "middle": {
+      "units": 50,
+      "sha256": "875b4b63dde60dfd80910956648019d36eee55502c9655e6ac7a3f5eb7cbd04a",
+      "boundary": [
+        0,
+        48,
+        0,
+        21
+      ]
     }
   },
   {
@@ -96,6 +116,16 @@
         25
       ],
       "example_late_at": 8
+    },
+    "middle": {
+      "units": 46,
+      "sha256": "c67616c051543f4347b05dd4d3e2f4189b5602e9d6673fc348933ac6dd7cd954",
+      "boundary": [
+        0,
+        41,
+        0,
+        25
+      ]
     }
   },
   {
@@ -129,6 +159,16 @@
         23
       ],
       "example_late_at": null
+    },
+    "middle": {
+      "units": 48,
+      "sha256": "9bc66f96fe1f9eebd335405248c0551cd2f102b09bf99dea2855efa8ed60ba4e",
+      "boundary": [
+        47,
+        50,
+        0,
+        23
+      ]
     }
   },
   {
@@ -162,6 +202,16 @@
         17
       ],
       "example_late_at": null
+    },
+    "middle": {
+      "units": 74,
+      "sha256": "331dcd0654f80cc7ea559fe9faaece628264d15b82b9bf34fe2be40291835a12",
+      "boundary": [
+        50,
+        41,
+        0,
+        26
+      ]
     }
   },
   {
@@ -195,6 +245,16 @@
         19
       ],
       "example_late_at": null
+    },
+    "middle": {
+      "units": 56,
+      "sha256": "ab7d2ee6840fde6ae7a7697fd78348614b5c93ce02fc23a4d48cfeec82a5a44f",
+      "boundary": [
+        50,
+        43,
+        0,
+        23
+      ]
     }
   }
 ]

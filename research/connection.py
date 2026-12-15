@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from .bass import revisit
 from .cycles import singles
-from .episode import trade
+from .episode import Carry, trade
 from .imitation import fit_paths
 from .patterned import outline
 from .progression import preferences
@@ -27,6 +27,7 @@ class Connection:
     scores: tuple = ()
     sources: tuple = ()
     filled: bool = True
+    carry: Carry | None = None
 
 
 def constraints(episode):
@@ -127,7 +128,9 @@ def connect(f, x, t, episode, *, late_at=None):
     if not f.rng.draw(3):
         q = modulate(f, x, t, episode, closing=True)
         route = "relay" if q.fallback else "exchange"
-        return Connection(q.part, q.opening, q.masks, route, q.trials, filled=q.filled)
+        return Connection(
+            q.part, q.opening, q.masks, route, q.trials, filled=q.filled, carry=q.carry
+        )
 
     sign = f.rng.draw(2) * 2 - 1
     ranked = singles(f)
@@ -193,4 +196,5 @@ def connect(f, x, t, episode, *, late_at=None):
         tuple(path.score for path in choices),
         sources,
         filled,
+        None if drafts else episode.carry,
     )

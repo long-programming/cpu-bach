@@ -35,7 +35,16 @@ def check(case):
         observation["unlimited_paths"] = unlimited["paths"]
         if full["opening"] == rows:
             raise AssertionError("The playback condition did not distinguish these scores")
+    entry = verify(case["seed"], home=case["home"], playback=True, middle=True, late_at=late)
+    if (
+        entry["start"] != checkpoint["units"]
+        or entry["start"] + entry["span"] != case["middle"]["units"]
+    ):
+        raise AssertionError("Unexpected middle entry")
+    if fingerprint([row[:-1] for row in entry["opening"]]) != case["middle"]["sha256"]:
+        raise AssertionError("Middle entry differs from Opera")
     return dict(
+        middle_entry_ticks_match=True,
         seed=case["seed"],
         example_late_at=late,
         scores=result["scores"],

@@ -15,7 +15,7 @@ from .restatement import resume_subject
 from .sequence import modulate
 
 
-def generate(seed, *, playback=False, home=None, connection=False, late_at=None):
+def generate(seed, *, playback=False, home=None, connection=False, late_at=None, middle=False):
     f = subject(seed, home)
     x = exchange(f)
     t, d = trio(f, x)
@@ -25,12 +25,18 @@ def generate(seed, *, playback=False, home=None, connection=False, late_at=None)
     h = resume_subject(f, x, t, d, q)
     before = f.rng.state
     result = develop(f, x, t, h)
-    if connection:
+    if connection or middle:
         from .connection import connect
 
         episode = result
         before = f.rng.state
         result = connect(f, x, t, episode, late_at=late_at)
+    if middle:
+        from .restatement import middle_entry
+
+        previous = episode if result.part is None else result
+        before = f.rng.state
+        result = middle_entry(f, x, t, d, previous)
     direct = result.part is None
     p = episode.part if direct else result.part
     start = p.offset + p.span if direct else p.offset
@@ -44,9 +50,9 @@ def generate(seed, *, playback=False, home=None, connection=False, late_at=None)
         width=f.width,
         before=before,
         state=p.rng.state,
-        route=result.route,
-        abandoned=result.route == "relay" if connection else result.abandoned,
-        scores=result.scores,
+        route=str(f.span) if middle else result.route,
+        abandoned=False if middle else result.route == "relay" if connection else result.abandoned,
+        scores=() if middle else result.scores,
         trials=result.trials,
         opening=result.opening,
         chords=tuple(p.chords[first:]),
@@ -55,7 +61,9 @@ def generate(seed, *, playback=False, home=None, connection=False, late_at=None)
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if connection:
+    if middle:
+        report.update(transferred=result.transferred)
+    elif connection:
         report.update(sources=result.sources)
     if playback:
         report.update(flags=flags, choice=choice)
@@ -96,7 +104,12 @@ def main(worker, description):
     parser.add_argument(
         "--connection", action="store_true", help="check the link to the next tonic entry"
     )
+    parser.add_argument(
+        "--middle", action="store_true", help="check the next subject in the middle voice"
+    )
     args = parser.parse_args()
+    if args.middle:
+        worker = partial(worker, middle=True)
     if args.connection:
         worker = partial(worker, connection=True)
     if args.playback:

@@ -56,8 +56,14 @@ def prior_mask(f, x, t, d, u, v):
     return d.part.rhythms[u] if v == f.voice else d.variation.rhythms[u]
 
 
-def restate(f, x, t, d, q):
-    """Bring the subject back in the highest part over a copy of its harmony.
+def strengths(mark):
+    """An unqualified subject mark counts twice in the minor-mode vote."""
+    lead = mark - 4 if mark & 244 == 4 else -1
+    return tuple(4 if i == lead else 2 for i in range(4))
+
+
+def restate(f, x, t, d, q, *, voice=0):
+    """Bring the subject back in the selected part over a copy of its harmony.
 
     Retain the arrival note from the modulation. If the mode changes,
     preserve scale degrees and use the local harmony to select sixths
@@ -68,16 +74,32 @@ def restate(f, x, t, d, q):
     start = q.part.offset + q.part.span
     grid = [[0] * (n * w + 1) for _ in range(4)]
     for i in (0, 1, 3):
-        grid[i][:w] = [q.opening[i][-1]] + [-1] * (w - 1)
+        note = q.opening[i][-1]
+        if not voice or note > 0:
+            grid[i][:w] = [note] + [-1] * (w - 1)
+    if voice and q.carry:
+        # An abandoned chain may still be audible over the new duet.
+        for i in (0, 3):
+            tail = q.carry.tails[i]
+            for j, note in enumerate(tail[: n * w], 1):
+                if note:
+                    grid[i][j] = note
+        # The discarded model ends with a held boundary. The tie
+        # markers can survive even when the last search cleared its pitch.
+        end = max((j for j, mask in enumerate(q.carry.top_rhythms, 1) if mask), default=0)
+        if 0 < end < n:
+            grid[0][end * w + 1 : (end + 1) * w] = [-1] * (w - 1)
     chords = [transpose(c, f.home, key) for c in f.chords]
-    shift = entry_shift(f, 0, key)
+    if voice:
+        chords[0] = q.part.chords[-1]
+    shift = entry_shift(f, voice, key)
     source = q.opening[f.voice]
     root = key & 15
     for tick, note in enumerate(source[: w * n + 1]):
-        if not tick and grid[0][0] > 0:
+        if not tick and grid[voice][0] > 0:
             continue
         if note <= 0:
-            grid[0][tick] = -1 if tick == 1 and grid[0][0] > 0 else note
+            grid[voice][tick] = -1 if tick == 1 and grid[voice][0] > 0 else note
             continue
         pitch = note + shift
         if (f.home ^ key) & 32:
@@ -90,8 +112,8 @@ def restate(f, x, t, d, q):
             else:
                 scale = (0, 2, 4, 5, 7, 9, 11)
             pitch = root + 12 * octave + scale[DEGREES[pc]]
-        grid[0][tick] = pitch
-    marks = [q.part.marks[-1] | 4] + [0] * n
+        grid[voice][tick] = pitch
+    marks = [q.part.marks[-1] | 4 | voice] + [0] * n
     for j in range(n):
         if source[j * w] == -1:
             marks[j] |= f.marks[j] & 8
@@ -100,12 +122,18 @@ def restate(f, x, t, d, q):
         grid = [
             list(row)
             for row in inflect_parts(
-                grid, tuple(chords), w, key, (2,) * 4, tuple(row[-2] for row in q.opening)
+                grid,
+                tuple(chords),
+                w,
+                key,
+                strengths(marks[0]),
+                tuple(row[-2] for row in q.opening),
             )
         ]
     # The bass cadence test at 0x2c04c indexes the four-column rhythm
     # grid as voice * 4 + unit. Only the penultimate grade depends on it.
-    earlier = prior_mask(f, x, t, d, *divmod(start + n - 2 + 12, 4))
+    # The middle entry bypasses the bass cadence bonus entirely.
+    earlier = 0 if voice else prior_mask(f, x, t, d, *divmod(start + n - 2 + 12, 4))
     g = replace(
         f,
         voice=3,
@@ -129,7 +157,7 @@ def restate(f, x, t, d, q):
         density=6,
         bias=4,
         recenter=True,
-        enabled=1,
+        enabled=int(voice == 0),
         earlier=earlier,
         rhythms=[1] + [0] * (n - 1) + [1],
         moves=dict.fromkeys(range(n * w + 1), 0),
@@ -154,7 +182,7 @@ def inflection(g, q):
                 tuple(g.chords),
                 g.width,
                 g.home,
-                (2,) * 4,
+                strengths(g.marks[0]),
                 tuple(row[-2] for row in q.opening),
             )
         ]
@@ -245,3 +273,38 @@ def resume_subject(f, x, t, d, q):
     )
     opening = tuple(tuple(row[:-1] + tail) for row, tail in zip(rows, h.grid, strict=True))
     return Restatement(h, masks, opening, before, transferred, duet, tuple(trials), filled, strict)
+
+
+@dataclass
+class Duet:
+    part: Phrase
+    masks: tuple
+    opening: tuple
+    before: int
+    transferred: tuple
+    trials: tuple
+    filled: bool
+
+
+def middle_entry(f, x, t, d, previous):
+    """Move the subject to the inner voice and write one new bass (0xfed4).
+
+    The top part keeps its arrival note for one unit if present, then
+    usually rests. A discarded chain can leave additional notes here.
+    The cadence bonus used for the high entry is now off. The
+    middle voice gets the actual subject, with no countertheme search.
+    """
+    before = f.rng.state
+    g = restate(replace(f, preferences=previous.part.preferences), x, t, d, previous, voice=1)
+    transferred = tuple(g.chords), tuple(g.grid[1])
+    g, filled = add_bass(g)
+    trials = ((3, g.span, g.rng.state, filled, tuple(g.grid[3])),)
+    g.marks[-1] |= 32
+    inflection(g, previous)
+    rows = tuple(
+        tuple(row[:-1]) + tuple(tail) for row, tail in zip(previous.opening, g.grid, strict=True)
+    )
+    tail = previous.carry.top_rhythms if previous.carry else ()
+    top = (int(g.grid[0][0] > 0),) + (tail + (0,) * f.span)[: f.span]
+    masks = (top, tuple(f.rhythms[: f.span]) + (1,), (0,) * (f.span + 1), tuple(g.rhythms))
+    return Duet(g, masks, rows, before, transferred, trials, filled)

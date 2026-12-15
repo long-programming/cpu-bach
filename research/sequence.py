@@ -574,8 +574,11 @@ def modulate(f, x, t, d, *, same_key=False, closing=False):
         p, masks, filled = weave(
             fill_model, x, d, draft, observe, same_key=same_key and not closing
         )
+        if closing and not draft.readings:
+            # Reusing the old draft also copies its unfinished continuation.
+            carry = d.carry
         # A terminal leap may leave a pitch just beyond the shared tick.
-        if same_key and not closing:
+        if same_key and carry is None:
             tails = tuple(tuple(row[6 * f.width + 1 :]) for row in draft.path.rows) + ((), ())
             if any(any(note > 0 for note in row) for row in tails):
                 carry = Carry(tails)

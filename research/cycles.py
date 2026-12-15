@@ -156,11 +156,13 @@ def compose(f, x, t, h, abandoned, record):
     fixed = [[r[-1]] + [0] * (w * extent) for r in h.opening]
     marks = [mark] + [0] * extent
     harmonies = [-1] * (extent + 1)
+    top_rhythms = [0] * (extent + 1)
     for g in abandoned:
         u = g.offset - start
         for target, row in zip(fixed, g.grid, strict=True):
             target[u * w : u * w + len(row)] = row
         harmonies[u : u + g.span + 1] = g.chords
+        top_rhythms[u : u + g.span + 1] = g.rhythms[: g.span + 1]
         if chords:
             marks[u : u + g.span + 1] = g.marks
     marks[0] |= mark
@@ -202,7 +204,12 @@ def compose(f, x, t, h, abandoned, record):
     if abandoned and span < extent:
         future = tuple(tuple(row[span * w + 1 :]) for row in fixed)
         if any(any(r) for r in future):
-            carry = Carry(future, tuple(harmonies[span + 1 :]), deepcopy(winner))
+            carry = Carry(
+                future,
+                tuple(harmonies[span + 1 :]),
+                deepcopy(winner),
+                tuple(top_rhythms[span + 1 :]),
+            )
     extra = fixed[0][span * w + 1 : (span + 1) * w] if chords else ()
     part, rhythm, filled = weave(
         f,

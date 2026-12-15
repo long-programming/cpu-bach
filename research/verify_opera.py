@@ -14,7 +14,7 @@ from .now_playing import LIMIT, inspect_ram, memory
 from .performance import fingerprint, opening
 
 
-def compare(ram, *, development=False, connection=False, late_at=None):
+def compare(ram, *, development=False, connection=False, late_at=None, middle=False):
     playing, pending = inspect_ram(ram)
     if not playing or playing.kind != 7 or playing.display != 7 or playing.group != 10:
         raise ValueError("Expected a standalone fugue in the first concert slot")
@@ -23,7 +23,9 @@ def compare(ram, *, development=False, connection=False, late_at=None):
     seed, home = playing.seed, playing.key
     if home < 0:
         raise ValueError("Expected an explicit concert tonic")
-    model = opening(seed, home, development=development, connection=connection, late_at=late_at)
+    model = opening(
+        seed, home, development=development, connection=connection, late_at=late_at, middle=middle
+    )
     if model.part is None:
         raise ValueError("Already on the tonic. Compare the development checkpoint instead.")
     units = model.part.offset + model.part.span
@@ -50,13 +52,13 @@ def compare(ram, *, development=False, connection=False, late_at=None):
     )
     expected = model.opening
     detail = {}
-    if development or connection:
+    if development or connection or middle:
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
         predicted = [row[-1] for row in expected]
         detail = dict(
-            route=model.route,
+            route="middle" if middle else model.route,
             boundary=boundary,
             predicted_boundary=predicted,
             boundary_matches=boundary == predicted,
@@ -91,20 +93,24 @@ def main():
         action="store_true",
         help="check at the end of the connection to the next tonic entry",
     )
+    cli.add_argument("--middle", action="store_true", help="check the middle entry and its bass")
     cli.add_argument(
         "--late-at",
         type=int,
         help="simulate the first late harmonic path of the alternating connection",
     )
     args = cli.parse_args()
-    if (args.development and args.connection) or (args.late_at is not None and not args.connection):
-        cli.error("Choose --development or --connection, using --late-at only with the latter")
+    if sum([args.development, args.connection, args.middle]) > 1 or (
+        args.late_at is not None and not (args.connection or args.middle)
+    ):
+        cli.error("Choose a single checkpoint. Use --late-at only with --connection or --middle")
     try:
         with args.state.open("rb") as f:
             result = compare(
                 memory(f.read(LIMIT + 1)),
                 development=args.development,
                 connection=args.connection,
+                middle=args.middle,
                 late_at=args.late_at,
             )
     except (ValueError, OSError, zlib.error) as e:

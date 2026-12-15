@@ -117,6 +117,7 @@ class Carry:
     tails: tuple
     chords: tuple = ()
     draft: Draft | None = None
+    top_rhythms: tuple = ()
 
 
 def episode_path(f, x, path, sign, src, opening):
