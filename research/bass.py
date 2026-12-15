@@ -39,7 +39,7 @@ def theme(f, x, t):
     return g
 
 
-def statement(f, x, t, grid, inspect=None):
+def statement(f, x, t, grid, inspect=None, *, omit_upper=False):
     """Enter the subject in voice 3 and adapt the other theme above it."""
     w, n, v = f.width, f.span, f.voice
     other = 1 - v
@@ -87,6 +87,11 @@ def statement(f, x, t, grid, inspect=None):
     )
     if inspect:
         inspect("begin", initial)
+    if omit_upper and other == 0:
+        # 0x11d08 selects an empty slot in place of the upper variation.
+        initial.indices = f.indices[:n]
+        initial.rhythms = [int(grid[0][0] > 0)] + [0] * n
+        return initial, True
     return adapt(initial, source, True, inspect, previous=previous)
 
 
@@ -174,18 +179,37 @@ class Trio:
     filled: bool
     before: int
     middle: int
+    omit_upper: bool = False
 
 
-def trio(f, x):
+def trio(f, x, *, instrument=None):
+    """The concert instrument controls the scoring of the third entry.
+
+    At 0xfcc8 the composer tests bit 3 of instrument + 4. Menu positions
+    4 through 11 omit the upper line. The isolated worker starts at -1.
+    """
+    if instrument is not None and not 0 <= instrument < 12:
+        raise ValueError("Use a concert instrument in the range 0–11")
+    omit_upper = instrument is not None and instrument >= 4
     grid = [[0] * (f.span * f.width + 1) for _ in range(4)]
     for row in grid[:2]:
         row[1 : f.width] = [-1] * (f.width - 1)
     t = transition(f, x, workspace=grid)
     before = f.rng.state
-    variation, strict = statement(f, x, t, grid)
+    variation, strict = statement(f, x, t, grid, omit_upper=omit_upper)
     middle = f.rng.state
-    part, filled = counterpoint(f, x, t, variation)
-    return t, Trio(variation, part, strict, filled, before, middle)
+    if omit_upper and f.voice == 0:
+        # The other subject placement (0x1182c) omits the free line.
+        part = replace(
+            variation,
+            voice=0,
+            grid=[row.copy() for row in variation.grid],
+            rhythms=[int(variation.grid[0][0] > 0)] + [0] * f.span,
+        )
+        filled = True
+    else:
+        part, filled = counterpoint(f, x, t, variation)
+    return t, Trio(variation, part, strict, filled, before, middle, omit_upper)
 
 
 def reread_subject(f, opening, source, n, readings):
@@ -280,10 +304,10 @@ def assemble(f, x, t, trio):
         row.extend(t.lines[v][:-1] if v < 2 else [0] * (w * (len(t.chords) - 1)))
         row.extend(trio.part.grid[v])
     v = f.voice
-    if n < 8 and f.home & 32 and (not v or not x.link):
+    if n < 8 and f.home & 32 and (not v or (not x.link and not trio.omit_upper)):
         end = n * w
         before[v][:end] = inflect(before[v][: end + 1], tuple(f.chords), w, f.home, strength=4)[:-1]
-    if not v or x.link:
+    if not v or (x.link and not trio.omit_upper):
         keys = list(x.partner.local_keys or (x.partner.home,) * (n + 1))
         chords = x.partner.chords[:-1] + list(t.chords)
         start = n

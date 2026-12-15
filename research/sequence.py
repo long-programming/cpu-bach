@@ -15,7 +15,7 @@ from .harmony import chord_role, diatonic
 from .patterned import motions
 from .progression import absolute, preferences, relative
 from .review import inflect_parts
-from .subject import REGISTERS, Phrase, run_phrase
+from .subject import REGISTERS, Phrase, run_phrase, window
 
 
 def near_register(pitch, voice):
@@ -114,6 +114,8 @@ def first_pair(f, third, inspect=None, *, source=None, destination=None, closing
             weights=preferences(f.rng, 2, 7),
         )
         if part.rhythms[0] >= 1 << f.width:
+            # Even an unplayable rhythm refreshes the chord suggestions.
+            window(part, 0)
             part.grid[0][1 : f.width + 1] = [0] * f.width
             part.rhythms[0] = 1 << f.width
             ok = False
@@ -260,7 +262,7 @@ def next_pair(blocks, direction, destination, cadence, carry=None):
     goal = -1
     if cadence or (n >= 2 and chords[-1] == destination):
         goal = destination & 32
-        chords[1:] = [absolute(71, key), -1]
+        chords[1:] = [absolute(71, key), absolute(goal, key)]
         grid[v][-1] = grid[3][-1] = 0
     for i in (v, 3):
         if grid[i][-1] > 0 and chords[-1] != -1 and not chord_role(grid[i][-1], chords[-1]):

@@ -26,27 +26,33 @@ def verify(
     *,
     playback=False,
     home=None,
+    instrument=None,
     connection=False,
     late_at=None,
     observation=None,
     middle=False,
     continuation=False,
+    cadence=False,
     episode_late_at=None,
 ):
-    if late_at is not None and not ((connection or middle or continuation) and playback):
+    if late_at is not None and not ((connection or middle or continuation or cadence) and playback):
         raise ValueError("Use the timed comparison with the connection and player startup")
-    if episode_late_at is not None and not (continuation and playback and episode_late_at > 0):
+    if episode_late_at is not None and not (
+        (continuation or cadence) and playback and episode_late_at > 0
+    ):
         raise ValueError("Use a positive path number in the episode after the middle entry")
-    if observation is not None and (not connection or middle or continuation):
+    if observation is not None and (not connection or middle or continuation or cadence):
         raise ValueError("Observe the player only during a connection")
     result = generate(
         seed,
         playback=playback,
         home=home,
+        instrument=instrument,
         connection=connection,
         late_at=late_at,
         middle=middle,
         continuation=continuation,
+        cadence=cadence,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -55,8 +61,13 @@ def verify(
     if continuation:
         connection = middle = False
         begin, end = 0xFED8, 0xFEFC
+    if cadence:
+        connection = middle = False
+        begin, end = 0xFEFC, 0xFF5C
     sources = []
     m = machine(image(), seed, 2)
+    if instrument is not None:
+        m.mem_write(0x5496C, struct.pack(">i", instrument))
     w, start, n = result["width"], result["start"], result["span"]
     active = False
     clock_window = None
@@ -122,7 +133,14 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if middle:
+            if cadence:
+                check("suggestions", read(0x53BD8, 12))
+                check("suggestion_keys", read(0x53C08, 12))
+                check(
+                    "route",
+                    "skip" if not trials else "compressed" if trials[0][1] == 4 else "ordinary",
+                )
+            elif middle:
                 check("route", str(read(0x52E28)[0]))
             elif connection:
                 check("sources", tuple(sources))
@@ -224,10 +242,17 @@ def verify(
     return result
 
 
-def attempt(seed, *, playback=False, connection=False, middle=False, continuation=False):
+def attempt(
+    seed, *, playback=False, connection=False, middle=False, continuation=False, cadence=False
+):
     try:
         return verify(
-            seed, playback=playback, connection=connection, middle=middle, continuation=continuation
+            seed,
+            playback=playback,
+            connection=connection,
+            middle=middle,
+            continuation=continuation,
+            cadence=cadence,
         )
     except Exception as exc:
         return seed, repr(exc)

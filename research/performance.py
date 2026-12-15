@@ -21,7 +21,15 @@ def start_player(rng):
     return flags, rng.draw(3)
 
 
-STAGES = ("sequence", "restatement", "development", "connection", "middle", "continuation")
+STAGES = (
+    "sequence",
+    "restatement",
+    "development",
+    "connection",
+    "middle",
+    "continuation",
+    "cadence",
+)
 
 
 @dataclass
@@ -58,16 +66,22 @@ def passages(f, x, t, d, late_at, episode_late_at):
 
     entry = middle_entry(f, x, t, d, episode if link.part is None else link)
     yield entry
-    yield develop(f, x, t, entry, late_at=episode_late_at)
+    continuation = develop(f, x, t, entry, late_at=episode_late_at)
+    yield continuation
+    from .cadence import cadence
+
+    yield cadence(f, x, t, d, q, continuation)
 
 
-def compose_through(seed, home, stage, *, playback, late_at=None, episode_late_at=None):
+def compose_through(
+    seed, home, stage, *, playback, late_at=None, episode_late_at=None, instrument=None
+):
     """Build the score once, retaining earlier checkpoints for inspection."""
     if stage not in STAGES:
         raise ValueError("Unknown fugue checkpoint")
     f = subject(seed, home)
     x = exchange(f)
-    t, d = trio(f, x)
+    t, d = trio(f, x, instrument=instrument)
     flags, choice = start_player(f.rng) if playback else ((), None)
     result = Performance(f, {}, f.rng.state, x.filled and d.filled, flags, choice)
     stream = passages(f, x, t, d, late_at, episode_late_at)
@@ -91,17 +105,25 @@ def opening(
     late_at=None,
     middle=False,
     continuation=False,
+    cadence=False,
+    instrument=None,
     episode_late_at=None,
 ):
     """Return the requested stand-alone type 7 checkpoint."""
     stage = "restatement"
     for requested, name in zip(
-        (development, connection, middle, continuation), STAGES[2:], strict=True
+        (development, connection, middle, continuation, cadence), STAGES[2:], strict=True
     ):
         if requested:
             stage = name
     return compose_through(
-        seed, home, stage, playback=playback, late_at=late_at, episode_late_at=episode_late_at
+        seed,
+        home,
+        stage,
+        playback=playback,
+        instrument=instrument,
+        late_at=late_at,
+        episode_late_at=episode_late_at,
     ).last
 
 

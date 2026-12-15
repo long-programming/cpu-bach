@@ -205,6 +205,17 @@
         30
       ],
       "example_late_at": null
+    },
+    "cadence": {
+      "units": 58,
+      "route": "ordinary",
+      "sha256": "1d23e7b3c936c406e3957c5370bb8e2ab40f4fa720cbe6ccb7b4dbfc41db2b10",
+      "boundary": [
+        50,
+        42,
+        0,
+        23
+      ]
     }
   },
   {

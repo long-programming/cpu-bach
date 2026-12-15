@@ -63,6 +63,26 @@ def check(case):
         ):
             raise AssertionError("Following episode differs from Opera")
         observation["continuation_scores"] = after["scores"]
+        if "cadence" in case:
+            cadence = case["cadence"]
+            close = verify(
+                case["seed"],
+                home=case["home"],
+                playback=True,
+                cadence=True,
+                late_at=late,
+                episode_late_at=point["example_late_at"],
+            )
+            rows = close["opening"]
+            if (
+                close["start"] != point["units"]
+                or close["start"] + close["span"] != cadence["units"]
+                or close["route"] != cadence["route"]
+                or fingerprint([r[:-1] for r in rows]) != cadence["sha256"]
+                or [r[-1] for r in rows] != cadence["boundary"]
+            ):
+                raise AssertionError("Cadence differs from Opera")
+            observation["cadence"] = close["route"]
         if point["example_late_at"]:
             full = verify(
                 case["seed"], home=case["home"], playback=True, continuation=True, late_at=late

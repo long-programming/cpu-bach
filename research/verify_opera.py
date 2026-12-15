@@ -22,6 +22,7 @@ def compare(
     late_at=None,
     middle=False,
     continuation=False,
+    cadence=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -32,16 +33,21 @@ def compare(
     seed, home = playing.seed, playing.key
     if home < 0:
         raise ValueError("Expected an explicit concert tonic")
+    instrument = struct.unpack_from("<i", ram, 0x80000 + 0x5496C)[0]
     model = opening(
         seed,
         home,
+        instrument=None if instrument == -1 else instrument,
         development=development,
         connection=connection,
         late_at=late_at,
         middle=middle,
         continuation=continuation,
+        cadence=cadence,
         episode_late_at=episode_late_at,
     )
+    if cadence and model.part is None:
+        raise ValueError("This cadence is skipped. Compare the continuation checkpoint instead.")
     if model.part is None:
         raise ValueError("Already on the tonic. Compare the development checkpoint instead.")
     units = model.part.offset + model.part.span
@@ -68,7 +74,7 @@ def compare(
     )
     expected = model.opening
     detail = {}
-    if development or connection or middle or continuation:
+    if development or connection or middle or continuation or cadence:
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
@@ -123,11 +129,19 @@ def main():
     cli.add_argument(
         "--episode-late-at", type=int, help="first late harmonic path after the middle entry"
     )
+    cli.add_argument(
+        "--cadence", action="store_true", help="compare a frame at the end of a short cadence"
+    )
     args = cli.parse_args()
-    if args.episode_late_at is not None and (not args.continuation or args.episode_late_at < 1):
-        cli.error("--episode-late-at requires --continuation and a positive number")
-    if sum([args.development, args.connection, args.middle, args.continuation]) > 1 or (
-        args.late_at is not None and not (args.connection or args.middle or args.continuation)
+    if args.episode_late_at is not None and (
+        not (args.continuation or args.cadence) or args.episode_late_at < 1
+    ):
+        cli.error("--episode-late-at requires --continuation or --cadence and a positive number")
+    if sum(
+        [args.development, args.connection, args.middle, args.continuation, args.cadence]
+    ) > 1 or (
+        args.late_at is not None
+        and not (args.connection or args.middle or args.continuation or args.cadence)
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
     try:
@@ -138,6 +152,7 @@ def main():
                 connection=args.connection,
                 middle=args.middle,
                 continuation=args.continuation,
+                cadence=args.cadence,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

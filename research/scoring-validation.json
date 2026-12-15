@@ -1,0 +1,66 @@
+[
+  {
+    "seed": 52127,
+    "home": 3,
+    "groups": {
+      "0-3": {
+        "units": 50,
+        "state": 844573432,
+        "sha256": "40338a2adea8c1c291519128f789e2f22688de90f596240e0e1258b959495a0c"
+      },
+      "4-11": {
+        "units": 58,
+        "state": 851158751,
+        "sha256": "f68764e55dd06a31c0ab3fdb9178663050cac9c19e213db780345f757ff560bf"
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "home": null,
+    "groups": {
+      "0-3": {
+        "units": 82,
+        "state": 2311877268,
+        "sha256": "a428d4a8587e71a26984ad07f1589ea8c3805bc6c644e41d196ab68e87923401"
+      },
+      "4-11": {
+        "units": 86,
+        "state": 3802951112,
+        "sha256": "9baff42ced1d0c81ae58324eee797980127df339a3781940c2ce4326ce4ad799"
+      }
+    }
+  },
+  {
+    "seed": 0,
+    "home": null,
+    "groups": {
+      "0-3": {
+        "units": 76,
+        "state": 4099291864,
+        "sha256": "1136a50beb61ac9835f7b7258bc797b2b0c6c4647d01279244a292b058eaea2e"
+      },
+      "4-11": {
+        "units": 80,
+        "state": 2577450089,
+        "sha256": "e76be8a759e28290cecd03c9ecb96a4f2b923c5ffc0dd1590fe0c671f797e86e"
+      }
+    }
+  },
+  {
+    "seed": 48595,
+    "home": 2,
+    "groups": {
+      "0-3": {
+        "units": 58,
+        "state": 3499788306,
+        "sha256": "d4c2ba02d0b60240142e848e57c4800706e79faed150d8d5c5dc519f9bb4e6fc"
+      },
+      "4-11": {
+        "units": 54,
+        "state": 3324825666,
+        "sha256": "8cc93d8d0e0add379365d45f3db6e12d1f1a264fc77ea159bf48ae131a0f8cb8"
+      }
+    }
+  }
+]

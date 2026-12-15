@@ -24,7 +24,7 @@ from .sequence import (
     retry_bass,
     shifted,
 )
-from .subject import REGISTERS, Phrase, run_phrase
+from .subject import REGISTERS, Phrase, run_phrase, window
 
 
 @dataclass
@@ -125,11 +125,15 @@ def top_line(f, previous, n, direction, masks, expected, mask, record, carry=Non
             search_history=(),
         )
         if p.rhythms[0] >= 1 << w:
+            # Even an unplayable rhythm refreshes the chord suggestions.
+            window(p, 0)
             p.grid[0][1 : w + 1] = [0] * w
             ok = False
         else:
             p, choices = run_phrase(p)
             ok = choices[-1].accepted
+            if not ok and p.chords[len(choices)] == -1:
+                p.chords[len(choices)] = p.projection.chords[0]
         record(p, ok)
         if not ok:
             return None

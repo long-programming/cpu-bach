@@ -143,6 +143,9 @@ def fit_paths(g, context, grid, origin, inspect=None, *, secondary=False, late_a
         # Retain the just-completed voicing, including any change of leader.
         if late_at is not None and state.leaves >= max(8, late_at) and best.scores[0] > -9999:
             break
+    # The projection is also updated after a full voicing search.
+    # An unplayable bass later reads the entry for pitch class zero.
+    g.projection.update(state)
     return [paths[i] for i in sorted(paths)]
 
 

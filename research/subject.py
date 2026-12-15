@@ -4,7 +4,7 @@ The harmonic grammar describes the observed successful transitions in this
 short horizon. It intentionally omits branches that cannot finish here.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from partita.planner import Stream, plan
 
@@ -81,6 +81,26 @@ def vocabulary(minor, p, flags=258, *, expanded=False):
 
 
 @dataclass
+class Projection:
+    """Keep the last recommended chord and its key for each pitch class.
+
+    All passages and retries of one piece share this state. A zero chord
+    can mean C major, so a separate key must survive even in that slot.
+    """
+
+    chords: tuple = (0,) * 12
+    keys: tuple = (0,) * 12
+
+    def update(self, state):
+        grades, chords, keys = project(
+            state.values, state.options, state.tags, self.chords, self.keys
+        )
+        self.chords = tuple(chords)
+        self.keys = tuple(keys)
+        return grades, chords
+
+
+@dataclass
 class Phrase:
     seed: int
     voice: int
@@ -103,7 +123,7 @@ class Phrase:
     pair_pattern: tuple = ()
     offset: int = 0
     prefix: tuple = ()
-    projected: tuple = (0,) * 12
+    projection: Projection = field(default_factory=Projection)
     last_mask: int = 0
     reuse: int = 0
     neighbour: int = 0
@@ -128,6 +148,7 @@ class Phrase:
     search_history: tuple = ()
     free_anchor: int | None = None
     original_line: tuple = ()
+    stay_in_key: bool = False
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -220,7 +241,7 @@ def harmonic_search(f, u, *, voicing=False):
         period=2,
         mask=f.harmonic_mask,
         flags=flags,
-        style=2048 if voicing else 0,
+        style=2048 if voicing or f.stay_in_key else 0,
         costs=f.weights[2:],
         fixed=(
             tuple(zip(*(row[:: f.width] for row in f.grid))) if f.constrain_harmony else [()] * n
@@ -297,8 +318,7 @@ def window(f, u):
     match = None
     if known == -1:
         s = alternatives(f, u + 1)
-        grades, chords, _ = project(s.values, s.options, s.tags, f.projected, [0] * 12)
-        f.projected = tuple(chords)
+        grades, chords = f.projection.update(s)
     else:
         grades, chords = [0] * 12, [known] * 12
         if refs[1] != -1:

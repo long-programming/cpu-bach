@@ -15,13 +15,18 @@ def generate(
     *,
     playback=False,
     home=None,
+    instrument=None,
     connection=False,
     late_at=None,
     middle=False,
     continuation=False,
+    cadence=False,
     episode_late_at=None,
 ):
-    if continuation:
+    if cadence:
+        stage = "cadence"
+        middle = connection = False
+    elif continuation:
         stage = "continuation"
         middle = connection = False
     elif middle:
@@ -31,11 +36,17 @@ def generate(
     else:
         stage = "development"
     run = compose_through(
-        seed, home, stage, playback=playback, late_at=late_at, episode_late_at=episode_late_at
+        seed,
+        home,
+        stage,
+        playback=playback,
+        instrument=instrument,
+        late_at=late_at,
+        episode_late_at=episode_late_at,
     )
     f = run.subject
     result = run.last
-    episode = run.stages["development"]
+    episode = run.stages["continuation" if cadence else "development"]
     before = run.before
     direct = result.part is None
     p = episode.part if direct else result.part
@@ -61,7 +72,9 @@ def generate(
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if middle:
+    if cadence:
+        report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
+    elif middle:
         report.update(transferred=result.transferred)
     elif connection:
         report.update(sources=result.sources)
@@ -110,7 +123,14 @@ def main(worker, description):
     parser.add_argument(
         "--continuation", action="store_true", help="check the episode after the middle entry"
     )
+    parser.add_argument(
+        "--cadence", action="store_true", help="check the optional two-unit cadence"
+    )
     args = parser.parse_args()
+    if sum((args.connection, args.middle, args.continuation, args.cadence)) > 1:
+        parser.error("Choose a single checkpoint")
+    if args.cadence:
+        worker = partial(worker, cadence=True)
     if args.continuation:
         worker = partial(worker, continuation=True)
     if args.middle:

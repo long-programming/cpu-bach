@@ -123,6 +123,7 @@ python3 -S -m research.opening 42 --development --midi development.mid
 python3 -S -m research.opening 42 --connection --midi connection.mid
 python3 -S -m research.opening 42 --middle --midi middle.mid
 python3 -S -m research.opening 42 --continuation --midi continuation.mid
+python3 -S -m research.opening 42 --cadence --midi cadence.mid
 ```
 
 The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
@@ -142,6 +143,10 @@ With `--connection`, listen at **42⅔ seconds** for two voices trading the same
 With `--middle`, listen at **47 seconds** for the subject returning in the middle voice over a fresh bass. The [independent reconstruction](research/restatement.py) matched [4,096 seeds](research/middle-validation.json) through this entry.
 
 With `--continuation`, listen at **52 seconds** for a pattern starting on B, then A, then G. The [report](research/algorithm.md#when-the-bass-changes-first) shows how the player can change this episode while the composer is still writing it.
+
+With `--cadence`, listen at **56 seconds** for a quick close in B minor. C.P.U. Bach fits four units of music into two by keeping alternate ticks.
+
+**Does the instrument change the notes?** In seed **52127**, selecting Strings removes a line at the bass entry and changes the following phrases. Try the [listening comparison](research/algorithm.md#can-an-instrument-change-the-notes) at 9½ seconds. Both MIDI examples use harpsichord so you can hear the difference in the writing.
 
 **Hear a concert opening.** Starting the player consumes 17 random choices that change the notes the composer writes next. The independent model matched [six fugue openings observed in Opera](research/opera-openings.json) through the middle entry. Five had a later frame that also matched through the next episode with the timing settings in the report. The [report](research/algorithm.md) explains one shared note already changed by the next phrase. To hear one in C major, run the first command below. The optional second command identifies the playing seed and key from your own US Opera save state, even when the composer is working on the next piece.
 

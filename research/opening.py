@@ -104,6 +104,9 @@ def main():
         action="store_true",
         help="include the episode following the middle subject",
     )
+    mode.add_argument(
+        "--cadence", action="store_true", help="include the optional two-unit cadence"
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -120,20 +123,32 @@ def main():
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection, --middle or --continuation",
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection, --middle, --continuation or --cadence",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence, --restatement, --development, --connection, --middle or --continuation",
+        help="include the original player's startup draws for --sequence, --restatement, --development, --connection, --middle, --continuation or --cadence",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
+    from partita.concert import INSTRUMENTS
+
+    names = [name.lower() for name in INSTRUMENTS]
+    cli.add_argument(
+        "--scoring",
+        type=str.lower,
+        choices=names,
+        help="concert instrument used when writing the parts. The MIDI sketch stays on harpsichord",
+    )
     args = cli.parse_args()
+    instrument = names.index(args.scoring) if args.scoring else None
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
     from .performance import STAGES, compose_through
 
     stage = next((name for name in STAGES if getattr(args, name)), None)
+    if instrument is not None and not (args.bass or stage):
+        cli.error("--scoring needs the bass entry or a later checkpoint")
     if args.late_at is not None and (
         stage not in STAGES[3:] or not args.playback or args.late_at < 1
     ):
@@ -141,9 +156,11 @@ def main():
             "--late-at needs --playback, a positive number and a checkpoint at or after --connection"
         )
     if args.episode_late_at is not None and (
-        not args.continuation or not args.playback or args.episode_late_at < 1
+        stage not in STAGES[5:] or not args.playback or args.episode_late_at < 1
     ):
-        cli.error("--episode-late-at needs --playback, --continuation and a positive number")
+        cli.error(
+            "--episode-late-at needs --playback, --continuation or --cadence, and a positive number"
+        )
     if (args.playback or args.home is not None) and not stage:
         cli.error("--home and --playback need a checkpoint at or after --sequence")
     if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
@@ -155,6 +172,7 @@ def main():
                 args.home,
                 stage,
                 playback=args.playback,
+                instrument=instrument,
                 late_at=args.late_at,
                 episode_late_at=args.episode_late_at,
             )
@@ -170,6 +188,8 @@ def main():
                     print(f"Connection via {item.route}, through unit {stop}")
                     if args.late_at and item.route != "alternating":
                         print("No alternating connection here. The playback cutoff had no effect.")
+                elif name == "cadence":
+                    print(f"Cadence {item.route}, through unit {stop}")
                 elif name == "middle":
                     print(f"Middle entry at unit {item.part.offset}, through unit {stop}")
                 else:
@@ -184,7 +204,7 @@ def main():
 
             f = subject(args.seed)
             x = exchange(f)
-            t, d = trio(f, x)
+            t, d = trio(f, x, instrument=instrument)
             lines = assemble(f, x, t, d)
             filled = x.filled and d.filled
         else:

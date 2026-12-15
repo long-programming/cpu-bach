@@ -58,7 +58,9 @@ def attempts(seed, home=None):
             recovered = False
             failed = memory.failed
         else:
-            f, choices = run_phrase(start_phrase(seed, setup, rng, voice))
+            draft = start_phrase(seed, setup, rng, voice)
+            draft.projection = memory.projection
+            f, choices = run_phrase(draft)
             grades = [d.history[4] if d.accepted else 0 for d in choices]
             recovered = setup.length == 6 and not choices[-1].accepted
             if setup.length == 6:
@@ -70,7 +72,7 @@ def attempts(seed, home=None):
                 f.chords[-1:] = tail.chords
                 f.rhythms[-1:] = tail.rhythms
                 f.marks[-1:] = tail.marks
-                f.rows, f.preferences, f.projected = tail.rows, tail.preferences, tail.projected
+                f.rows, f.preferences = tail.rows, tail.preferences
                 f.span = setup.length
                 grades.extend(d.history[4] for d in ending)
                 choices = ending
