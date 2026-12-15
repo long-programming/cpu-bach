@@ -52,6 +52,11 @@ def rank(f, source, grid, known=False, inspect=None):
 
 
 def adapt(f, source, known=False, inspect=None, *, previous):
+    """Try fixed motion and rhythm, then fixed anchors, then rhythm alone.
+
+    The source key at the beginning of the passage governs the individual
+    motions. The outline used for ranking refers to the last source unit.
+    """
     n, w, v = f.span, f.width, f.voice
     grid = [row.copy() + [-1] * (w - 1) for row in f.grid]
     paths = rank(f, source, grid, known)
@@ -114,21 +119,27 @@ def adapt(f, source, known=False, inspect=None, *, previous):
             best = merit
             winner = part
     winner.minor = decisions[-1].history[3] & 2
-    winner.grid[v][0] = f.grid[v][0]
+    if f.grid[v][0] > 0:
+        winner.grid[v][0] = f.grid[v][0]
     winner.marks[-1] |= 32
     if any(k & 32 for k in winner.local_keys):
+        count = len(previous.grid)
         lines = inflect_parts(
-            winner.grid[:2],
+            winner.grid[:count],
             tuple(winner.chords),
             w,
             f.home,
-            (2, 2),
-            tuple(row[-2] for row in previous.grid[:2]),
+            (2,) * count,
+            tuple(row[-2] for row in previous.grid),
             keys=winner.local_keys,
+            skip_first=range(count)
+            if previous.local_keys and previous.local_keys[-2] != winner.local_keys[0]
+            else (),
         )
-        winner.grid[:2] = [list(line) for line in lines]
+        winner.grid[:count] = [list(line) for line in lines]
     if inspect:
         inspect("endadapt", winner)
+    winner.offset = f.offset
     return winner, best[0]
 
 

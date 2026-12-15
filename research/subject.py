@@ -426,6 +426,8 @@ def decide(f, u, inspect=None):
             f.rhythms[u] = f.last_mask if u else 1 << f.width
             if f.rhythms[u] & 1:
                 f.grid[f.voice][t] = c.fixed[0]
+            elif f.terminal_flags == 2:
+                f.grid[f.voice][t] = f.grid[f.voice][0] if t else c.fixed[0]
             f.grid[f.voice][t + 1 : t + f.width + 1] = [0] * f.width
             f.rng.state = c.rng.state
             f.rng.draws += c.rng.draws

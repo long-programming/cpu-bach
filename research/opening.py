@@ -75,19 +75,33 @@ def main():
         action="store_true",
         help="continue through the return to the home key, just before the bass entry",
     )
+    mode.add_argument(
+        "--bass", action="store_true", help="include the third entry and both upper parts"
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.answer or args.episode:
-        f, lines, filled = opening_pair(args.seed, include_episode=args.episode)
+    if args.answer or args.episode or args.bass:
+        if args.bass:
+            from .bass import assemble, trio
+            from .fugue import exchange, subject
+
+            f = subject(args.seed)
+            x = exchange(f)
+            t, d = trio(f, x)
+            lines = assemble(f, x, t, d)
+            filled = x.filled and d.filled
+        else:
+            f, lines, filled = opening_pair(args.seed, include_episode=args.episode)
         music = render(f, dict(enumerate(lines)))
         print(f"Seed {args.seed}   {music.tonic}   answering voice {1 - f.voice}")
         if not filled:
             print("The accompaniment search stopped early. The remaining grid is partial.")
         for v, line in enumerate(lines):
-            print(f"Voice {v}", list(line))
+            if any(p > 0 for p in line):
+                print(f"Voice {v}", list(line))
     else:
         f, line = example(args.seed, args.accepted)
         if not line:

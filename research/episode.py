@@ -103,6 +103,7 @@ class Draft:
     rhythms: list
     indices: list
     minor: int
+    readings: int = 0
 
     @property
     def merit(self):
@@ -208,7 +209,9 @@ def select(f, x):
     f.rng.draw(2)
     paths, opening = rank_episode(f, x, src, sign)
     trials = (episode_path(f, x, p, sign, src, opening) for p in paths)
-    return max(trials, key=lambda draft: draft.merit)
+    winner = max(trials, key=lambda draft: draft.merit)
+    winner.readings = 2 * len(paths)
+    return winner
 
 
 def episode(f, x):
@@ -312,3 +315,37 @@ def episode(f, x):
     marks[-1] |= 32
     marks[0] |= 2
     return draft
+
+
+def revisit_fragment(f, u, readings):
+    """Carry forward edits made by reading the same fragment for both voices.
+
+    The first and last harmonies can acquire ties. Inflection is repeated
+    because a changed pitch at the next boundary can reverse an earlier vote.
+    """
+    from .review import inflect
+
+    row = f.grid[f.voice]
+    w = f.width
+    start, end = u * w, (u + 2) * w
+    if row[start] > 0 and row[start + 1] <= 0:
+        row[start + 1] = -1
+    for tick in range(end + 1, min(end + w, len(row))):
+        if not row[tick]:
+            row[tick] = -1
+    if f.home & 32:
+        if f.span < 8:
+            row[:] = inflect(row, tuple(f.chords), w, f.home, strength=4)
+        for _ in range(readings):
+            new = inflect(
+                row[start : end + 1],
+                tuple(f.chords[u : u + 3]),
+                w,
+                f.home,
+                strength=2 if u else 4,
+                preceding=row[start - 1] if u else -1,
+                following_chords=tuple(f.chords[u + 3 :]),
+            )
+            if tuple(row[start : end + 1]) == new:
+                break
+            row[start : end + 1] = new

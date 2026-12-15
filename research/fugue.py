@@ -64,6 +64,19 @@ class Entry:
     marks: tuple
 
 
+def entry_shift(f, part, key):
+    """Choose the transposition from the first attacks and destination register."""
+    v, w = f.voice, f.width
+    line = f.grid[v]
+    anchor = next((n for n in line[:2] if n > 0), REGISTERS[v])
+    direction = half(line[w] - anchor) if line[w] > 0 else 0
+    interval = ((key & 15) - (f.home & 15)) % 12
+    pitch = (anchor + interval) % 12
+    while pitch < REGISTERS[part] - 5 - direction:
+        pitch += 12
+    return pitch - anchor
+
+
 def answer(f, link):
     """Return the transposed subject at the entry of the answering voice.
 
@@ -73,13 +86,8 @@ def answer(f, link):
     v, w = f.voice, f.width
     part = 1 - v
     line = f.grid[v]
-    anchor = next((n for n in line[:2] if n > 0), REGISTERS[v])
-    direction = half(line[w] - anchor) if line[w] > 0 else 0
     interval = ((link.home & 15) - (f.home & 15)) % 12
-    pitch = (anchor + interval) % 12
-    while pitch < REGISTERS[part] - 5 - direction:
-        pitch += 12
-    shift = pitch - anchor
+    shift = entry_shift(f, part, link.home)
     chords = (link.chords[-1],) + tuple(absolute(chord, interval) for chord in f.chords[1:])
     notes = tuple(n + shift if n > 0 else n for n in line)
     marks = [0] * (f.span + 1)

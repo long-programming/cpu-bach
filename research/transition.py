@@ -63,12 +63,19 @@ class Transition:
     relaxed: int | None = None
 
 
-def transition(f, x):
+def transition(f, x, *, workspace=None):
     """Carry the first two voices up to the entry of the bass."""
     if f.voice == 1:
         from .episode import episode, motif
 
+        src = motif(f)
         draft = episode(f, x)
+        if workspace is not None:
+            from .episode import revisit_fragment
+
+            revisit_fragment(f, src, draft.readings)
+            # The final chord can carry a second pitch into the next search.
+            workspace[0][1] = draft.path.rows[0][4 * f.width + 1] or -1
         return Transition(
             "episode",
             tuple(tuple(row) for row in draft.grid[:2]),
@@ -76,7 +83,7 @@ def transition(f, x):
             draft.path.labels,
             tuple(draft.marks),
             tuple(map(tuple, draft.rhythms)),
-            motif(f),
+            src,
             draft.relaxed,
         )
     if x.link:
