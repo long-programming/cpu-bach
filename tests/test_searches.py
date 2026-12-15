@@ -21,8 +21,8 @@ class Searches(unittest.TestCase):
         state = alternatives(f, 1)
         choices = {k: v for k, v in zip(state.options, state.values) if v > -9999}
         self.assertEqual((f.rng.draws, f.rng.state, f.voice), (211, 4242312996, 1))
-        self.assertEqual(list(f.discarded), [4, 5] * 4)
-        self.assertEqual(vary(list(f.discarded), 2, 2), [4, 5, 4, 5, 4, 5, 6, 7])
+        self.assertEqual(list(f.pair_pattern), [4, 5] * 4)
+        self.assertEqual(vary(list(f.pair_pattern), 2, 2), [4, 5, 4, 5, 4, 5, 6, 7])
         self.assertEqual(f.indices, [2, 3, 2, 3, 5, 5, 7, 7])
         self.assertEqual(initial_mask(f.rows[2][0], setup.width, setup.length), 14)
         self.assertEqual(choices, {0: 16, 2: -24, 36: 20, 41: 0, 7: -16})

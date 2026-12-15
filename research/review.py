@@ -26,17 +26,24 @@ class Proposal:
 
 
 def minor_line(p):
-    """0x375a8, single opening voice. Inflect degrees six and seven in place
-    on a private copy. The following boundary participates in the vote.
+    """Apply the stronger inflection vote of the opening subject."""
+    return inflect(p.line, p.chords, p.width, p.local, strength=4)
+
+
+def inflect(notes, chords, w, key, *, strength=2, preceding=-1, following_chords=()):
+    """Vote on the sixth and seventh degrees in minor (0x375a8).
+
+    A phrase ending on a held chord may look into the next phrase for
+    its resolution. Only pitches inside the phrase are changed.
     """
-    line = list(p.line)
-    w = p.width
-    root = p.local & 15
+    line = list(notes)
+    root = key & 15
     previous = 0
-    for u, chord in enumerate(p.chords[:-1]):
-        here = relative(chord, p.local)
-        following = next((x for x in p.chords[u + 1 :] if x != chord), p.chords[-1])
-        there = relative(following, p.local)
+    for u, chord in enumerate(chords[:-1]):
+        here = relative(chord, key)
+        ahead = (chords[u + 1 :] + following_chords)[: len(chords) - 1]
+        following = next((x for x in ahead if x != chord), ahead[-1])
+        there = relative(following, key)
         vote = -99
         if here in (7, 71, 59) and there == 32 or here == 66:
             vote = 99
@@ -45,7 +52,7 @@ def minor_line(p):
         elif here == 37:
             vote = -3
         start = u * w
-        last = line[start - 1] if u else -1
+        last = line[start - 1] if u else preceding
         index = start
         exception = None
         for i in range(start, start + w + 1):
@@ -53,23 +60,23 @@ def minor_line(p):
             if pitch <= 0:
                 continue
             pc = (pitch - root) % 12
-            now = degree(pitch, p.local) % 7
+            now = degree(pitch, key) % 7
             if last > 0 and abs(last - pitch) <= 3:
-                before = degree(last, p.local) % 7
+                before = degree(last, key) % 7
                 step = (now - before) % 7
                 if step == 1 and (
                     (i > start and before == 6) or pc == 11 or (i < start + w and now == 6)
                 ):
-                    vote += 4
+                    vote += strength
                 if step == 6:
                     if (i > start and before == 5) or pc == 8 or (i < start + w and now == 5):
-                        vote -= 4
+                        vote -= strength
                     if exception is None and i > start and before == 5:
                         exception = index
             if now == 5 and i < start + w and exception != index:
                 exception = -2
             last, index = pitch, i
-        if u and chord == p.chords[u - 1] and chord != p.local and previous and abs(vote) < 50:
+        if u and chord == chords[u - 1] and chord != key and previous and abs(vote) < 50:
             vote = previous
         previous = vote
         for i in range(start, start + w):

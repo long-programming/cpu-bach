@@ -50,7 +50,7 @@ def verify(data):
             return
         if pc == 0x26D6C:
             if at_plan:
-                check("first pattern", words(m.mem_read(0x72264, 32), 0, 8), f.discarded)
+                check("first pattern", words(m.mem_read(0x72264, 32), 0, 8), f.pair_pattern)
             return
         if pc == 0x286A0:
             check("draws", get(0x57ADC), at_plan[0] + f.rng.draws)

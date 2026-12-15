@@ -1,9 +1,10 @@
-"""Generate and review successive four- and six-unit fugue subjects without a disc."""
+"""Generate and review successive type 7 fugue subjects without a disc."""
 
 from dataclasses import dataclass, replace
 
 from partita.planner import Stream, plan
 
+from .patterned import Memory, patterned
 from .review import Proposal, retry, review, reviewed_line
 from .rhythm import bank
 from .subject import REGISTERS, continuation, phase_weights, run_phrase, start_phrase
@@ -28,14 +29,13 @@ def renew(setup, rng, phases):
 
 
 def attempts(seed):
-    """0x12ff4. The caller must select a seed with a four- or six-unit subject.
+    """0x12ff4.
 
     A failed final phrase has no playable line. Its disposable workspace
     can affect the numerical penalty, so predict only the retry in that case.
     """
     setup = plan(seed)
-    if setup.length == 8:
-        raise ValueError(f"Seed {seed} needs a {setup.length}-unit subject")
+    memory = Memory()
     rng = Stream(setup.state)
     voice = rng.draw(2)
     phases = phase_weights(setup)
@@ -45,19 +45,25 @@ def attempts(seed):
                 setup = renew(setup, rng, phases)
             rows = bank(rng, setup.width, setup.mask, phases)
             setup = replace(setup, rows=rows)
-        f, choices = run_phrase(start_phrase(seed, setup, rng, voice))
-        grades = [d.history[4] if d.accepted else 0 for d in choices]
-        recovered = setup.length == 6 and not choices[-1].accepted
-        if setup.length == 6:
-            grades += [0] * (4 - len(grades))
-            setup = renew(setup, rng, phases)
-            tail, ending = run_phrase(continuation(f, setup, f.home & 32))
-            f.grid[voice][-1:] = tail.grid[voice]
-            f.chords[-1:] = tail.chords
-            f.rhythms[-1:] = tail.rhythms
-            grades.extend(d.history[4] for d in ending)
-            choices = ending
-        if not all(x.accepted for x in choices):
+        if setup.length == 8:
+            f, grades = patterned(seed, setup, rng, voice, memory)
+            recovered = False
+            failed = memory.failed
+        else:
+            f, choices = run_phrase(start_phrase(seed, setup, rng, voice))
+            grades = [d.history[4] if d.accepted else 0 for d in choices]
+            recovered = setup.length == 6 and not choices[-1].accepted
+            if setup.length == 6:
+                grades += [0] * (4 - len(grades))
+                setup = renew(setup, rng, phases)
+                tail, ending = run_phrase(continuation(f, setup, f.home & 32))
+                f.grid[voice][-1:] = tail.grid[voice]
+                f.chords[-1:] = tail.chords
+                f.rhythms[-1:] = tail.rhythms
+                grades.extend(d.history[4] for d in ending)
+                choices = ending
+            failed = not choices[-1].accepted
+        if failed:
             yield Attempt(rng.state, None, None, False, recovered)
             continue
         p = Proposal(

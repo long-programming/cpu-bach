@@ -32,18 +32,27 @@ def vocabulary(minor, p, flags=258):
             routes.append((target, weight(source, target, index, column, flags, p)))
         rules[source] = (index, routes)
 
-    add(seventh, 2, (0, tonic))
-    add(dominant, 1, (0, tonic), (1, seventh), (2, 8 if minor else 41))
+    leading, submediant = 59, 8 if minor else 41
+    add(seventh, 2, (0, tonic), (1, submediant))
+    add(dominant, 1, (0, tonic), (1, seventh), (2, submediant))
     if minor:
-        add(tonic, 0, (0, subdominant), (1, seventh))
-        add(subdominant, 6, (0, seventh), (3, 10))
-        add(10, 9, (1, tonic))
-        add(8, 3)
+        add(seventh, 2, (0, tonic), (1, submediant), (2, leading))
+        add(tonic, 0, (0, subdominant), (1, seventh), (2, 50))
+        add(subdominant, 6, (0, seventh), (1, 50), (2, leading), (3, 10))
+        mediant, subtonic, minor_dominant, supertonic = 3, 10, 39, 50
+        add(leading, 3, (0, tonic), (1, dominant), (2, submediant))
+        add(supertonic, 5, (0, seventh), (1, mediant))
+        add(submediant, 7, (0, supertonic), (1, mediant), (2, subtonic))
+        add(mediant, 8, (0, submediant), (1, subtonic), (2, minor_dominant))
+        add(subtonic, 9, (0, mediant), (1, tonic))
+        add(minor_dominant, 10, (0, subdominant), (1, submediant))
     else:
-        supertonic, submediant, suspended = 34, 41, 135
+        supertonic, mediant, suspended = 34, 36, 135
+        add(leading, 3, (0, mediant), (1, tonic), (2, seventh), (3, submediant))
+        add(mediant, 8, (0, submediant))
         add(tonic, 0, (0, subdominant), (1, seventh), (2, submediant), (3, supertonic))
-        add(subdominant, 6, (1, seventh), (2, supertonic), (3, suspended))
-        add(supertonic, 5, (0, seventh), (2, suspended))
+        add(subdominant, 6, (0, leading), (1, seventh), (2, supertonic), (3, suspended))
+        add(supertonic, 5, (0, seventh), (1, leading), (2, suspended))
         add(submediant, 7, (0, supertonic), (1, subdominant))
         add(suspended, 4, (0, seventh))
     return rules
@@ -69,7 +78,7 @@ class Phrase:
     moves: dict
     rng: Stream
     target: int
-    discarded: tuple = ()
+    pair_pattern: tuple = ()
     offset: int = 0
     prefix: tuple = ()
     projected: tuple = (0,) * 12
@@ -77,6 +86,10 @@ class Phrase:
     reuse: int = 0
     neighbour: int = 0
     limit: int = 0
+    options: int = 2
+    expected: tuple = ()
+    terminal_flags: int = 0
+    recenter: bool = False
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -102,11 +115,11 @@ def start_phrase(seed, setup, rng, voice):
     phases = phase_weights(setup)
     span = 4
     rows = setup.rows
-    discarded = ()
+    pair_pattern = ()
     if setup.length == 8:
         span = 2
         goal = -1
-        discarded = tuple(repetition(rng, 3))
+        pair_pattern = tuple(repetition(rng, 3))
         rows = bank(rng, width, setup.mask, phases)
     elif setup.length == 6:
         if not rng.draw(2):
@@ -153,14 +166,14 @@ def start_phrase(seed, setup, rng, voice):
         dict.fromkeys(range(span * width + 1), 0),
         rng,
         target,
-        discarded,
+        pair_pattern,
     )
 
 
-def alternatives(f, u):
-    """One unresolved boundary, indexed by the next harmonic unit."""
+def harmonic_search(f, u, *, voicing=False):
+    """Set up either a boundary projection or a full phrase for voicing."""
     n = f.span + 1
-    flags = 2 if f.offset else 258
+    flags = 2 if f.offset and not voicing else 258
     rules = vocabulary(f.home & 32, f.weights, flags)
     p = Plan(
         home=f.home,
@@ -169,14 +182,14 @@ def alternatives(f, u):
         period=2,
         mask=15,
         flags=flags,
-        style=0,
+        style=2048 if voicing else 0,
         costs=f.weights[2:],
         fixed=[()] * n,
         vocabulary=(rules, rules),
         destinations=((), ()),
         pivots=((), ()),
         focus=u,
-        callback=False,
+        callback=voicing,
     )
     s = State(
         chords=f.chords.copy(),
@@ -193,13 +206,19 @@ def alternatives(f, u):
         leaves=0,
         stop=False,
     )
+    return p, s
+
+
+def alternatives(f, u):
+    """One unresolved boundary, indexed by the next harmonic unit."""
+    p, s = harmonic_search(f, u)
     for _ in progress(p, s, u, 0, True):
         raise AssertionError("Unexpected voicing callback")
     return s
 
 
 def reference(f, j):
-    if j < f.span:
+    if f.indices and j < f.span:
         for gap in (1, 2, 4):
             if j >= gap and f.indices[j - gap] == f.indices[j]:
                 return j - gap
@@ -238,7 +257,7 @@ def window(f, u):
         earlier=0,
         reference=match,
         match=f.preferences[16],
-        fixed=0,
+        fixed=fixed[-1] if f.options & 1 else 0,
         sounding=(),
         doubling=f.preferences[17],
         scale=f.home,
@@ -247,6 +266,8 @@ def window(f, u):
     ignore = (rhythm & -rhythm).bit_length() - 1
     line[tick : tick + ignore] = [-1 if u else 0] * ignore
     line[tick + ignore] = start
+    if ignore and f.options & 1:
+        fixed = fixed[:ignore] + (start,) + fixed[ignore + 1 :]
     masks = f.rhythms.copy()
     masks[u + 1] = 5
     minor = 2 if relative(f.chords[u], f.home) in (37, 3, 8, 50, 39, 10) else 1
@@ -263,16 +284,16 @@ def window(f, u):
         target=f.target,
         direction=0,
         flags=f.goal,
-        terminal_flags=0,
+        terminal_flags=f.terminal_flags,
         restricted=0,
-        options=2,
+        options=f.options,
         enabled=0,
         contour_weight=0,
         transpose=bias,
         density=0,
         pattern=(1 << w) - 1,
         fixed=fixed,
-        expected={},
+        expected=dict(enumerate(f.expected)),
         preferences=f.preferences,
         phases=f.phases,
         degrees=(3, 0, 0, 1, 2, 0, 0),
@@ -312,7 +333,7 @@ def advance(f, u, c, chords, notes, steps, history):
     w = f.width
     t = u * w
     line = f.grid[f.voice]
-    line[t] = c.fixed[0] if f.rhythms[u] & 1 else 0
+    line[t] = c.fixed[0] if f.rhythms[u] & 1 else (-1 if u and f.options & 1 else 0)
     tag = history[3]
     f.last_mask = f.rhythms[u]
     if tag & 4:
@@ -375,6 +396,12 @@ def decide(f, u, inspect=None):
             advance(f, u, c, chords, [0] * f.width, [0] * f.width, history)
         else:
             f.grid[f.voice][1 : f.width + 1] = [0] * f.width
+            if f.span == 2:
+                if f.prefix or not f.rhythms[0] & 1:
+                    f.grid[f.voice][0] = 0
+                if f.chords[1] == -1:
+                    f.chords[1] = chords[0]
+                f.rhythms[0] = 1 << f.width
             f.rng.state = c.rng.state
             f.rng.draws += c.rng.draws
     return Decision(
@@ -385,10 +412,17 @@ def decide(f, u, inspect=None):
 def finish(f):
     """0x37128, ordinary upper voice at unit zero, followed by 0x28e98."""
     line = f.grid[f.voice]
+    pitches = [n for n in line if n > 0]
     for t in range(1, len(line) - 1, f.width):
         if line[t] > 0 and line[t - 1] == line[t]:
             line[t - 1] = -1
             f.rhythms[t // f.width] &= ~1
+    if f.recenter and pitches:
+        distance = sum(pitches) // len(pitches) - REGISTERS[f.voice]
+        if abs(distance) > 9:
+            for i in range(0 if f.prefix else 1, len(line)):
+                if line[i] > 0:
+                    line[i] += 12 if distance < 0 else -12
     if not f.goal & 15:
         f.marks[-1] |= 32
 
@@ -452,4 +486,8 @@ def continuation(f, setup, goal):
         neighbour=0,
         limit=0,
         last_mask=0,
+        options=2,
+        expected=(),
+        terminal_flags=0,
+        recenter=setup.length == 8,
     )

@@ -6,22 +6,22 @@ import struct
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from hashlib import sha256
 
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
-from partita.planner import plan
-
 from .original import machine
 from .review import Proposal, paired, retry, review, reviewed_line
 from .short_subject import attempts
+from .subject_sweep import combine, fingerprint
 from .verify_subject import image
 from .verify_voicing import GRID, STRIDE, signed, words
 
 
 def verify(seed, show=False):
-    independent = list(attempts(seed)) if plan(seed).length != 8 else []
+    independent = list(attempts(seed))
     m = machine(image(), seed, 2)
 
     def read(a, count=1):
@@ -63,13 +63,14 @@ def verify(seed, show=False):
                 read(0x63A84, n),
             )
             proposals.append(p)
-            if independent:
-                pred = independent[len(proposals) - 1]
-                check("stream", pred.state, read(0x57AE0)[0] & 0xFFFFFFFF)
-                check("failed", pred.proposal is None, bool(p.failed))
-                if pred.proposal:
-                    check("proposal", pred.proposal, p)
-
+            pred = independent[len(proposals) - 1]
+            check("stream", pred.state, read(0x57AE0)[0] & 0xFFFFFFFF)
+            check("failed", pred.proposal is None, bool(p.failed))
+            if pred.proposal:
+                # A failed first window can leave an out-of-range rhythm word.
+                # The model represents all such unusable masks with one sentinel.
+                rhythms = tuple(min(x, 1 << width) for x in p.rhythms)
+                check("proposal", pred.proposal, replace(p, rhythms=rhythms))
         else:
             p = proposals[-1]
             penalty = review(p)
@@ -77,7 +78,12 @@ def verify(seed, show=False):
             line = reviewed_line(p)
             check("reviewed line", line, row(base, len(p.line)))
             penalties.append(penalty)
+            pred = independent[len(proposals) - 1]
+            if pred.proposal:
+                check("independent penalty", pred.penalty, penalty)
+                check("independent reviewed line", pred.line, line)
             expected = retry(penalty, len(penalties), len(p.rhythms), True)
+            check("independent retry", not pred.accepted, expected)
 
     base = 0
     for pc in (0x132BC, 0x132C0):
@@ -86,9 +92,8 @@ def verify(seed, show=False):
     m.emu_start(0xF54C, 0x13310, timeout=30_000_000)
     check("stop", 0x13310, m.reg_read(UC_ARM_REG_PC))
     check("accepted", expected, False)
-    if independent:
-        check("accepted attempt", len(independent), len(proposals))
-        check("final line", independent[-1].line, row(base, len(proposals[-1].line)))
+    check("accepted attempt", len(independent), len(proposals))
+    check("final line", independent[-1].line, row(base, len(proposals[-1].line)))
     if show:
         print(f"Fugue {seed}   {len(proposals[0].rhythms)} units")
         print("Attempt  Penalty  Allowed  Decision   First eight attacks (MIDI)")
@@ -106,7 +111,8 @@ def verify(seed, show=False):
         len(independent),
         sum(x.proposal is None for x in independent),
         sum(x.recovered for x in independent),
-        int(bool(independent) and independent[-1].recovered),
+        int(independent[-1].recovered),
+        fingerprint(independent),
     )
 
 
@@ -121,15 +127,25 @@ def sweep(count, jobs):
     totals = Counter()
     digest = sha256()
     failures = 0
+    subjects = []
     with ProcessPoolExecutor(jobs) as pool:
         for record in pool.map(attempt, range(count)):
             if len(record) == 2:
                 failures += 1
                 print(record, file=sys.stderr, flush=True)
                 continue
-            seed, span, penalties, pairs, generated, failed, recovered, accepted_after_failure = (
-                record
-            )
+            (
+                seed,
+                span,
+                penalties,
+                pairs,
+                generated,
+                failed,
+                recovered,
+                accepted_after_failure,
+                result,
+            ) = record
+            subjects.append(result)
             totals.update(
                 prefix_failures=recovered, accepted_after_prefix_failure=accepted_after_failure
             )
@@ -145,7 +161,13 @@ def sweep(count, jobs):
             digest.update((json.dumps(record, separators=(",", ":")) + "\n").encode("ascii"))
     if failures:
         raise AssertionError(f"{failures} comparisons failed")
-    return dict(first_seed=0, count=count, totals=totals, sha256=digest.hexdigest())
+    return dict(
+        first_seed=0,
+        count=count,
+        totals=totals,
+        sha256=digest.hexdigest(),
+        independent_sha256=combine(subjects),
+    )
 
 
 if __name__ == "__main__":

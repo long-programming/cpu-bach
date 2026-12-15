@@ -109,14 +109,14 @@ The desktop test uses temporary Qt settings, offscreen Qt and SDL dummy output. 
 
 ### Generating music from the research code
 
-Try the [fugue model](research/subject.py) with standard Python, without a disc or extra packages. The first command generates seed 42’s first phrase. The second follows seed 34 through nine attempts and saves the accepted four-unit subject as a short MIDI file.
+The [independent fugue model](research/short_subject.py) generates the opening subject from a seed using standard Python. It handles all three subject lengths, including [eight-unit variations](research/patterned.py). Hear how seed 42 changes between its first phrase and the tenth proposal that passes review.
 
 ```sh
-python3 -m research.opening 42
-python3 -m research.opening 34 --accepted --midi subject.mid
+python3 -m research.opening 42 --midi first-phrase.mid
+python3 -m research.opening 42 --accepted --midi subject.mid
 ```
 
-Use `--accepted` for four- and six-unit subjects. Eight-unit subjects currently stop after the first phrase in this independent model.
+The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). These commands produce one voice through the end of the subject. The remaining voices and the development of the fugue are still under study.
 
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 

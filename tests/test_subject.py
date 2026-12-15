@@ -19,8 +19,30 @@ class Subject(unittest.TestCase):
         self.assertEqual([x.pitch for x in music.notes], [67, 71, 69, 67, 66, 64, 62, 60])
         self.assertEqual((music.notes[0].start, music.total), (6, 54))
         self.assertTrue(midi.encode(music, 90, [6] * 4).startswith(b"MThd"))
-        with self.assertRaises(ValueError):
-            list(attempts(42))
+
+    def test_patterned_subject(self):
+        drafts = list(attempts(42))
+        self.assertEqual([x.penalty for x in drafts], [2, 101, 102, 100, 1, 1, 4, 3, 102, 1])
+        self.assertTrue(drafts[-1].accepted)
+        self.assertEqual(drafts[-1].line[::4], (0, 38, 36, 31, 30, 33, 38, 42, 43))
+        self.assertEqual(drafts[0].line[24], 33)
+
+    def test_imitation_changes_the_source(self):
+        # The third draft raises F to F sharp when the source is reused.
+        draft = list(attempts(13))[2]
+        self.assertEqual(draft.line[3:6], (42, 44, 45))
+        self.assertEqual(draft.state, 1802271021)
+
+    def test_empty_path_then_new_entry(self):
+        draft = next(attempts(1125))
+        self.assertEqual(draft.proposal.rhythms[4:6], (1, 0))
+        self.assertEqual(draft.line[16:25], (45, -1, -1, -1, 0, 0, 0, 0, 43))
+        self.assertEqual(draft.state, 358543080)
+
+    def test_patterned_subject_after_silent_window(self):
+        draft = list(attempts(2115))[8]
+        self.assertEqual(draft.line[13:25], (0,) * 12)
+        self.assertEqual((draft.penalty, draft.state), (101, 2671194240))
 
     def test_six_unit_start(self):
         f, d = compose(2)

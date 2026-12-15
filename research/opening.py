@@ -1,6 +1,6 @@
 """Play back a fugue research example by exporting a short MIDI file.
 
-The default shows the first attempt. Use --accepted on four- or six-unit subjects
+The default shows the first attempt. Use --accepted
 to include the whole review loop. No original game files are required.
 """
 
@@ -57,8 +57,6 @@ def main():
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.accepted and plan(args.seed).length == 8:
-        cli.error("Four- and six-unit subjects support --accepted. Try seed 34.")
     f, line = example(args.seed, args.accepted)
     if line:
         music = score(f, line)
