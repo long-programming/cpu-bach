@@ -66,10 +66,11 @@ class Entry:
     marks: tuple
 
 
-def entry_shift(f, part, key):
+def entry_shift(f, part, key, *, line=None):
     """Choose the transposition from the first attacks and destination register."""
     v, w = f.voice, f.width
-    line = f.grid[v]
+    if line is None:
+        line = f.grid[v]
     anchor = next((n for n in line[:2] if n > 0), REGISTERS[v])
     direction = half(line[w] - anchor) if line[w] > 0 else 0
     interval = ((key & 15) - (f.home & 15)) % 12

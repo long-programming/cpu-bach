@@ -112,6 +112,9 @@ def main():
         action="store_true",
         help="start the next exposition, including possible inversion",
     )
+    mode.add_argument(
+        "--response", action="store_true", help="include the answer in the second exposition"
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,

@@ -1,0 +1,13 @@
+{
+  "abandoned": 769,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 2957,
+  "routes": {
+    "bridge": 1218,
+    "direct": 2109,
+    "retry": 769
+  },
+  "searches": 21313,
+  "sha256": "7a52c6abd37a3db48e7c13ddbdf5fd62fd9f61ddb76458533c4bd6e1c08fa9a4"
+}

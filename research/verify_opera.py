@@ -24,6 +24,7 @@ def compare(
     continuation=False,
     cadence=False,
     reprise=False,
+    response=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -46,6 +47,7 @@ def compare(
         continuation=continuation,
         cadence=cadence,
         reprise=reprise,
+        response=response,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -76,7 +78,7 @@ def compare(
     )
     expected = model.opening
     detail = {}
-    if development or connection or middle or continuation or cadence or reprise:
+    if development or connection or middle or continuation or cadence or reprise or response:
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
@@ -134,10 +136,12 @@ def main():
     cli.add_argument(
         "--cadence", action="store_true", help="compare a frame at the end of a short cadence"
     )
+    cli.add_argument("--response", action="store_true", help="check the second exposition answer")
     cli.add_argument("--reprise", action="store_true", help="check the subject after the cadence")
     args = cli.parse_args()
     if args.episode_late_at is not None and (
-        not (args.continuation or args.cadence or args.reprise) or args.episode_late_at < 1
+        not (args.continuation or args.cadence or args.reprise or args.response)
+        or args.episode_late_at < 1
     ):
         cli.error(
             "--episode-late-at requires a checkpoint at or after --continuation and a positive number"
@@ -150,11 +154,17 @@ def main():
             args.continuation,
             args.cadence,
             args.reprise,
+            args.response,
         ]
     ) > 1 or (
         args.late_at is not None
         and not (
-            args.connection or args.middle or args.continuation or args.cadence or args.reprise
+            args.connection
+            or args.middle
+            or args.continuation
+            or args.cadence
+            or args.reprise
+            or args.response
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -168,6 +178,7 @@ def main():
                 continuation=args.continuation,
                 cadence=args.cadence,
                 reprise=args.reprise,
+                response=args.response,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

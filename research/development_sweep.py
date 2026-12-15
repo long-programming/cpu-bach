@@ -22,9 +22,13 @@ def generate(
     continuation=False,
     cadence=False,
     reprise=False,
+    response=False,
     episode_late_at=None,
 ):
-    if reprise:
+    if response:
+        stage = "response"
+        middle = connection = False
+    elif reprise:
         stage = "reprise"
         middle = connection = False
     elif cadence:
@@ -76,7 +80,7 @@ def generate(
         rhythms=tuple(tuple(min(m, 1 << f.width) for m in row[first:]) for row in masks),
         indices=tuple(p.indices[:span]),
     )
-    if cadence or reprise:
+    if cadence or reprise or response:
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
         report.update(transferred=result.transferred)
@@ -133,9 +137,26 @@ def main(worker, description):
     parser.add_argument(
         "--reprise", action="store_true", help="check the subject after the optional cadence"
     )
+    parser.add_argument(
+        "--response", action="store_true", help="check the answer in the second exposition"
+    )
     args = parser.parse_args()
-    if sum((args.connection, args.middle, args.continuation, args.cadence, args.reprise)) > 1:
+    if (
+        sum(
+            (
+                args.connection,
+                args.middle,
+                args.continuation,
+                args.cadence,
+                args.reprise,
+                args.response,
+            )
+        )
+        > 1
+    ):
         parser.error("Choose a single checkpoint")
+    if args.response:
+        worker = partial(worker, response=True)
     if args.reprise:
         worker = partial(worker, reprise=True)
     if args.cadence:

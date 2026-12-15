@@ -17,7 +17,7 @@ from .native import LOCAL
 from .performance import compose_through, fingerprint
 
 
-def compile_probe(directory, *, reprise=False):
+def compile_probe(directory, *, reprise=False, response=False):
     source = (LOCAL / "composer.c").read_text()
     # Re-enable only the random choices of the omitted player service.
     # At the next checkpoint the normal worker exit exports the score.
@@ -34,7 +34,20 @@ def compile_probe(directory, *, reprise=False):
         store(0x57418, r0);""",
         "L_0ff5c:": "L_0ff5c: longjmp(done, 1);",
     }
-    if reprise:
+    if response:
+        hooks["L_0ff5c:"] = "L_0ff5c: observing = 1;"
+        source = "static int observing;\n" + source
+        stop = " if (observing) longjmp(done, 1);"
+        for label in ("116e0", "11c24"):
+            anchor = f"L_{label}:"
+            hooks[anchor] = anchor + stop
+        # The direct paths advance the cursor inside a basic block.
+        for label in ("1143c", "11a04"):
+            start = source.index(f"L_{label}:")
+            end = source.index("store(", start)
+            anchor = source[start : source.index(";", end) + 1]
+            hooks[anchor] = anchor + stop
+    elif reprise:
         hooks["L_0ff5c:"] = "L_0ff5c: observing = 1;"
         hooks["L_1127c:"] = "L_1127c: if (observing) longjmp(done, 1);"
         source = "static int observing;\n" + source
@@ -79,7 +92,7 @@ def translated(program, seed, home, instrument):
 
 
 def next_attack(case, rows, state):
-    """Continue from the reprise to the first melody call of the answer."""
+    """Advance past the worker checkpoint to the observed player frame."""
     from unicorn.arm_const import UC_ARM_REG_R0
 
     from partita.planner import Stream
@@ -113,6 +126,28 @@ def next_attack(case, rows, state):
 
     advance(0xF54C, 0xFF5C)
     advance(0xFF5C, 0x1127C)
+    if "later_draws" in case:
+        from unicorn import UC_HOOK_CODE
+
+        # Both recorded performances begin the reprise in the upper part.
+        end = 0x11458 if case["route"] == "direct" else 0x116E0
+        advance(0x1127C, end)
+        check(rows, state)
+        draws = 0
+
+        def count(m, pc, *_):
+            nonlocal draws
+            if draws == case["later_draws"]:
+                m.emu_stop()
+            draws += 1
+
+        m.hook_add(UC_HOOK_CODE, count, begin=0x4AD6C, end=0x4AD6C)
+        m.ctl_flush_tb()
+        m.emu_start(end, 0xFFC4, timeout=30_000_000)
+        if draws != case["later_draws"] + 1:
+            raise AssertionError("Missing random call")
+        check(rows, case["frame_state"])
+        return
     check(rows, state)
     advance(0x1127C, 0x27688)
     rng = Stream(state)
@@ -126,10 +161,14 @@ def next_attack(case, rows, state):
     )
 
 
-def compare(program, seed, home, instrument, case=None, *, reprise=False):
+def compare(program, seed, home, instrument, case=None, *, reprise=False, response=False):
     units, width, rows, state, flags, choice = translated(program, seed, home, instrument)
     run = compose_through(
-        seed, home, "reprise" if reprise else "cadence", playback=True, instrument=instrument
+        seed,
+        home,
+        "response" if response else "reprise" if reprise else "cadence",
+        playback=True,
+        instrument=instrument,
     )
     expected = run.last.opening
     if (width, rows, state, flags, choice) != (
@@ -150,6 +189,8 @@ def compare(program, seed, home, instrument, case=None, *, reprise=False):
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
+    if response:
+        summary["route"] = run.last.route
     if case is not None:
         for name, value in summary.items():
             if case[name] != value:
@@ -157,7 +198,10 @@ def compare(program, seed, home, instrument, case=None, *, reprise=False):
         # The player may be inside the next call when the frame is sampled.
         # Its later random state is evidence, not an input to either worker.
         summary["frame_state"] = case["frame_state"]
-        if reprise:
+        if response:
+            next_attack(case, rows, state)
+            summary["later_draws"] = case["later_draws"]
+        elif reprise:
             next_attack(case, rows, state)
             summary.update(
                 worker_boundary=[row[-1] for row in rows], frame_boundary=case["boundary"]
@@ -200,6 +244,11 @@ def main():
         help="also check the next ARM attack against Opera at unit 62",
     )
     mode.add_argument(
+        "--response",
+        action="store_true",
+        help="compare direct and delayed answers at units 66 and 68",
+    )
+    mode.add_argument(
         "--instruments",
         action="store_true",
         help="run the twelve-setting comparison using the original ARM worker instead",
@@ -208,12 +257,26 @@ def main():
     if args.instruments:
         print(json.dumps(check_instruments(), indent=2))
         return
-    filename = "opera-reprises.json" if args.reprise else "opera-cadences.json"
+    filename = (
+        "opera-responses.json"
+        if args.response
+        else "opera-reprises.json"
+        if args.reprise
+        else "opera-cadences.json"
+    )
     cases = json.loads(Path(__file__).with_name(filename).read_text())
     with TemporaryDirectory() as folder:
-        probe = compile_probe(Path(folder), reprise=args.reprise)
+        probe = compile_probe(Path(folder), reprise=args.reprise, response=args.response)
         results = [
-            compare(probe, c["seed"], c["home"], c["instrument"], c, reprise=args.reprise)
+            compare(
+                probe,
+                c["seed"],
+                c["home"],
+                c["instrument"],
+                c,
+                reprise=args.reprise,
+                response=args.response,
+            )
             for c in cases
         ]
     print(json.dumps(results, indent=2))
