@@ -17,7 +17,7 @@ from .native import LOCAL
 from .performance import compose_through, fingerprint
 
 
-def compile_probe(directory):
+def compile_probe(directory, *, reprise=False):
     source = (LOCAL / "composer.c").read_text()
     # Re-enable only the random choices of the omitted player service.
     # At the next checkpoint the normal worker exit exports the score.
@@ -34,6 +34,10 @@ def compile_probe(directory):
         store(0x57418, r0);""",
         "L_0ff5c:": "L_0ff5c: longjmp(done, 1);",
     }
+    if reprise:
+        hooks["L_0ff5c:"] = "L_0ff5c: observing = 1;"
+        hooks["L_1127c:"] = "L_1127c: if (observing) longjmp(done, 1);"
+        source = "static int observing;\n" + source
     for anchor, code in hooks.items():
         if source.count(anchor) != 1:
             raise ValueError("Unexpected worker version. Regenerate with research.decompile.")
@@ -74,9 +78,59 @@ def translated(program, seed, home, instrument):
     return units, width, rows, word(0x57AE0), flags, word(0x57418)
 
 
-def compare(program, seed, home, instrument, case=None):
+def next_attack(case, rows, state):
+    """Continue from the reprise to the first melody call of the answer."""
+    from unicorn.arm_const import UC_ARM_REG_R0
+
+    from partita.planner import Stream
+
+    from .original import machine
+    from .verify_restatement import enable_startup
+    from .verify_subject import image
+
+    m = machine(image(), case["seed"], 2)
+    enable_startup(m)
+    m.reg_write(UC_ARM_REG_R0, case["home"])
+    m.mem_write(0x5496C, struct.pack(">i", case["instrument"]))
+
+    def check(points, expected_state):
+        score = tuple(
+            struct.unpack(f">{len(row)}b", m.mem_read(0x5C2BC + 1840 * i, len(row)))
+            for i, row in enumerate(points)
+        )
+        if score != points or m.mem_read(0x57AE0, 4) != struct.pack(">I", expected_state):
+            raise AssertionError("Unexpected ARM pitches or random state")
+
+    def advance(start, end):
+        # This code ran during the first exposition. Rebuild translated
+        # blocks so that a new stop inside an old block is honored.
+        from unicorn.arm_const import UC_ARM_REG_PC
+
+        m.ctl_flush_tb()
+        m.emu_start(start, end, timeout=30_000_000)
+        if m.reg_read(UC_ARM_REG_PC) != end:
+            raise AssertionError("Missing worker checkpoint")
+
+    advance(0xF54C, 0xFF5C)
+    advance(0xFF5C, 0x1127C)
+    check(rows, state)
+    advance(0x1127C, 0x27688)
+    rng = Stream(state)
+    for _ in range(8):
+        rng.draw(3)
+    if rng.state != case["frame_state"]:
+        raise AssertionError("Unexpected frame timing")
+    check(
+        tuple(row[:-1] + (note,) for row, note in zip(rows, case["boundary"], strict=True)),
+        rng.state,
+    )
+
+
+def compare(program, seed, home, instrument, case=None, *, reprise=False):
     units, width, rows, state, flags, choice = translated(program, seed, home, instrument)
-    run = compose_through(seed, home, "cadence", playback=True, instrument=instrument)
+    run = compose_through(
+        seed, home, "reprise" if reprise else "cadence", playback=True, instrument=instrument
+    )
     expected = run.last.opening
     if (width, rows, state, flags, choice) != (
         run.subject.width,
@@ -92,7 +146,7 @@ def compare(program, seed, home, instrument, case=None):
         instrument=instrument,
         units=units,
         width=width,
-        sha256=fingerprint(rows),
+        sha256=fingerprint([r[:-1] for r in rows] if reprise else rows),
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
@@ -103,6 +157,11 @@ def compare(program, seed, home, instrument, case=None):
         # The player may be inside the next call when the frame is sampled.
         # Its later random state is evidence, not an input to either worker.
         summary["frame_state"] = case["frame_state"]
+        if reprise:
+            next_attack(case, rows, state)
+            summary.update(
+                worker_boundary=[row[-1] for row in rows], frame_boundary=case["boundary"]
+            )
     summary["worker_state"] = state
     return summary
 
@@ -134,7 +193,13 @@ def check_instruments():
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument(
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--reprise",
+        action="store_true",
+        help="also check the next ARM attack against Opera at unit 62",
+    )
+    mode.add_argument(
         "--instruments",
         action="store_true",
         help="run the twelve-setting comparison using the original ARM worker instead",
@@ -143,10 +208,14 @@ def main():
     if args.instruments:
         print(json.dumps(check_instruments(), indent=2))
         return
-    cases = json.loads(Path(__file__).with_name("opera-cadences.json").read_text())
+    filename = "opera-reprises.json" if args.reprise else "opera-cadences.json"
+    cases = json.loads(Path(__file__).with_name(filename).read_text())
     with TemporaryDirectory() as folder:
-        probe = compile_probe(Path(folder))
-        results = [compare(probe, c["seed"], c["home"], c["instrument"], c) for c in cases]
+        probe = compile_probe(Path(folder), reprise=args.reprise)
+        results = [
+            compare(probe, c["seed"], c["home"], c["instrument"], c, reprise=args.reprise)
+            for c in cases
+        ]
     print(json.dumps(results, indent=2))
 
 

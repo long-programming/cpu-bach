@@ -33,15 +33,18 @@ def verify(
     middle=False,
     continuation=False,
     cadence=False,
+    reprise=False,
     episode_late_at=None,
 ):
-    if late_at is not None and not ((connection or middle or continuation or cadence) and playback):
+    if late_at is not None and not (
+        (connection or middle or continuation or cadence or reprise) and playback
+    ):
         raise ValueError("Use the timed comparison with the connection and player startup")
     if episode_late_at is not None and not (
-        (continuation or cadence) and playback and episode_late_at > 0
+        (continuation or cadence or reprise) and playback and episode_late_at > 0
     ):
         raise ValueError("Use a positive path number in the episode after the middle entry")
-    if observation is not None and (not connection or middle or continuation or cadence):
+    if observation is not None and (not connection or middle or continuation or cadence or reprise):
         raise ValueError("Observe the player only during a connection")
     result = generate(
         seed,
@@ -53,6 +56,7 @@ def verify(
         middle=middle,
         continuation=continuation,
         cadence=cadence,
+        reprise=reprise,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -64,6 +68,9 @@ def verify(
     if cadence:
         connection = middle = False
         begin, end = 0xFEFC, 0xFF5C
+    if reprise:
+        connection = middle = False
+        begin, end = 0xFF5C, 0x1127C
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
@@ -100,8 +107,10 @@ def verify(
         elif pc in ROUTES:
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
-            if (not routes or routes[-1] not in ("free", "fifths", "dominants")) and not (
-                connection and not routes
+            if (
+                not reprise
+                and (not routes or routes[-1] not in ("free", "fifths", "dominants"))
+                and not (connection and not routes)
             ):
                 return
             scores = tuple(v for v in read(0x541D0, 3) if v != -9999)
@@ -133,9 +142,13 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if cadence:
+            if cadence or reprise:
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
+            if reprise:
+                voice = read(0x630F0 + start * 4)[0] & 1
+                check("route", ("inverted " if scores else "") + ("middle" if voice else "upper"))
+            elif cadence:
                 check(
                     "route",
                     "skip" if not trials else "compressed" if trials[0][1] == 4 else "ordinary",
@@ -243,7 +256,14 @@ def verify(
 
 
 def attempt(
-    seed, *, playback=False, connection=False, middle=False, continuation=False, cadence=False
+    seed,
+    *,
+    playback=False,
+    connection=False,
+    middle=False,
+    continuation=False,
+    cadence=False,
+    reprise=False,
 ):
     try:
         return verify(
@@ -253,6 +273,7 @@ def attempt(
             middle=middle,
             continuation=continuation,
             cadence=cadence,
+            reprise=reprise,
         )
     except Exception as exc:
         return seed, repr(exc)

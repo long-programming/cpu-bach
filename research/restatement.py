@@ -63,7 +63,7 @@ def strengths(mark):
     return tuple(4 if i == lead else 2 for i in range(4))
 
 
-def restate(f, x, t, d, q, *, voice=0):
+def transfer(f, q, voice):
     """Bring the subject back in the selected part over a copy of its harmony.
 
     Retain the arrival note from the modulation. If the mode changes,
@@ -72,7 +72,6 @@ def restate(f, x, t, d, q, *, voice=0):
     """
     n, w = f.span, f.width
     key = q.part.home
-    start = q.part.offset + q.part.span
     grid = [[0] * (n * w + 1) for _ in range(4)]
     for i in (0, 1, 3):
         note = q.opening[i][-1]
@@ -131,6 +130,16 @@ def restate(f, x, t, d, q, *, voice=0):
                 tuple(row[-2] for row in q.opening),
             )
         ]
+    return grid, chords, marks
+
+
+def restate(f, x, t, d, q, *, voice=0):
+    """Prepare the free bass search under either statement in the new key."""
+    n, w = f.span, f.width
+    key = q.part.home
+    root = key & 15
+    start = q.part.offset + q.part.span
+    grid, chords, marks = transfer(f, q, voice)
     # The bass cadence test at 0x2c04c indexes the four-column rhythm
     # grid as voice * 4 + unit. Only the penultimate grade depends on it.
     # The middle entry bypasses the bass cadence bonus entirely.

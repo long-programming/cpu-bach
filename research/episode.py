@@ -148,6 +148,7 @@ def trade(
     pattern=None,
     prior_marks=None,
     alternating=None,
+    center_strict=False,
 ):
     """Pass a fragment between voices over one of the ranked chord paths."""
     w = f.width
@@ -226,7 +227,7 @@ def trade(
                 moves=dict.fromkeys(range(w * length + 1), 0),
                 last_mask=0,
                 expected=tuple(expected),
-                recenter=flags != 7,
+                recenter=flags != 7 or center_strict,
                 # After a gap the very first attack can move an octave too.
                 include_start=lo == 0 and previous[v][-2] == 0,
                 contour_weight=contour_weight,

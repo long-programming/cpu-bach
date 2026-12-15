@@ -29,6 +29,7 @@ STAGES = (
     "middle",
     "continuation",
     "cadence",
+    "reprise",
 )
 
 
@@ -70,7 +71,11 @@ def passages(f, x, t, d, late_at, episode_late_at):
     yield continuation
     from .cadence import cadence
 
-    yield cadence(f, x, t, d, q, continuation)
+    close = cadence(f, x, t, d, q, continuation)
+    yield close
+    from .reprise import reprise
+
+    yield reprise(f, continuation, close)
 
 
 def compose_through(
@@ -106,13 +111,14 @@ def opening(
     middle=False,
     continuation=False,
     cadence=False,
+    reprise=False,
     instrument=None,
     episode_late_at=None,
 ):
     """Return the requested stand-alone type 7 checkpoint."""
     stage = "restatement"
     for requested, name in zip(
-        (development, connection, middle, continuation, cadence), STAGES[2:], strict=True
+        (development, connection, middle, continuation, cadence, reprise), STAGES[2:], strict=True
     ):
         if requested:
             stage = name

@@ -1,0 +1,14 @@
+{
+  "abandoned": 0,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 597,
+  "routes": {
+    "inverted middle": 233,
+    "inverted upper": 228,
+    "middle": 1854,
+    "upper": 1781
+  },
+  "searches": 6073,
+  "sha256": "f30613bab0de219b09716ba28950ebfaec9f55d5ce91b8818db372351690c033"
+}

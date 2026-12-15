@@ -107,6 +107,11 @@ def main():
     mode.add_argument(
         "--cadence", action="store_true", help="include the optional two-unit cadence"
     )
+    mode.add_argument(
+        "--reprise",
+        action="store_true",
+        help="start the next exposition, including possible inversion",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -123,12 +128,12 @@ def main():
     cli.add_argument(
         "--home",
         type=int,
-        help="concert tonic (0–11 major or 32–43 minor) for --sequence, --restatement, --development, --connection, --middle, --continuation or --cadence",
+        help="concert tonic (0–11 major or 32–43 minor) from --sequence onward",
     )
     cli.add_argument(
         "--playback",
         action="store_true",
-        help="include the original player's startup draws for --sequence, --restatement, --development, --connection, --middle, --continuation or --cadence",
+        help="include the original player's startup draws from --sequence onward",
     )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     from partita.concert import INSTRUMENTS
@@ -159,7 +164,7 @@ def main():
         stage not in STAGES[5:] or not args.playback or args.episode_late_at < 1
     ):
         cli.error(
-            "--episode-late-at needs --playback, --continuation or --cadence, and a positive number"
+            "--episode-late-at needs --playback, a positive number and a checkpoint at or after --continuation"
         )
     if (args.playback or args.home is not None) and not stage:
         cli.error("--home and --playback need a checkpoint at or after --sequence")
