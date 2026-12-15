@@ -117,7 +117,7 @@ python3 -m research.opening 42 --accepted --midi subject.mid
 python3 -m research.opening 42 --answer --midi duet.mid
 ```
 
-The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). For eight-unit subjects, `--answer` continues through a [two-voice passage](research/fugue.py). It matched the first answer and accompanying line for [all 1,218 such cases](research/entry-validation.json) in that sample, including 50 interrupted searches. The shorter subjects take a different route. Those answers and the rest of the piece remain under study.
+The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition. Later entries and episodes are still under study.
 
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 

@@ -66,6 +66,7 @@ def attempts(seed):
                 setup = renew(setup, rng, phases)
                 tail, ending = run_phrase(continuation(f, setup, f.home & 32))
                 f.grid[voice][-1:] = tail.grid[voice]
+                f.indices[4:6] = tail.indices[:2]
                 f.chords[-1:] = tail.chords
                 f.rhythms[-1:] = tail.rhythms
                 f.marks[-1:] = tail.marks
@@ -74,6 +75,7 @@ def attempts(seed):
                 grades.extend(d.history[4] for d in ending)
                 choices = ending
             failed = not choices[-1].accepted
+            f.minor = choices[-1].history[3] & 2
         if failed:
             yield Attempt(rng.state, None, None, False, recovered)
             continue

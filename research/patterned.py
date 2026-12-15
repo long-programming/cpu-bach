@@ -13,12 +13,12 @@ from .voicing import Best, Passage
 from .voicing import search as voice_path
 
 
-def outline(line, chords, width, key):
-    """Describe three attacks and an optional leap within the middle harmony."""
+def outline(line, chords, width, key, span=2):
+    """Describe first attacks and optional leaps within interior harmonies."""
     last = None
     steps = []
-    leap = 99
-    for unit in range(3):
+    leaps = [99] * (span + 1)
+    for unit in range(span + 1):
         notes = line[unit * width : (unit + 1) * width]
         first = next((n for n in notes if n > 0), None)
         if first is None:
@@ -27,18 +27,18 @@ def outline(line, chords, width, key):
         here = degree(first, key)
         steps.append(-99 if last is None else here - last)
         last = here
-        if unit == 1:
+        if 0 < unit < span:
             previous = first
             for pitch in notes:
                 if pitch <= 0:
                     continue
-                if abs(pitch - previous) > 2 and chord_role(pitch, chords[1]):
-                    leap = degree(pitch, key) - last
-                    last += leap
+                if abs(pitch - previous) > 2 and chord_role(pitch, chords[unit]):
+                    leaps[unit] = degree(pitch, key) - last
+                    last += leaps[unit]
                     break
                 previous = pitch
     opening = degree(line[1], key) - degree(line[0], key) if min(line[:2]) > 0 else 0
-    return tuple(steps), (99, leap, 99), opening
+    return tuple(steps), tuple(leaps), opening
 
 
 def motions(line, key):

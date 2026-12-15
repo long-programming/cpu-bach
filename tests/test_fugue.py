@@ -2,7 +2,16 @@ import unittest
 
 from partita import midi
 from partita.planner import plan
-from research.fugue import accompany, answer, bridge, duet, opening_pair, pulse, subject
+from research.fugue import (
+    accompany,
+    answer,
+    bridge,
+    duet,
+    exchange,
+    opening_pair,
+    pulse,
+    subject,
+)
 from research.opening import render
 
 
@@ -38,6 +47,31 @@ class FugueTest(unittest.TestCase):
         self.assertEqual(f.rng.state, 3095456873)
         self.assertEqual(lines[f.voice][-10:], (36, 0, 0, 35, 0, 0, 47, 0, 0, 40))
 
-    def test_direct_entry_requires_long_subject(self):
-        with self.assertRaises(ValueError):
-            opening_pair(2)
+    def test_delayed_imitation(self):
+        f, lines, filled = opening_pair(1)
+        self.assertTrue(filled)
+        self.assertEqual(len(lines[0]), 49)
+        self.assertEqual(lines[1][24:29], (0, 0, 36, -1, 31))
+        self.assertEqual(f.rng.state, 3589305373)
+
+    def test_rejected_imitation_keeps_its_draws(self):
+        f = subject(30)
+        x = exchange(f)
+        self.assertFalse(x.trial.accepted)
+        self.assertEqual(x.link.span, 2)
+        self.assertEqual(f.rng.state, 2014216708)
+
+    def test_last_tried_minor_mode(self):
+        f = subject(2043)
+        result = exchange(f)
+        self.assertFalse(result.trial.accepted)
+        self.assertEqual(result.trial.state, 3626600249)
+
+    def test_minor_segment_in_a_major_answer(self):
+        f = subject(457)
+        x = exchange(f)
+        self.assertTrue(x.trial.accepted)
+        self.assertEqual(x.partner.local_keys, (0, 36, 36, 36, 36, 7, 7))
+        self.assertEqual(x.lines[1][6], 38)
+        self.assertEqual(x.lines[1][10], 37)
+        self.assertEqual(x.lines[0][19], 50)

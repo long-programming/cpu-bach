@@ -414,7 +414,29 @@ The [entry procedure](fugue.py) makes three distinct decisions.
 2. **Choose the octave.** The transfer at `0x150fc` preserves the intervals. To place the first note, the controller looks for an attack in the first two ticks and otherwise uses the voice's register. It adjusts the lower limit by half the motion to the next strong beat, truncating toward zero. Seed 42 transposes the whole line up seven semitones.
 3. **Write against the answer.** First choose simultaneous pitches at harmonic boundaries. Then [fill the spaces](accompaniment.py) by comparing rhythms and notes while the answer sounds. Repetition can force an earlier rhythm. An unsuccessful trial still consumes random draws. Even a minor answer uses a major tonic as the target during this fill. Finally, both lines [vote together](review.py) on the sixth and seventh degrees in minor. A descending sixth can retain its lower form.
 
-The [comparison](verify_entries.py) starts from a seed with no musical inputs from the worker. It checks the opening pulse, pitches, chords, rhythm masks, marks and random state over [4,096 seeds](entry-validation.json). Unusable rhythm masks count as a single out-of-range bit. For all **1,218 eight-unit subjects**, it also checks the link, transposition, answer, fill and final pitches of both voices. In **50** cases the reference stopped filling early. Those partial grids count as matches only if the failure and remaining notes agree. The comparison ends before the next episode. Four- and six-unit subjects try a different entry first.
+### Why shorter answers can sound different
+
+Run `python3 -S -m research.opening 1 --answer --midi imitation.mid` and listen to the result. Here the second voice arrives as the first finishes the subject. The composer has already tried several ways to make this change of key work. It can preserve the rhythm and direction of the tune while changing the size of its steps.
+
+For a four- or six-unit subject, [the imitation procedure](imitation.py) at `0x247dc` starts by measuring the motion between the first attacks of successive units. A leap onto a chord tone can split one of those movements in two. The procedure then searches for a chord path and boundary notes that fit this outline. It can pivot through a chord shared by two keys, and keeps up to three realizations.
+
+Each realization gets a chance to reproduce the original motion. If this fails, the program relaxes the motion constraint and eventually tries fresh rhythms. The preferred realization is one that needed no relaxation, with the path grade breaking ties. When the composer writes against this line it also tries a prospective bass. This third part affects the scores, even though we hear only two voices.
+
+Now try **seed 30**. None of its realizations passes the strict test. The program discards the two-voice trial, keeps the random draws and writes a two-unit transition before transposing the original tune. This fallback also uses the rhythm indices drawn for the last two units of the six-unit subject.
+
+Two details matter in minor. The scale state after the last trial can survive even when the composer chooses an earlier trial. Resetting that state changed the accompaniment at seed 2043. Later, each unit uses its local key when both parts vote on alterations. For seed 457, the passage goes from C major through E minor to G major. Treating the whole answer as major misses three alterations.
+
+### Checking both voices from the seed
+
+The [comparison](verify_entries.py) starts from a seed with no musical inputs from the worker. It checks the opening pulse, pitches, chords, rhythm masks, marks and random state. Unusable rhythm masks count as a single out-of-range bit. Both parts and the random state matched in [4,096 cases](entry-validation.json).
+
+| First answer | Seeds | Example |
+|---|---:|---:|
+| Short imitation accepted | 2,141 | 1 |
+| Imitation rejected, then bridge and transfer | 737 | 30 |
+| Eight-unit subject, bridge and transfer | 1,218 | 42 |
+
+The checks include the rejected trials and their local keys. On the transfer route they also cover the bridge, octave choice, answer, fill and joint pitch alterations. The original interrupted **61** accompaniment fills on this route. The model preserves their partial grids. This comparison stops at the end of the first answer, before the next episode or entry.
 
 Run `python3 -S -m research.entry_sweep --count 4096 --jobs 4` for the same digest using standard Python alone. The [seed-only test](entry_sweep.py) can detect a change to the model. Only the comparison with the original checks the model against the historical program.
 
@@ -635,6 +657,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair for eight-unit subjects. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair for all three lengths. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
-Next, trace the overlapping entries of shorter subjects and the episodes between entries. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+Next, trace the episodes between entries and the arrival of the third voice. Compare the intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

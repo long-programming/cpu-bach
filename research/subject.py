@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 from partita.planner import Stream, plan
 
-from .harmony import boundary, chord_role, diatonic
+from .harmony import boundary, chord_role, diatonic, vertical
 from .melody import FAIL, Context
 from .melody import search as melody
 from .progression import Plan, State, absolute, preferences, project, relative, weight
@@ -94,6 +94,9 @@ class Phrase:
     restricted: int = 0
     density: int = 0
     bias: int = 2
+    local_keys: tuple = ()
+    contour_weight: int = 0
+    minor: int = 0
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -271,7 +274,7 @@ def window(f, u):
         fixed=fixed[-1] if f.options & 1 else 0,
         sounding=tuple(row[tick + w] for row in f.grid),
         doubling=f.preferences[17],
-        scale=f.home,
+        scale=f.local_keys[u + 1] if f.local_keys else f.home,
     )
     rhythm = f.rhythms[u]
     ignore = (rhythm & -rhythm).bit_length() - 1
@@ -281,7 +284,8 @@ def window(f, u):
         fixed = fixed[:ignore] + (start,) + fixed[ignore + 1 :]
     masks = f.rhythms.copy()
     masks[u + 1] = 5
-    minor = 2 if relative(f.chords[u], f.home) in (37, 3, 8, 50, 39, 10) else 1
+    local = f.local_keys[u] if f.local_keys else f.home
+    minor = 2 if relative(f.chords[u], local) in (37, 3, 8, 50, 39, 10) else 1
     bias = f.bias
     if not f.goal & 15:
         bias -= {1: 6, 2: 2}.get(f.span - u, 0)
@@ -301,7 +305,7 @@ def window(f, u):
         restricted=f.restricted,
         options=f.options,
         enabled=0,
-        contour_weight=0,
+        contour_weight=f.contour_weight,
         transpose=bias + 4 * f.direction,
         density=f.density,
         pattern=(1 << w) - 1,
@@ -316,7 +320,7 @@ def window(f, u):
         ignore=ignore,
         reference=refs,
         chords=tuple(f.chords),
-        keys=(f.home,) * (f.span + 1),
+        keys=f.local_keys or (f.home,) * (f.span + 1),
         marks=tuple(f.marks),
         rhythms=tuple(masks),
         scratch=scratch,
@@ -397,6 +401,11 @@ def decide(f, u, inspect=None):
         inspect(c)
     notes, steps = [0] * f.width, [0] * f.width
     history = [1 << f.voice, 0, 0, 0, 0, 0, -1]
+    if f.local_keys:
+        col = [r[u * f.width] for r in f.grid]
+        col[f.voice] = c.fixed[0]
+        same, a, b = vertical(c.fixed[0], col)[0]
+        history[:3] = [same, b, a]
     grade = melody(c, notes, steps, history)
     accepted = grade >= -7500 and notes[-1] > 0
     if accepted:
@@ -404,7 +413,15 @@ def decide(f, u, inspect=None):
     else:
         # 0x287e8 zeros the notes and steps, but the previous winning
         # mask remains in the caller's frame.
-        if u:
+        if f.local_keys:
+            t = u * f.width
+            f.rhythms[u] = f.last_mask if u else 1 << f.width
+            if f.rhythms[u] & 1:
+                f.grid[f.voice][t] = c.fixed[0]
+            f.grid[f.voice][t + 1 : t + f.width + 1] = [0] * f.width
+            f.rng.state = c.rng.state
+            f.rng.draws += c.rng.draws
+        elif u:
             f.rhythms[u] = f.last_mask
             advance(f, u, c, chords, [0] * f.width, [0] * f.width, history)
         else:
@@ -443,7 +460,7 @@ def finish(f):
     if f.recenter and pitches:
         distance = sum(pitches) // len(pitches) - REGISTERS[f.voice]
         if abs(distance) > 9:
-            for i in range(0 if f.prefix else 1, len(line)):
+            for i in range(0 if f.prefix or (f.local_keys and not f.restricted) else 1, len(line)):
                 if line[i] > 0:
                     line[i] += 12 if distance < 0 else -12
     if not f.goal & 15:

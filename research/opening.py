@@ -68,7 +68,7 @@ def main():
     mode.add_argument(
         "--answer",
         action="store_true",
-        help="include the bridge and answering pair for an eight-unit subject",
+        help="include the second voice and any connecting passage",
     )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
@@ -76,8 +76,6 @@ def main():
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
     if args.answer:
-        if plan(args.seed).length != 8:
-            cli.error("The direct answer requires an eight-unit subject. Try seed 42.")
         f, lines, filled = opening_pair(args.seed)
         music = render(f, dict(enumerate(lines)))
         print(f"Seed {args.seed}   {music.tonic}   answering voice {1 - f.voice}")

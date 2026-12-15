@@ -1,13 +1,14 @@
 """Build the opening of an explicit fugue from a seed."""
 
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from partita.planner import plan
 
 from .progression import absolute
 from .review import inflect
 from .short_subject import attempts
-from .subject import REGISTERS, continuation, run_phrase
+from .subject import REGISTERS, Phrase, continuation, run_phrase
 from .voicing import half
 
 
@@ -38,8 +39,6 @@ def subject(seed):
 
 def bridge(f, inspect=None):
     """A two-unit link to the dominant, immediately before the answer."""
-    if f.span != 8:
-        raise ValueError("Shorter subjects first try an overlapping answer")
     setup = replace(plan(f.seed), rows=f.rows, values=f.preferences)
     key = absolute(7 | (f.home & 32), f.home)
     next_voice = 1 - f.voice
@@ -102,14 +101,17 @@ def answer(f, link):
     )
 
 
-def accompany(f, link, entry, inspect=None):
+def accompany(f, link, entry, inspect=None, *, local_keys=(), indices=None, minor=0):
     """Prepare pitches against the answer and interpolate a moving line."""
     from .accompaniment import fill_line
     from .counterpoint import Texture, arrange
     from .progression import preferences
 
     v, w = f.voice, f.width
-    voices = [[0] * (f.span + 1) for _ in range(2)]
+    # Short answers are evaluated against a prospective bass. Only
+    # the two active parts are written back to the score.
+    registers = (48, 40, 24) if local_keys else REGISTERS[:2]
+    voices = [[0] * (f.span + 1) for _ in registers]
     voices[v][0] = link.grid[v][-1]
     for j in range(f.span + 1):
         part = entry.notes[j * w : j * w + w]
@@ -117,11 +119,17 @@ def accompany(f, link, entry, inspect=None):
     for i, row in enumerate(voices):
         if row[0] <= 0:
             row[0] = entry.key & 15
-            while row[0] < REGISTERS[i] - 6:
+            while row[0] < registers[i] - 6:
                 row[0] += 12
     # The simultaneous search reads key labels from the beginning of the
     # piece, even though its chords belong to the new section.
-    p = Texture(entry.chords, (f.home,) * f.span + (entry.key,), REGISTERS[:2], 11)
+    p = Texture(
+        entry.chords,
+        (f.home,) * f.span + (local_keys[0] if local_keys else entry.key,),
+        registers,
+        11,
+        minor,
+    )
     preferences(f.rng, 11, 7)
     placed = arrange(p, voices)
     grid = [[0] * (f.span * w + 1) for _ in range(4)]
@@ -133,16 +141,19 @@ def accompany(f, link, entry, inspect=None):
     masks = [1] + [int(placed)] * f.span
     masks[-1] = 1
     target = -1
-    if v == 0:
+    if v == 0 and not local_keys:
         target = entry.key & 15
         while target < REGISTERS[0] - 6:
             target += 12
     part = replace(
         f,
-        offset=f.span + 2,
+        offset=f.span if local_keys else f.span + 2,
+        indices=f.indices if indices is None else indices,
+        local_keys=local_keys,
+        contour_weight=8 if local_keys else 0,
         grid=grid,
         home=entry.key,
-        goal=0,
+        goal=-1 if local_keys else 0,
         marks=list(entry.marks),
         rhythms=masks,
         chords=list(entry.chords),
@@ -160,7 +171,8 @@ def accompany(f, link, entry, inspect=None):
         bias=4,
         recenter=True,
     )
-    part.chords[-1] = entry.key & 15
+    if not local_keys:
+        part.chords[-1] = entry.key & 15
     return fill_line(part, plan(f.seed).mask, inspect)
 
 
@@ -177,18 +189,75 @@ def duet(f, link, part):
     return inflect_parts(lines, tuple(part.chords), f.width, part.home, strengths, preceding)
 
 
-def opening_pair(seed):
-    """Join the three segments without doubling their shared boundaries."""
-    f = subject(seed)
-    link, _ = bridge(f)
+class Trial(NamedTuple):
+    state: int
+    accepted: bool
+    lines: tuple
+    chords: tuple
+    keys: tuple
+    marks: tuple
+    accompaniment: tuple
+    imitation: tuple
+
+
+@dataclass
+class Exchange:
+    lines: tuple
+    filled: bool
+    link: Phrase | None = None
+    link_state: int = 0
+    connected: bool = False
+    entry: Entry | None = None
+    partner: Phrase | None = None
+    trial: Trial | None = None
+
+
+def exchange(f):
+    """A short subject first tries a new harmonization against the old part.
+    On rejection, restore the score while keeping the advanced random stream.
+    """
+    trial = None
+    if f.span < 8:
+        from .imitation import overlap, reconcile
+
+        partner, winner, exact, filled = overlap(f)
+        reconcile(f, partner, winner)
+        trial = Trial(
+            f.rng.state,
+            exact,
+            tuple(map(tuple, partner.grid[:2])),
+            tuple(partner.chords),
+            partner.local_keys,
+            tuple(partner.marks),
+            tuple(partner.rhythms),
+            tuple(winner.rhythms),
+        )
+        if exact:
+            if not winner.rhythms[0] & 1:
+                partner.grid[winner.voice][0] = 0
+            return Exchange(
+                tuple(map(tuple, partner.grid[:2])), filled, partner=partner, trial=trial
+            )
+    link, decisions = bridge(f)
+    after_link = f.rng.state
     entry = answer(f, link)
     partner, filled = accompany(f, link, entry)
     lines = duet(f, link, partner)
-    prefix = tuple(f.grid[f.voice][:-1] + link.grid[f.voice][:-1])
+    return Exchange(lines, filled, link, after_link, decisions[-1].accepted, entry, partner, trial)
+
+
+def opening_pair(seed):
+    """Join the segments without doubling their shared boundaries."""
+    f = subject(seed)
+    result = exchange(f)
+    prefix = tuple(f.grid[f.voice][:-1])
+    if result.link:
+        prefix += tuple(result.link.grid[f.voice][:-1])
     return (
         f,
         tuple(
-            (prefix if v == f.voice else (0,) * len(prefix)) + line for v, line in enumerate(lines)
+            (prefix if v == f.voice else (0,) * len(prefix)) + line
+            for v, line in enumerate(result.lines)
         ),
-        filled,
+        result.filled,
     )

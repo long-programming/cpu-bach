@@ -1,7 +1,9 @@
 {
-  "aborted_fills": 50,
-  "answers": 1218,
+  "aborted_fills": 61,
   "count": 4096,
+  "direct": 1218,
   "first_seed": 0,
-  "sha256": "dfe7eaac92e4ea4e6b6d673ad9a8fdadf7a6c46ea8a504844484738b65146f70"
+  "imitations": 2141,
+  "rejected_imitations": 737,
+  "sha256": "27f532f90ee047c3fa97d3a933aa792afbf4d70b737da12934927c807eff14ac"
 }

@@ -51,13 +51,17 @@ def inflect(
 
 
 def inflect_parts(
-    parts, chords, w, key, strengths, preceding, following_chords=(), *, skip_first=()
+    parts, chords, w, key, strengths, preceding, following_chords=(), *, skip_first=(), keys=()
 ):
     """All parts vote on the same alteration. One descending sixth can be exempt."""
     lines = [list(notes) for notes in parts]
-    root = key & 15
     previous = 0
     for u, chord in enumerate(chords[:-1]):
+        if keys:
+            key = keys[u]
+        if not key & 32:
+            continue
+        root = key & 15
         here = relative(chord, key)
         ahead = (chords[u + 1 :] + following_chords)[: len(chords) - 1]
         following = next((x for x in ahead if x != chord), ahead[-1])
@@ -72,7 +76,7 @@ def inflect_parts(
         start = u * w
         exception = None
         for voice, (line, strength) in enumerate(zip(lines, strengths, strict=True)):
-            if not u and voice in skip_first:
+            if not u and voice in skip_first or keys and u and key != keys[u - 1] and strength < 4:
                 continue
             last = line[start - 1] if u else preceding[voice]
             index = start
