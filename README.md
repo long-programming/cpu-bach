@@ -131,6 +131,13 @@ With `--sequence`, follow the three parts into the first new key in the plan. Se
 
 With `--restatement`, listen around **29 seconds** for the subject returning in B minor above a new bass line. The [three-part return](research/restatement.py) matched [4,096 seeds](research/restatement-validation.json). These previews need only standard Python and cover the opening of the fugue.
 
+**Hear a concert opening.** Starting the player consumes 17 random choices that change the notes the composer writes next. The independent model matched [four fugue openings observed in RetroArch with Opera](research/opera-openings.json) through the first transposed return. To hear one in C major, run the first command below. The optional second command identifies the playing seed and key from your own US Opera save state, even when the composer is working on the next piece.
+
+```sh
+python3 -S -m research.opening 14351 --home 0 --restatement --playback --midi concert.mid
+python3 -S -m research.now_playing path/to/game.state
+```
+
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 
 ```sh

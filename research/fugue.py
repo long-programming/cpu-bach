@@ -27,8 +27,8 @@ def pulse(f, mask):
     return floor if value <= floor - 5 else value
 
 
-def subject(seed):
-    draft = next(a for a in attempts(seed) if a.accepted)
+def subject(seed, home=None):
+    draft = next(a for a in attempts(seed, home) if a.accepted)
     f = draft.material
     notes = draft.line
     if f.home & 32:

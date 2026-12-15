@@ -120,7 +120,8 @@ def restate(f, x, t, d, q):
         limit=0,
         neighbour=0,
         reuse=0,
-        last_mask=0,
+        # Before any successful bass window, a failed search leaves an invalid mask.
+        last_mask=1 << w,
         weights=preferences(f.rng, 2, 7),
         options=0,
         terminal_flags=1,
@@ -222,6 +223,10 @@ def resume_subject(f, x, t, d, q):
     inflection(g, q)
     duet = tuple(map(tuple, g.grid))
     h, strict = countertheme(f, x, q, g, record)
+    # Restoring a trial at 0x37f2c extends the first attack over a blank
+    # tick. This can happen when the bass search stopped immediately.
+    if h.grid[3][0] > 0 and not h.grid[3][1]:
+        h.grid[3][1] = -1
     masks = tuple(map(tuple, (f.rhythms, h.rhythms, [0] * (f.span + 1), g.rhythms)))
     # Rereading the answer can change its pitches, even after the trial
     # that used it has finished. Preserve the earlier checkpoint for comparison.

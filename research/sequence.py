@@ -59,6 +59,8 @@ def outline_pair(f, third, destination, src):
         rhythms=masks,
         goal=-1,
         offset=third.offset + third.span,
+        # A gap before the entrance lets octave correction move its first note.
+        include_start=third.grid[0][-2] == 0,
         target=-1,
         reuse=0,
         neighbour=0,
@@ -82,7 +84,7 @@ def profile(line):
 
 def first_pair(f, third, inspect=None, *, source=None):
     """Compose the model to be sequenced. A fourth playable attempt is final."""
-    setup = plan(f.seed)
+    setup = plan(f.seed, f.home)
     direction, initial = outline_pair(
         f, third, setup.keys[1], motif(f) if source is None else source
     )
@@ -309,7 +311,7 @@ def support(g, mask, inspect=None):
 
 def alternate(f, direction, first, inspect=None, *, fills=None):
     """Trade phrases until a dominant or tonic in the new key allows a cadence."""
-    setup = plan(f.seed)
+    setup = plan(f.seed, f.home)
     dst = setup.keys[1]
     first.preferences = f.preferences
     blocks = [first]
@@ -374,6 +376,7 @@ def join_pairs(blocks, fills):
     p = replace(
         first,
         voice=3,
+        include_start=False,
         home=last.home,
         local_keys=tuple(keys),
         grid=grid,

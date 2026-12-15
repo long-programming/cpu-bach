@@ -1180,6 +1180,59 @@ until the last key equals home
 <p><strong>The middle part.</strong> At <code>0xfe14</code> the controller returns to the start of this passage. It <a href="https://github.com/long-programming/cpu-bach/blob/main/research/variation.py">adapts the accompaniment</a> against both completed voices. For seed 42 the first search fails. The second releases the motion constraint and keeps the main pitches and rhythm. A further retry can release those pitches too. When the composer compares several possible lines, an earlier strict success can beat a later, less constrained one. Seed 422 exercises exactly that case.</p>
 <p>There is a second reason to compare the music from the beginning. In seed 110, rereading the accompaniment lowers one note and raises another at ticks 34 and 38. The new statement starts at tick 120. Checking only the last passage misses both changes.</p>
 <p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement_sweep.py">independent run</a> and the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_restatement.py">ARM comparison</a> agree for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement-validation.json">all 4,096 openings</a> at <code>0xfe18</code>. The check includes the transfer, the outer voices together, <strong>11,570 trial lines</strong> with their random states, the finished harmony and rhythms, and all four pitch lanes from the beginning. <strong>2,689</strong> openings changed mode and <strong>1,563</strong> kept a strict middle line. The comparison groups out-of-range rhythm masks together, as in the preceding tests. It ends before the next episode.</p>
+<h3>How starting the player changes the notes</h3>
+<p>Play the opening of seed <strong>14351</strong> in C major twice, first with the ordinary offline worker and then with the player starting up. The first difference is at tick 122, a little over twenty seconds into these MIDI previews. Both versions bring the subject back at unit 38. What changes is the path the voices take.</p>
+<pre><code class="language-sh">python3 -S -m research.opening 14351 --home 0 --restatement --midi offline.mid
+python3 -S -m research.opening 14351 --home 0 --restatement --playback --midi concert.mid
+</code></pre>
+<p>The player starts while the composer is still working. Just after the bass entry, the player makes <strong>sixteen binary choices</strong> at <code>0x40724</code> and <strong>one choice from three</strong> at <code>0x4073c</code>. It saves the results at <code>0x5741c</code> and <code>0x57418</code>. The composer draws from the same stream when it writes the next passage. Two earlier timing calls use a separate stream. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/performance.py">independent model</a> needs only the seventeen shared draws.</p>
+<p><strong>Two ways to check this.</strong> The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_restatement.py">controlled test</a> runs just the original startup loop in the isolated ARM worker, leaving device services out. With <code>--playback</code> the two implementations agreed for <a href="https://github.com/long-programming/cpu-bach/blob/main/research/playback-validation.json">4,096 seeds</a> through the first transposed return, including 11,605 trial lines and all four pitch lanes. The first run exposed two errors. A gap before the top voice enters permits an octave correction in seed 598. A failed bass search in seed 1693 leaves the first attack tied into the next tick.</p>
+<p>The second check lets the entire US program run in RetroArch with Opera. Four of 33 concert starts opened with a standalone fugue. At the end of the first transposed return, every pitch, rest and tie in the four lanes agreed in all four cases. Omitting the shared draws changed all four openings.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th style="text-align:right">Seed</th>
+<th style="text-align:left">Home</th>
+<th style="text-align:right">Ticks per unit</th>
+<th style="text-align:right">Units checked</th>
+<th style="text-align:right">First different tick without startup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">14351</td>
+<td style="text-align:left">C major</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">46</td>
+<td style="text-align:right">122</td>
+</tr>
+<tr>
+<td style="text-align:right">21251</td>
+<td style="text-align:left">C major</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">34</td>
+<td style="text-align:right">73</td>
+</tr>
+<tr>
+<td style="text-align:right">28613</td>
+<td style="text-align:left">A♭ major</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">28</td>
+<td style="text-align:right">51</td>
+</tr>
+<tr>
+<td style="text-align:right">48595</td>
+<td style="text-align:left">D major</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">32</td>
+<td style="text-align:right">51</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-openings.json">fingerprints</a> cover four consecutive pitch rows, one byte per tick, each including the shared final tick. To compare a local Opera save at that precise construction cursor, run <code>python3 -S -m research.verify_opera path/to/game.state</code>. The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_opera.py">checker</a> rejects a different cursor. Later passages can revise earlier notes, and the composer eventually reuses the workspace. These tests establish the opening score through this boundary. Instrument sound and later passages need separate checks.</p>
+<h3>Which seed is playing?</h3>
+<p>Save a state in RetroArch during a performance and run <code>python3 -S -m research.now_playing path/to/game.state</code>. This <a href="https://github.com/long-programming/cpu-bach/blob/main/research/now_playing.py">read-only tool</a> reads the US program's records from Opera memory. It works locally with raw Opera states and RetroArch states, including RZIP compression. Keep the states private.</p>
+<p>The composer works ahead. The record at <code>0x54890</code> may already describe the next piece. The handoff copies seven words into the player's record at <code>0x548ac</code>. In one snapshot, seed <strong>41979</strong> was playing while the composer held <strong>26209</strong>. The distinction matters even if all you want is the seed. Identifying a piece by ear or from a recording alone remains a different problem.</p>
 <h3>How the opening rhythm arrives</h3>
 <p>A small <a href="https://github.com/long-programming/cpu-bach/blob/main/research/rhythm.py">pattern generator</a> makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At <code>0x40184</code> the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.</p>
 <p>When called from <code>0x276d0</code>, an extra pass at <code>0x3ffc8</code> shifts the fourth consecutive identical index by one modulo eight. If all six comparisons two positions apart agree, it shifts the final pair by two. In triple meter it expands the pattern by repeating every second entry. The index selects a rhythm row. Other callers can use the raw copy pattern.</p>
@@ -1466,6 +1519,11 @@ for each permitted continuation
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_restatement.py">verify_restatement.py</a></td>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/restatement-validation.json">Seeds 0–4,095</a>, explicit Fugue</td>
 <td>The subject in the new key, a fresh bass, the adapted middle voice and the full opening grid matched.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/performance.py">Player startup</a></td>
+<td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/playback-validation.json">4,096 seeds</a> with the ARM draw loop and <a href="https://github.com/long-programming/cpu-bach/blob/main/research/opera-openings.json">four concert openings</a> in Opera</td>
+<td>All seventeen choices and the four pitch rows matched through the first transposed return.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_progression.py">verify_progression.py</a></td>

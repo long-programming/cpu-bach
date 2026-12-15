@@ -87,22 +87,40 @@ def main():
         help="include the return of the subject in the new key",
     )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
+    cli.add_argument(
+        "--home",
+        type=int,
+        help="concert tonic (0–11 major or 32–43 minor) for --sequence or --restatement",
+    )
+    cli.add_argument(
+        "--playback",
+        action="store_true",
+        help="include the original player's startup draws for --sequence or --restatement",
+    )
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
+    if (args.playback or args.home is not None) and not (args.sequence or args.restatement):
+        cli.error("Use --sequence or --restatement with --home or --playback")
+    if args.home is not None and (args.home & ~47 or args.home & 15 > 11):
+        cli.error("Use 0–11 for major or 32–43 for minor")
     if args.answer or args.episode or args.bass or args.sequence or args.restatement:
         if args.bass or args.sequence or args.restatement:
             from .bass import assemble, trio
             from .fugue import exchange, subject
 
-            f = subject(args.seed)
+            f = subject(args.seed, args.home)
             x = exchange(f)
             t, d = trio(f, x)
             filled = x.filled and d.filled
             if args.sequence or args.restatement:
                 from .sequence import modulate
 
+                if args.playback:
+                    from .performance import start_player
+
+                    start_player(f.rng)
                 passage = modulate(f, x, t, d)
                 lines = passage.opening
                 filled = filled and passage.filled

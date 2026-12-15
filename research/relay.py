@@ -75,7 +75,7 @@ def rank(f, x, t, rows, src, sign, destination, minor):
 def choose(f, x, t, d, minor, inspect=None, *, initial_preferences=None):
     """Rank variations by how many strict imitations survive, then by score."""
     rows = assemble(f, x, t, d)
-    destination = plan(f.seed).keys[1]
+    destination = plan(f.seed, f.home).keys[1]
     src = motif(f) if t.source is None else t.source
     sign = f.rng.draw(2) * 2 - 1
     f.rng.draw(2)
@@ -115,7 +115,7 @@ def weave(f, x, d, draft, inspect=None):
     from .review import inflect_parts
     from .sequence import near_register
 
-    setup = plan(f.seed)
+    setup = plan(f.seed, f.home)
     dest = setup.keys[1]
     grid = draft.grid
     path = draft.path

@@ -1,0 +1,76 @@
+"""Compare an independent opening with the same construction boundary in Opera.
+
+Take a state while the first standalone type 7 fugue is being composed.
+A later state may already contain changes to earlier bars, or another piece.
+"""
+
+import argparse
+import json
+import struct
+import zlib
+from pathlib import Path
+
+from .now_playing import LIMIT, inspect_ram, memory
+from .performance import fingerprint, opening
+
+
+def compare(ram):
+    playing, pending = inspect_ram(ram)
+    if not playing or playing.kind != 7 or playing.display != 7 or playing.group != 10:
+        raise ValueError("Expected a standalone fugue in the first concert slot")
+    if not pending or (playing.seed, playing.key) != (pending.seed, pending.key):
+        raise ValueError("The score workspace is already being reused")
+    seed, home = playing.seed, playing.key
+    if home < 0:
+        raise ValueError("Expected an explicit concert tonic")
+    model = opening(seed, home)
+    units = model.part.offset + model.part.span
+    width = model.part.width
+    base = 0x80000
+
+    def word(at):
+        return struct.unpack_from("<i", ram, base + at)[0]
+
+    cursor = word(0x52E08)
+    if cursor != units or word(0x5247C) != width:
+        raise ValueError(
+            f"Expected construction cursor {units} at width {width}, got {cursor} at width {word(0x5247C)}"
+        )
+
+    def byte(at):
+        # ARM bytes appear in reverse order within each little-endian host word.
+        return ram[base + (at ^ 3)]
+
+    if len(ram) < base + 0x5C2BC + 4 * 1840:
+        raise ValueError("Truncated pitch grid")
+    lanes = tuple(
+        bytes(byte(0x5C2BC + v * 1840 + i) for i in range(units * width + 1)) for v in range(4)
+    )
+    digest = fingerprint(lanes)
+    if digest != fingerprint(model.opening):
+        raise ValueError("Pitch grid differs at this frame")
+    return dict(
+        seed=seed,
+        home=home,
+        units=units,
+        width=width,
+        sha256=digest,
+        flags="".join(str(byte(0x5741C + j)) for j in range(16)),
+        choice=word(0x57418),
+    )
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("state", type=Path)
+    args = cli.parse_args()
+    try:
+        with args.state.open("rb") as f:
+            result = compare(memory(f.read(LIMIT + 1)))
+    except (ValueError, OSError, zlib.error) as e:
+        cli.error(str(e))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

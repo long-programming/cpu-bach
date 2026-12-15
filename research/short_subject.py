@@ -36,13 +36,13 @@ def renew(setup, rng, phases):
     return replace(setup, values=values, rows=bank(rng, setup.width, setup.mask, phases))
 
 
-def attempts(seed):
+def attempts(seed, home=None):
     """0x12ff4.
 
     A failed final phrase has no playable line. Its disposable workspace
     can affect the numerical penalty, so predict only the retry in that case.
     """
-    setup = plan(seed)
+    setup = plan(seed, home)
     memory = Memory()
     rng = Stream(setup.state)
     voice = rng.draw(2)

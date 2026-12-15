@@ -1,0 +1,14 @@
+{
+  "changed_mode": 2689,
+  "count": 4096,
+  "first_seed": 0,
+  "interrupted": 1,
+  "lengths": {
+    "4": 1537,
+    "6": 1341,
+    "8": 1218
+  },
+  "searches": 11605,
+  "sha256": "54829444a8b96dfb9b23bc2ba72d12ac5b233d459805a3788983e83df8d48b5e",
+  "strict": 1538
+}

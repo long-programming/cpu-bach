@@ -3,7 +3,14 @@
 import struct
 
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R2, UC_ARM_REG_R3
+from unicorn.arm_const import (
+    UC_ARM_REG_LR,
+    UC_ARM_REG_PC,
+    UC_ARM_REG_R0,
+    UC_ARM_REG_R2,
+    UC_ARM_REG_R3,
+    UC_ARM_REG_R4,
+)
 
 from .original import machine
 from .restatement_sweep import generate, main
@@ -11,8 +18,8 @@ from .verify_subject import image
 from .verify_voicing import GRID, STRIDE, words
 
 
-def verify(seed):
-    result = generate(seed)
+def verify(seed, *, playback=False, home=None):
+    result = generate(seed, playback=playback, home=home)
     m = machine(image(), seed, 2)
     w, start, n = result["width"], result["start"], result["span"]
     active = False
@@ -96,16 +103,44 @@ def verify(seed):
     voice = unit = None
     for pc in (0xFDC4, 0xFDC8, 0x27688, 0x28E98, 0xFE18):
         m.hook_add(UC_HOOK_CODE, capture, begin=pc, end=pc)
-    m.reg_write(UC_ARM_REG_R0, 0xFFFFFFFF)
+    if playback:
+        enable_startup(m)
+    m.reg_write(UC_ARM_REG_R0, 0xFFFFFFFF if home is None else home)
     m.emu_start(0xF54C, 0xFC14, timeout=30_000_000)
     if not done:
         raise AssertionError("Missing end of restatement")
+    if playback:
+        check("flags", signed(0x5741C, 16))
+        check("choice", read(0x57418)[0])
     return result
 
 
-def attempt(seed):
+def enable_startup(m):
+    """Run the original player's draw loop, leaving hardware services stubbed.
+
+    The worker normally returns at 0x40470. Enter just the random choices
+    and return via the saved caller address, bypassing the stack epilogue.
+    """
+    saved = None
+
+    def redirect(m, pc, *_):
+        nonlocal saved
+        if pc == 0x40470:
+            saved = m.reg_read(UC_ARM_REG_R4), m.reg_read(UC_ARM_REG_LR)
+            m.reg_write(UC_ARM_REG_PC, 0x40704)
+        else:
+            register, caller = saved
+            m.reg_write(UC_ARM_REG_R4, register)
+            m.reg_write(UC_ARM_REG_LR, caller)
+            m.reg_write(UC_ARM_REG_PC, caller)
+
+    for pc in (0x40470, 0x40748):
+        m.hook_add(UC_HOOK_CODE, redirect, begin=pc, end=pc)
+
+
+def attempt(seed, *, playback=False):
     try:
-        return verify(seed)
+        return verify(seed, playback=playback)
     except Exception as exc:
         return seed, repr(exc)
 

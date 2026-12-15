@@ -523,6 +523,36 @@ There is a second reason to compare the music from the beginning. In seed 110, r
 
 The [independent run](restatement_sweep.py) and the [ARM comparison](verify_restatement.py) agree for [all 4,096 openings](restatement-validation.json) at `0xfe18`. The check includes the transfer, the outer voices together, **11,570 trial lines** with their random states, the finished harmony and rhythms, and all four pitch lanes from the beginning. **2,689** openings changed mode and **1,563** kept a strict middle line. The comparison groups out-of-range rhythm masks together, as in the preceding tests. It ends before the next episode.
 
+### How starting the player changes the notes
+
+Play the opening of seed **14351** in C major twice, first with the ordinary offline worker and then with the player starting up. The first difference is at tick 122, a little over twenty seconds into these MIDI previews. Both versions bring the subject back at unit 38. What changes is the path the voices take.
+
+```sh
+python3 -S -m research.opening 14351 --home 0 --restatement --midi offline.mid
+python3 -S -m research.opening 14351 --home 0 --restatement --playback --midi concert.mid
+```
+
+The player starts while the composer is still working. Just after the bass entry, the player makes **sixteen binary choices** at `0x40724` and **one choice from three** at `0x4073c`. It saves the results at `0x5741c` and `0x57418`. The composer draws from the same stream when it writes the next passage. Two earlier timing calls use a separate stream. The [independent model](performance.py) needs only the seventeen shared draws.
+
+**Two ways to check this.** The [controlled test](verify_restatement.py) runs just the original startup loop in the isolated ARM worker, leaving device services out. With `--playback` the two implementations agreed for [4,096 seeds](playback-validation.json) through the first transposed return, including 11,605 trial lines and all four pitch lanes. The first run exposed two errors. A gap before the top voice enters permits an octave correction in seed 598. A failed bass search in seed 1693 leaves the first attack tied into the next tick.
+
+The second check lets the entire US program run in RetroArch with Opera. Four of 33 concert starts opened with a standalone fugue. At the end of the first transposed return, every pitch, rest and tie in the four lanes agreed in all four cases. Omitting the shared draws changed all four openings.
+
+| Seed | Home | Ticks per unit | Units checked | First different tick without startup |
+|---:|:---|---:|---:|---:|
+| 14351 | C major | 4 | 46 | 122 |
+| 21251 | C major | 4 | 34 | 73 |
+| 28613 | A♭ major | 3 | 28 | 51 |
+| 48595 | D major | 3 | 32 | 51 |
+
+The [fingerprints](opera-openings.json) cover four consecutive pitch rows, one byte per tick, each including the shared final tick. To compare a local Opera save at that precise construction cursor, run `python3 -S -m research.verify_opera path/to/game.state`. The [checker](verify_opera.py) rejects a different cursor. Later passages can revise earlier notes, and the composer eventually reuses the workspace. These tests establish the opening score through this boundary. Instrument sound and later passages need separate checks.
+
+### Which seed is playing?
+
+Save a state in RetroArch during a performance and run `python3 -S -m research.now_playing path/to/game.state`. This [read-only tool](now_playing.py) reads the US program's records from Opera memory. It works locally with raw Opera states and RetroArch states, including RZIP compression. Keep the states private.
+
+The composer works ahead. The record at `0x54890` may already describe the next piece. The handoff copies seven words into the player's record at `0x548ac`. In one snapshot, seed **41979** was playing while the composer held **26209**. The distinction matters even if all you want is the seed. Identifying a piece by ear or from a recording alone remains a different problem.
+
 ### How the opening rhythm arrives
 
 A small [pattern generator](rhythm.py) makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At `0x40184` the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.
@@ -720,6 +750,7 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_bass.py](verify_bass.py) | [Seeds 0–4,095](bass-validation.json), explicit Fugue | Three-voice entry, intermediate variation, earlier pitch revisions and stream state matched. |
 | [verify_sequence.py](verify_sequence.py) | [Seeds 0–4,095](sequence-validation.json), explicit Fugue | The first modulation, including the six-unit fallback, every trial line and the full opening grid matched. |
 | [verify_restatement.py](verify_restatement.py) | [Seeds 0–4,095](restatement-validation.json), explicit Fugue | The subject in the new key, a fresh bass, the adapted middle voice and the full opening grid matched. |
+| [Player startup](performance.py) | [4,096 seeds](playback-validation.json) with the ARM draw loop and [four concert openings](opera-openings.json) in Opera | All seventeen choices and the four pitch rows matched through the first transposed return. |
 | [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
 | [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |
 | [verify_voicing.py](verify_voicing.py) | 13,930 calls in the seed-42 fugue | The working rows, three scores, replacement index and stored rows for improved slots. |

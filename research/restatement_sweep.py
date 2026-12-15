@@ -4,22 +4,26 @@ import argparse
 import json
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from hashlib import sha256
 
 from .bass import trio
 from .fugue import exchange, subject
+from .performance import start_player
 from .restatement import resume_subject
 from .sequence import modulate
 
 
-def generate(seed):
-    f = subject(seed)
+def generate(seed, *, playback=False, home=None):
+    f = subject(seed, home)
     x = exchange(f)
     t, d = trio(f, x)
+    if playback:
+        flags, choice = start_player(f.rng)
     q = modulate(f, x, t, d)
     result = resume_subject(f, x, t, d, q)
     p = result.part
-    return dict(
+    report = dict(
         seed=seed,
         start=p.offset,
         span=p.span,
@@ -39,6 +43,9 @@ def generate(seed):
         rhythms=result.masks,
         indices=tuple(p.indices[: f.span]),
     )
+    if playback:
+        report.update(flags=flags, choice=choice)
+    return report
 
 
 def sweep(first, count, jobs, worker=generate):
@@ -72,7 +79,10 @@ def main(worker, description):
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--count", type=int, default=128)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--playback", action="store_true", help="include the player startup draws")
     args = parser.parse_args()
+    if args.playback:
+        worker = partial(worker, playback=True)
     if args.first < 0 or args.count < 1 or args.first + args.count > 65536 or args.jobs < 1:
         parser.error("Use a positive worker count and seeds between 0 and 65535")
     print(json.dumps(sweep(args.first, args.count, args.jobs, worker), indent=2, sort_keys=True))
