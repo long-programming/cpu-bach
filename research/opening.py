@@ -78,21 +78,33 @@ def main():
     mode.add_argument(
         "--bass", action="store_true", help="include the third entry and both upper parts"
     )
+    mode.add_argument(
+        "--sequence", action="store_true", help="continue through the first planned change of key"
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.answer or args.episode or args.bass:
-        if args.bass:
+    if args.answer or args.episode or args.bass or args.sequence:
+        if args.bass or args.sequence:
             from .bass import assemble, trio
             from .fugue import exchange, subject
 
             f = subject(args.seed)
             x = exchange(f)
             t, d = trio(f, x)
-            lines = assemble(f, x, t, d)
             filled = x.filled and d.filled
+            if args.sequence:
+                from .sequence import modulate
+
+                passage = modulate(f, x, t, d)
+                lines = passage.opening
+                filled = filled and passage.filled
+                route = "six-unit fallback" if passage.fallback else "sequence"
+                print(f"First modulation to {key_name(passage.part.home)} via {route}")
+            else:
+                lines = assemble(f, x, t, d)
         else:
             f, lines, filled = opening_pair(args.seed, include_episode=args.episode)
         music = render(f, dict(enumerate(lines)))

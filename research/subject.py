@@ -98,6 +98,7 @@ class Phrase:
     local_keys: tuple = ()
     contour_weight: int = 0
     minor: int = 0
+    constrain_harmony: bool = False
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -192,7 +193,11 @@ def harmonic_search(f, u, *, voicing=False):
         flags=flags,
         style=2048 if voicing else 0,
         costs=f.weights[2:],
-        fixed=[()] * n,
+        fixed=(
+            tuple(zip(*(row[:: f.width] for row in f.grid)))
+            if f.constrain_harmony and not voicing
+            else [()] * n
+        ),
         vocabulary=(rules, rules),
         destinations=((), ()),
         pivots=((), ()),
@@ -467,6 +472,14 @@ def finish(f):
             if line[t] > 0 and line[t - 1] == line[t]:
                 line[t - 1] = -1
                 f.rhythms[t // f.width] &= ~1
+    if f.voice == 3 and not f.goal & 15:
+        # Before a tonic landing, change the last non-dominant attack
+        # of the previous unit to the fifth in the bass register.
+        fifth = ((f.chords[-1] & 15) + 7) % 12
+        for i in range(len(line) - 2, len(line) - f.width - 2, -1):
+            if line[i] > 0 and line[i] % 12 != fifth:
+                line[i] = 18 + (fifth - 18) % 12
+                break
     if f.recenter and pitches:
         distance = sum(pitches) // len(pitches) - REGISTERS[f.voice]
         if abs(distance) > 9:

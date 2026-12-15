@@ -16,9 +16,10 @@ def generate(seed):
     start = 2 * f.span + 2 * bool(answer.link)
     before = f.rng.state
     passage = transition(f, answer)
-    return dict(
-        seed=seed, start=start, width=f.width, before=before, state=f.rng.state, **asdict(passage)
-    )
+    # Keep the original fingerprint stable when adding state for later sections.
+    fields = asdict(passage)
+    del fields["first_index"]
+    return dict(seed=seed, start=start, width=f.width, before=before, state=f.rng.state, **fields)
 
 
 def sweep(first, count, jobs, worker=generate):

@@ -1,0 +1,511 @@
+"""Sequence after the bass statement of the explicit fugue.
+
+The controller at 0xe114 alternates an imitated two-unit model between
+voices 0 and 1. The bass gets anchor pitches while the upper parts are
+being written. Its rhythm and intervening notes are chosen last.
+"""
+
+from dataclasses import dataclass, replace
+
+from partita.planner import plan
+
+from .accompaniment import fill_line
+from .episode import motif, revisit_fragment
+from .harmony import chord_role, diatonic
+from .patterned import motions
+from .progression import absolute, preferences, relative
+from .review import inflect_parts
+from .subject import REGISTERS, Phrase, run_phrase
+
+
+def near_register(pitch, voice):
+    return REGISTERS[voice] - 6 + (pitch - REGISTERS[voice] + 6) % 12
+
+
+def outline_pair(f, third, destination, src):
+    """Sketch a two-unit move toward another key, leaving space for a tune."""
+    key, w = f.home, f.width
+    grid = [[0] * (2 * w + 1) for _ in range(4)]
+    for voice in (0, 1, 3):
+        grid[voice][:w] = [third.grid[voice][-1]] + [-1] * (w - 1)
+    for v in (0, 3):
+        if grid[v][0] <= 0:
+            grid[v][0] = close_tone(v, key)
+    # Both initial choices are overridden on a change of key.
+    f.rng.draw(3)
+    f.rng.draw(3)
+    if destination & 32:
+        direction = 1 if grid[0][0] < REGISTERS[0] else -1
+        below, above = (10, 50) if key & 32 else (59, 34)
+        middle = -1
+        end = absolute(above if direction > 0 else below, key)
+        for v in (0, 3):
+            grid[v][-1] = diatonic(grid[v][0], direction, key, 2 if key & 32 else 1)
+    else:
+        direction = -1
+        middle = key
+        end = absolute(37 if key & 32 else 5, key)
+        grid[3][-1] = near_register(end & 15, 3)
+    masks = f.rhythms[src : src + 2] + [1]
+    masks[0] |= 1
+    return direction, replace(
+        f,
+        voice=0,
+        span=2,
+        grid=grid,
+        marks=[32, 0, 0],
+        chords=[key, middle, end],
+        indices=[-1, -1],
+        rhythms=masks,
+        goal=-1,
+        offset=third.offset + third.span,
+        target=-1,
+        reuse=0,
+        neighbour=0,
+        limit=0,
+        last_mask=0,
+        options=3,
+        terminal_flags=3,
+        recenter=True,
+        local_keys=(key,) * 3,
+        moves=dict.fromkeys(range(2 * w + 1), 0),
+        constrain_harmony=True,
+    )
+
+
+def profile(line):
+    """Count attacks, ambitus and non-step motions, including repetitions."""
+    notes = [n for n in line if n > 0]
+    jumps = sum(a == b or abs(a - b) > 2 for a, b in zip(notes, notes[1:]))
+    return len(notes), max(notes) - min(notes), jumps
+
+
+def first_pair(f, third, inspect=None, *, source=None):
+    """Compose the model to be sequenced. A fourth playable attempt is final."""
+    setup = plan(f.seed)
+    direction, initial = outline_pair(
+        f, third, setup.keys[1], motif(f) if source is None else source
+    )
+    values = list(f.preferences)
+    for attempt in range(1, 5):
+        values[14] = 0
+        part = replace(
+            initial,
+            grid=[row.copy() for row in initial.grid],
+            chords=initial.chords.copy(),
+            rhythms=initial.rhythms.copy(),
+            marks=initial.marks.copy(),
+            moves=initial.moves.copy(),
+            preferences=tuple(values),
+            weights=preferences(f.rng, 2, 7),
+        )
+        if part.rhythms[0] >= 1 << f.width:
+            part.grid[0][1 : f.width + 1] = [0] * f.width
+            part.rhythms[0] = 1 << f.width
+            ok = False
+        else:
+            part, decisions = run_phrase(part)
+            ok = decisions[-1].accepted
+        if inspect:
+            inspect(part, ok)
+        if attempt == 4:
+            break
+        if ok:
+            attacks, span, jumps = profile(part.grid[0])
+            if attacks <= f.width and setup.mask == 15:
+                initial.direction += 1
+                initial.terminal_flags &= ~2
+                initial.options &= ~2
+                continue
+            if jumps >= 2 and span >= 6:
+                break
+        values = [(4, 6, 8, 11, 16)[f.rng.draw(5)] for _ in range(32)]
+        if ok:
+            values[12] *= 2
+    return direction, part, ok
+
+
+def triads(key):
+    """Diatonic triads, with a major dominant in minor."""
+    return (32, 50, 3, 37, 7, 8, 10) if key & 32 else (0, 34, 36, 5, 7, 41, 59)
+
+
+def shifted(chord, key, stride):
+    """Move the chord by diatonic steps, leaving other harmonies unresolved."""
+    scale = triads(key)
+    code = relative(chord, key)
+    if code not in scale:
+        return -1
+    return absolute(scale[(scale.index(code) + stride) % 7], key)
+
+
+def minor_mode(chord, key, direction):
+    code = relative(chord, key)
+    return 2 if code in (37, 3, 8, 50, 39, 10) or (code == 32 and direction < 0) else 1
+
+
+def close_tone(voice, chord):
+    """Use the closest root or third. The bass asks for a root only."""
+    for distance in range(1, 13):
+        pitch = REGISTERS[voice] + (1 if distance % 2 else -1) * (distance // 2)
+        role = chord_role(pitch, chord)
+        if role == 1 or (voice != 3 and role == 2):
+            return pitch
+    raise ValueError("no chord tone")
+
+
+def new_attack(blocks, direction, destination):
+    """Find the next entry when a previous fill left no shared pitch."""
+    n = len(blocks)
+    first = blocks[0]
+    prev = blocks[-1]
+    key = prev.home
+    v = n % 2
+    if prev.grid[v][-1] > 0:
+        return prev.grid[v][-1]
+    chord = prev.chords[-1]
+    if prev.grid[v][0] <= 0:
+        return close_tone(v, chord)
+    if not destination & 32 and n == 1:
+        role = chord_role(first.grid[0][0], first.chords[0])
+        offset = (0, 0, 3 if chord & 32 else 4, 6 if chord & 16 else 7, 10)[role]
+        return near_register((chord & 15) + offset, v)
+    if n == 1:
+        source = first.grid[0][0]
+    elif destination & 32:
+        source = prev.grid[v][0]
+    else:
+        source = blocks[-2].grid[v][0]
+    note = diatonic(source, direction, key, minor_mode(chord, key, direction))
+    return near_register(note, v) if n == 1 else note
+
+
+def next_pair(blocks, direction, destination, cadence):
+    """Advance by step or fourth and switch key at the first common triad.
+
+    Choose the scale for the ending pitches before testing for a pivot.
+    Shift the preceding harmonies in the new scale after that test.
+    """
+    prev = blocks[-1]
+    first = blocks[0]
+    n = len(blocks)
+    key, w = prev.home, prev.width
+    v = n % 2
+    grid = [[0] * (2 * w + 1) for _ in range(4)]
+    for i in (0, 1, 3):
+        grid[i][0] = prev.grid[i][-1]
+    grid[v][0] = new_attack(blocks, direction, destination)
+    for i in (0, 1):
+        if prev.grid[i][-1] > 0:
+            grid[i][1:w] = [-1] * (w - 1)
+    stepwise = bool(destination & 32)
+    stride = direction if stepwise else 3
+    current = prev.chords[-1]
+    if grid[3][0] <= 0:
+        grid[3][0] = close_tone(3, current)
+    end = shifted(current, key, stride)
+    chords = [current, -1 if stepwise else current, end]
+    mode = minor_mode(end, key, direction)
+    if relative(current, destination) in triads(destination):
+        key = destination
+    if stepwise:
+        for i in (v, 3):
+            grid[i][-1] = diatonic(grid[i][0], direction, key, mode)
+    for i, c in enumerate(prev.chords):
+        move = shifted(c, key, stride)
+        if move >= 0:
+            chords[i] = move
+    if not stepwise:
+        grid[3][-1] = near_register(chords[-1] & 15, 3)
+    goal = -1
+    if cadence or (n >= 2 and chords[-1] == destination):
+        goal = destination & 32
+        chords[1:] = [absolute(71, key), -1]
+        grid[v][-1] = grid[3][-1] = 0
+    for i in (v, 3):
+        if grid[i][-1] > 0 and chords[-1] != -1 and not chord_role(grid[i][-1], chords[-1]):
+            grid[i][-1] = 0
+    masks = first.rhythms.copy()
+    masks[0] |= 1
+    return replace(
+        first,
+        voice=v,
+        home=key,
+        local_keys=(key,) * 3,
+        grid=grid,
+        offset=prev.offset + 2,
+        goal=goal,
+        marks=[prev.marks[-1], 0, 0],
+        chords=chords,
+        target=near_register(key & 15, v) if v == 0 and goal >= 0 else -1,
+        rhythms=masks,
+        expected=tuple(motions(first.grid[0], first.home)),
+        include_start=prev.grid[v][-2] == 0,
+    )
+
+
+def play_pair(pair, inspect=None):
+    """Keep the model's motion on the first try, then release that constraint."""
+    for flags in (7, 3):
+        g = replace(
+            pair,
+            grid=[row.copy() for row in pair.grid],
+            marks=pair.marks.copy(),
+            chords=pair.chords.copy(),
+            rhythms=pair.rhythms.copy(),
+            options=flags,
+            terminal_flags=flags,
+            weights=preferences(pair.rng, 2, 7),
+            moves=dict.fromkeys(range(2 * pair.width + 1), 0),
+            limit=0,
+            last_mask=0,
+            neighbour=0,
+            reuse=0,
+        )
+        if flags == 3:
+            for i in (0, 1, 3):
+                if g.grid[i][0] > 0:
+                    g.grid[i][1] = -1
+        if inspect:
+            inspect("mel", g, None)
+        g, d = run_phrase(g)
+        if g.goal >= 0:
+            g.chords[-1] = absolute(g.goal, g.home)
+            g.marks[-1] |= 32
+        ok = d[-1].accepted
+        if inspect:
+            inspect("post", g, ok)
+        if ok:
+            return g, True
+    return g, False
+
+
+def support(g, mask, inspect=None):
+    """Write the middle line below an upper statement on the same grid."""
+    h = replace(
+        g,
+        voice=1,
+        options=0,
+        restricted=2,
+        bias=4,
+        density=6,
+        target=-1,
+        include_start=False,
+        weights=preferences(g.rng, 2, 7),
+        rhythms=[1, 0, 1],
+        moves=dict.fromkeys(range(2 * g.width + 1), 0),
+        limit=0,
+        last_mask=0,
+        neighbour=0,
+        reuse=0,
+    )
+    if inspect:
+        inspect("mel", h, None)
+    h, ok = fill_line(h, mask)
+    if inspect:
+        inspect("post", h, ok)
+    return h
+
+
+def alternate(f, direction, first, inspect=None, *, fills=None):
+    """Trade phrases until a dominant or tonic in the new key allows a cadence."""
+    setup = plan(f.seed)
+    dst = setup.keys[1]
+    first.preferences = f.preferences
+    blocks = [first]
+    cadence = False
+    for n in range(1, 99):
+        pair = next_pair(blocks, direction, dst, cadence)
+        if first.home & 32:
+            # Each imitation analyses the two-unit model again, in place.
+            lines = inflect_parts(
+                first.grid,
+                tuple(first.chords),
+                first.width,
+                first.home,
+                (2,) * 4,
+                (-1,) * 4,
+                tuple(pair.chords[1:]),
+                keys=first.local_keys,
+            )
+            first.grid = [list(row) for row in lines]
+            pair.expected = tuple(motions(first.grid[0], first.home))
+        g, ok = play_pair(pair, inspect)
+        if not ok:
+            return blocks, False
+        if not g.voice:
+            lower = support(g, setup.mask, inspect)
+            if fills is not None:
+                fills[n] = lower.rhythms
+        blocks.append(g)
+        if g.goal >= 0:
+            return blocks, g.home == dst
+        ending = relative(g.chords[-1], dst)
+        if n >= 2 and g.home == dst and ending in (7, 59, dst & 32):
+            if ending == dst & 32 and relative(g.chords[-2], dst) & 31 == 7:
+                return blocks, True
+            cadence = True
+    return blocks, False
+
+
+def join_pairs(blocks, fills):
+    """Join the successive two-unit phrases at the shared boundary."""
+    first, last = blocks[0], blocks[-1]
+    n, w = 2 * len(blocks), first.width
+    grid = [[] for _ in range(4)]
+    chords, marks, keys = [], [], []
+    masks = [[], []]
+    for i, block in enumerate(blocks):
+        stop = None if block is last else -1
+        for v in range(4):
+            grid[v].extend(block.grid[v][:stop])
+        chords.extend(block.chords[:stop])
+        marks.extend(block.marks[:stop])
+        keys.extend(block.local_keys[:stop])
+        for v, row in enumerate(masks):
+            if v == block.voice:
+                row.extend(block.rhythms[:2])
+            elif i in fills:
+                row.extend(fills[i][:2])
+            else:
+                row.extend([1, 0])
+    for v, row in enumerate(masks):
+        row.append(int(grid[v][-1] > 0))
+    p = replace(
+        first,
+        voice=3,
+        home=last.home,
+        local_keys=tuple(keys),
+        grid=grid,
+        chords=chords,
+        marks=marks,
+        indices=[0, 1] * (n // 2),
+        span=n,
+        goal=last.home & 32,
+        options=1,
+        terminal_flags=1,
+        target=near_register(last.home & 15, 3),
+        bias=4,
+        restricted=2,
+        density=6,
+        moves=dict.fromkeys(range(n * w + 1), 0),
+        last_mask=0,
+        neighbour=0,
+        reuse=0,
+        limit=0,
+        rhythms=[1] + [0] * (n - 1) + [1],
+        weights=preferences(first.rng, 2, 7),
+    )
+    return p, masks
+
+
+def bass_line(p, mask, inspect=None):
+    return fill_line(p, mask, inspect)
+
+
+def retry_bass(p, inspect=None):
+    """Discard the unsuccessful bass and use a regular two-attack pulse."""
+    p.grid[3][1:] = [0] * (p.span * p.width)
+    q = replace(
+        p,
+        restricted=14,
+        options=2,
+        density=0,
+        bias=0,
+        weights=preferences(p.rng, 2, 7),
+        rhythms=[5] * p.span + [1],
+        last_mask=0,
+        neighbour=0,
+        reuse=0,
+        limit=0,
+        moves=dict.fromkeys(range(p.span * p.width + 1), 0),
+    )
+    q, d = run_phrase(q, inspect)
+    return q, d[-1].accepted
+
+
+def complete(p, preceding):
+    """Mark the sequence and resolve minor sixths and sevenths across all parts.
+
+    The first minor unit can inherit a positive vote when a chord is
+    held through a pivot. The caller leaves the length in the register
+    used for this vote before the loop processes its first minor chord.
+    """
+    p.marks[0] |= 2
+    if any(key & 32 for key in p.local_keys):
+        parts = inflect_parts(
+            p.grid,
+            tuple(p.chords),
+            p.width,
+            p.home,
+            (2,) * 4,
+            preceding,
+            keys=p.local_keys,
+            prior_vote=p.span,
+        )
+        p.grid = [list(row) for row in parts]
+    return p
+
+
+@dataclass
+class Modulation:
+    """A complete passage and its trial history, including discarded lines."""
+
+    part: Phrase
+    masks: tuple
+    opening: tuple
+    attempts: int
+    fallback: bool
+    bass_retry: bool
+    filled: bool
+    before: int
+    trials: tuple
+
+
+def modulate(f, x, t, d):
+    """Continue the opening through its first planned change of key."""
+    from .bass import assemble
+    from .relay import choose, weave
+
+    before = f.rng.state
+    trials = []
+
+    def record(g, ok):
+        trials.append((g.voice, g.span, g.rng.state, ok, tuple(g.grid[g.voice])))
+
+    def observe(stage, g, ok):
+        if stage in ("post", "filled"):
+            record(g, ok)
+
+    source = motif(f) if t.source is None else t.source
+    direction, first, ok = first_pair(f, d.part, record, source=source)
+    attempts = len(trials)
+    fills = {}
+    if ok:
+        blocks, ok = alternate(f, direction, first, observe, fills=fills)
+    fallback = not ok
+    retry = False
+    if fallback:
+        # Failed imitations discard the new music but keep every draw.
+        # An unusable rhythm skips the note search, preserving its scale.
+        minor = int(f.rhythms[source] >= 1 << f.width)
+        draft = choose(f, x, t, d, minor, observe, initial_preferences=first.preferences)
+        p, masks, filled = weave(f, x, d, draft, observe)
+        # Each trial reads the old fragment in place, even when discarded.
+        f = replace(f, grid=[list(row) for row in f.grid])
+        revisit_fragment(f, source, draft.readings)
+    else:
+        p, masks = join_pairs(blocks, fills)
+        p, filled = bass_line(p, plan(f.seed).mask)
+        record(p, filled)
+        if not filled:
+            retry = True
+            p, filled = retry_bass(p)
+            record(p, filled)
+        masks.extend([[0] * (p.span + 1), p.rhythms])
+        complete(p, tuple(row[-2] for row in d.part.grid))
+    start = assemble(f, x, t, d)
+    rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(start, p.grid, strict=True))
+    return Modulation(
+        p, tuple(map(tuple, masks)), rows, attempts, fallback, retry, filled, before, tuple(trials)
+    )

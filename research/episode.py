@@ -113,19 +113,47 @@ class Draft:
 def episode_path(f, x, path, sign, src, opening):
     """First the lower part imitates the fragment, then the upper."""
 
+    return trade(
+        f, path, sign, src, opening, (1, 0), x.lines, x.partner.rhythms[-2], x.partner.marks[-1]
+    )
+
+
+def trade(
+    f,
+    path,
+    sign,
+    src,
+    opening,
+    order,
+    previous,
+    prior_mask,
+    mark,
+    *,
+    first_index=-1,
+    destination=None,
+    inspect=None,
+    initial_preferences=None,
+):
+    """Pass a fragment between voices over one of the ranked chord paths."""
     w = f.width
+    span = 2 * len(order)
     keys = path.labels
-    grid = [list(line[: 4 * w + 1]) for line in path.rows] + [[0] * (4 * w + 1) for _ in range(2)]
-    for row in grid[:2]:
+    grid = [list(line[: span * w + 1]) for line in path.rows] + [
+        [0] * (span * w + 1) for _ in range(2)
+    ]
+    if len(previous) > 3:
+        grid[3][0] = previous[3][-1]
+    for row in grid:
         if row[0] > 0:
             row[1:w] = [-1] * (w - 1)
-    marks = [x.partner.marks[-1]] + [0] * 4
-    rhythms = [[1] + [0] * 4 for _ in range(2)]
-    indices = [-1] * 4
+    marks = [mark] + [0] * span
+    rhythms = [[1] + [0] * span for _ in range(2)]
+    indices = [first_index] + [-1] * (span - 1)
     failed = 0
     minor = 0
-    source = f.grid[1][src * w : (src + 2) * w + 1]
-    for v, u in ((1, 0), (0, 2)):
+    source = f.grid[f.voice][src * w : (src + 2) * w + 1]
+    for index, v in enumerate(order):
+        u = 2 * index
         lo = u * w
         hi = lo + 2 * w
         part = [row[lo : hi + 1] for row in grid]
@@ -134,12 +162,13 @@ def episode_path(f, x, path, sign, src, opening):
         masks = f.rhythms[src : src + 2] + [1]
         if part[1 - v][0] > 0 and abs(opening) > 1:
             masks[0] -= 1
-        if not u and x.partner.rhythms[-2]:
+        if not u and prior_mask:
             masks[0] |= 1
         if not masks[0] & 1:
             expected[1] = 99
         for flags in (7, 3, 1):
-            values = list(f.preferences)
+            values = list(initial_preferences or f.preferences)
+            initial_preferences = None
             segment = [row.copy() for row in part]
             if flags == 7:
                 values[29:31] = 16, 4
@@ -153,14 +182,14 @@ def episode_path(f, x, path, sign, src, opening):
                     masks[1] |= 1 << (w - 1)
             prefix = tuple(grid[v][:lo])
             if not u and not masks[0] & 1:
-                prefix = tuple(x.lines[v][:-1])
+                prefix = tuple(previous[v][:-1])
             pair = replace(
                 f,
                 span=2,
                 voice=v,
                 prefix=prefix,
                 offset=len(prefix) // w,
-                home=f.home,
+                home=f.home if destination is None else destination,
                 goal=-1,
                 grid=segment,
                 chords=list(path.chords[u : u + 3]),
@@ -182,18 +211,24 @@ def episode_path(f, x, path, sign, src, opening):
                 recenter=flags != 7,
                 contour_weight=8,
             )
+            if inspect:
+                inspect("mel", pair, None)
             if masks[0] >= 1 << w:
                 pair.rhythms[0] = 1 << w
                 pair.grid[v][1 : w + 1] = [0] * w
                 finish(pair)
+                if inspect:
+                    inspect("post", pair, False)
                 continue
             pair, choices = run_phrase(pair)
+            if inspect:
+                inspect("post", pair, choices[-1].accepted)
             minor = choices[-1].history[3] & 2
             if choices[-1].accepted:
                 break
         failed += flags != 7
         grid[v][lo : hi + 1] = pair.grid[v]
-        if v == 1 and grid[v][hi] > 0:
+        if u + 2 < span and (grid[v][hi] > 0 or span == 6):
             for i in range(hi + 1, hi + w):
                 if not grid[v][i]:
                     grid[v][i] = -1

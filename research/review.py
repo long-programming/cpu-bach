@@ -51,11 +51,21 @@ def inflect(
 
 
 def inflect_parts(
-    parts, chords, w, key, strengths, preceding, following_chords=(), *, skip_first=(), keys=()
+    parts,
+    chords,
+    w,
+    key,
+    strengths,
+    preceding,
+    following_chords=(),
+    *,
+    skip_first=(),
+    keys=(),
+    prior_vote=0,
 ):
     """All parts vote on the same alteration. One descending sixth can be exempt."""
     lines = [list(notes) for notes in parts]
-    previous = 0
+    previous = prior_vote
     for u, chord in enumerate(chords[:-1]):
         if keys:
             key = keys[u]
@@ -106,7 +116,8 @@ def inflect_parts(
         previous = vote
         for voice, line in enumerate(lines):
             for i in range(start, start + w):
-                pc = (line[i] - root) % 12
+                # A pitch below the root reads the zero padding before the pitch-class map.
+                pc = max(0, line[i] - root) % 12
                 if line[i] > 0 and pc >= 8 and vote:
                     line[i] += int(vote > 0 and (voice, i) != exception) - (pc & 1)
     return tuple(tuple(line) for line in lines)

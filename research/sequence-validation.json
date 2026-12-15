@@ -1,0 +1,17 @@
+{
+  "attempts": 7016,
+  "bass_retry": 83,
+  "count": 4096,
+  "fallback": 66,
+  "first_seed": 0,
+  "interrupted": 0,
+  "lengths": {
+    "6": 830,
+    "8": 1258,
+    "10": 1376,
+    "12": 168,
+    "14": 464
+  },
+  "searches": 34333,
+  "sha256": "3933fe1722f8f096d2c86a2c79c93576ec3046511bcd6c6dd75d170e9b8a2f0f"
+}

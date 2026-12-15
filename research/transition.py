@@ -61,6 +61,7 @@ class Transition:
     rhythms: tuple
     source: int | None = None
     relaxed: int | None = None
+    first_index: int = -1
 
 
 def transition(f, x, *, workspace=None):
@@ -105,4 +106,5 @@ def transition(f, x, *, workspace=None):
         keys,
         tuple(last.marks),
         tuple(tuple(p.rhythms) for p in parts),
+        first_index=lead.indices[0] if x.link else -1,
     )
