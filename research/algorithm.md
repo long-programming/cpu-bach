@@ -13,7 +13,7 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-This is a reproducible account of the observed paths. A complete independent port still needs every form-specific generator, all branch scoring terms, live scheduling and a transcription of the performance engine. The local 3DO mode runs those original composition routines directly. **Studio variations** uses the reconstructed planner with independently written arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [first decision](opening.py) can also run on its own without a disc. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -178,7 +178,9 @@ Melodic movement introduces a different problem: a step along a scale need not b
 
 The scale is determined by the key at `0x54550` and, for minor keys, a mode chosen by the caller. The masks around `0x55730–0x5573c` encode major `0xab5`, harmonic minor `0x9ad`, ascending melodic minor `0xaad` and natural minor `0x5ad`, with bit zero representing the tonic. Minor mode 0, 1 or 2 selects the respective minor mask. Moving downward does not by itself select a different mask.
 
-The independent [diatonic function](harmony.py) reaches the same answers using direct indexing. For a nonzero displacement, divide pitch minus root by 12 to get octave and pitch class. Map the pitch class through `[0,0,1,2,2,3,3,4,5,5,6,6]`. Add the signed step count, then use quotient and remainder on division by seven to compute the octave shift and the index in the selected scale. For instance C♯ in C major maps to degree zero. A step up yields D, a step down yields the B below, and a zero step keeps C♯. We checked 12 roots × 12 starting pitch classes × 15 displacements from −7 through +7 × four scales against the original.
+In the ordinary register range, the independent [diatonic function](harmony.py) can use direct indexing. For a nonzero displacement, divide pitch minus root by 12 to get octave and pitch class. Map the pitch class through `[0,0,1,2,2,3,3,4,5,5,6,6]`. Add the signed step count, then use quotient and remainder on division by seven to compute the octave shift and the index in the selected scale. For instance C♯ in C major maps to degree zero. A step up yields D, a step down yields the B below, and a zero step keeps C♯. We checked 12 roots × 24 starting pitches (1–12 and 36–47) × 15 displacements from −7 through +7 × four scales against the original.
+
+**The low bass exception.** The seed-93 Gigue diverged on voicing call 494. The scale membership test adds 12 to pitch minus root. The initial correction for a chromatic pitch omits the 12. In G harmonic minor, internal pitch 5 puts that second lookup two bytes before the table, where the observed value is zero. A movement of +2 then walks through 6 and 7. Treating this as ordinary octave arithmetic gave 9 and changed the following voicing. Preserving the original lookup behavior reproduced all 3,829 voicing calls and the complete 1,158-attack Gigue.
 
 ## 5. How the forms write music
 
@@ -238,17 +240,74 @@ These are instruction visits measured with [profile.py](profile.py), each with s
 
 The paired selection invokes the prelude then the fugue. The profiler measures the first movement of a selected form. The complete probe captures both in separate machines with a shared tonic and seed. A visit to the route entry is a call, not a count of key changes. In particular the dance counts warrant further study of rejection in the caller.
 
-## 6. Two recursive searches
+## 6. Three recursive searches
 
-A candidate can fit the current chord yet still make a poor melodic continuation. For example, the recovered contour scorer gives the voice-zero sequence C–D–E–F in C major a score of +8 before scaling, but assigns C–C–C–C a score of −18. The two recursive searches described below combine musical preferences with harmonic membership, register and other considerations; the contour score alone does not determine the winning notes.
+The second note of the seed-42 fugue could have been A or B. Both scored **32**. The difference emerged when the program scored the paths through the next chord. The best continuation through A reached **117**. The best through B reached **120**.
+
+Three decisions interact here. Which chords can come next? How can the parts realize those chords? Which notes should connect one beat to the next? The program can call the voicing search while it is still exploring chords. In other passages it sends the best available harmony for each pitch class to the melody search.
+
+| Search in the seed-42 fugue | Calls from outside the search | Visits including recursion | Complete candidates |
+|---|---:|---:|---:|
+| [Chord progression](progression.py) · `0x214d4` | 104 | 75,903 | 14,340 |
+| [Voicing](voicing.py) · `0x234fc` | 13,930 | 236,964 | 42,206 |
+| [Melodic continuation](melody.py) · `0x293e0` | 1,310 | 26,194 | 18,228 |
+
+A completed candidate can lose. A visit can end before any pitch is scored, or try many pitches in succession. For example, the 26,194 melody visits produced **44,053 scored trials**. The voicing search received 13,926 calls from completed harmonic paths and four direct calls. The plain chorale exercises the harmonic search alone at this seed.
+
+### Why the opening goes G–B–A–G
+
+The opening G is given to the second voice. The eight rows below show every second note that reached the scoring stage, in trial order. The last column gives a highest-scoring path through each note. Pitch names follow Partita's mapping to MIDI. The counts and endpoint scores were observed at `0x2b764` and independently reproduced from the inputs.
+
+| Second pitch | Partial score | Endings tried | Best final score | Four-note path |
+|---|---:|---:|---:|---|
+| G3 · 31 | −27 | 13 | 34 | G4–G3–A3–B3 |
+| B3 · 35 | 0 | 12 | 52 | G4–B3–C4–B3 |
+| D4 · 38 | 21 | 23 | 73 | G4–D4–C4–B3 |
+| F♯4 · 42 | 30 | 7 | 104 | G4–F♯4–A4–G4 |
+| A4 · 45 | 32 | 7 | 117 | G4–A4–B4–C5 |
+| **B4 · 47** | **32** | **23** | **120** | **G4–B4–A4–G4** |
+| D5 · 50 | 6 | 21 | 66 | G4–D5–C5–B4 |
+| G5 · 55 | −39 | 11 | −10 | G4–G5–F♯5–E5 |
+
+Follow the winning path in internal pitch numbers. After the prepared 43, trial 47 scores 32. Pitch 45 brings the running score to 38. Returning to 43 raises it to 102. G fits the E minor alternative worth 20. At this boundary the register center is 44, one semitone away, with a multiplier of two. **102 + 20 − 2 = 120**. The first window used 166 small random draws and reached 117 endpoints. No appeal to a general rule about Bach's style is needed to explain the three-point win.
+
+Run `python3 -m research.opening` from the repository root with standard Python. The [worked example](opening.py) calculates the random state from seed 42, reconstructs the rhythm and initial pitch, scores the 14 observed harmonic paths and searches for the melody. The section route, controller settings and surviving harmonic paths are inputs from this particular trace. It supplies neither the winning notes nor their scores. It does not generate a whole fugue from a seed on its own.
+
+### How the opening rhythm arrives
+
+A small [pattern generator](rhythm.py) makes repetition audible across a phrase. Imagine eight labels, 0 through 7. At `0x40184` the program draws a bit at each of seven internal nodes of a binary tree, redrawing the group until exactly three bits are set. Working from the bottom upward, each marked node copies one half of its block over the other. A coin flip chooses the direction. It rejects the result unless between two and six labels are odd. The same construction works with four or sixteen leaves, with half the leaf count minus one marked nodes and an allowed odd count between one quarter and three quarters of the leaves.
+
+When called from `0x276d0`, an extra pass at `0x3ffc8` shifts the fourth consecutive identical index by one modulo eight. If all six comparisons two positions apart agree, it shifts the final pair by two. In triple meter it expands the pattern by repeating every second entry. The index selects a rhythm row. Other callers can use the raw copy pattern.
+
+From the first key plan to the opening melody, the observed route consumes **211 more draws**. One chooses the entering voice. The first pattern takes 38 draws, a fresh rhythm bank takes 137, the next pattern takes 27, and the harmonic preferences take eight. The resulting random state is 4,242,312,996. The two index sequences are `4 5 4 5 4 5 4 5` and `2 3 2 3 5 5 7 7`. The first pattern comes from a different caller that skips the extra pass.
+
+The second sequence picks row 2 with mask 15. For a long subject, `0x27ea0` changes 15 to 14, clearing the first subdivision. The pitch search at `0x27de0` tries the register center, one below, one above, two below and so on. Here the center is 40 and the required chord root is G, so the search lands on 43. The controller temporarily uses mask 5 for the following unit during this trial. Different forms and seeds can take different routes through these helpers.
+
+### Choosing the next harmony
+
+The harmonic search can keep several futures available until the melody needs them. In the opening window it reaches 14 endings in 104 visits. Grouping them by the first move gives five choices. C scores 16, D scores −24, E minor scores 20, A minor scores 0 and holding G scores −16. G belongs to C, E minor and G major. The largest of their scores, 20, becomes G's starting grade for the coming boundary. The eventual score can realize a different chord as the remaining voices are written.
+
+1. **Build weights.** At `0x20f24`, draw eight values from 0, 8 and 16. Flag 256 replaces entries 4 and 5 with −999 and −16. Internal type 3 sets entry 2 to zero. The overwritten draws still advance the stream. For row `i` and column `j`, `0x211a0` starts at `i × (p[0] − 4) − trunc(j × (p[1] − 8) / 2)`. Add entry 4 for chord bit 16 and entry 5 for bit 64. With flag 256, a seventh other than relative code 71 gets −999. With flag 128 subtract 16 times a chord distance.
+2. **Measure distance.** For each pitch class in only one of the two chords, look up and down one to five semitones for the nearest member of the other chord. Sum the first successful distances. The downward lookup can read the zero padding below the pitch-class table. Even for a minor destination table the source argument at `0x2138c` comes from the major row.
+3. **Expand.** Express the preceding harmony relative to its local key, locate its row in the major or minor vocabulary and try up to eight successors in order. The program can also hold the previous chord before the last unit, charging `4 × (p[2] − 4)`. A metrical mask controls when change is permitted. Other gates include fixed notes, the availability of diminished and seventh chords, and whether the local tonic has been established. A closed cadence requires a dominant root followed by the tonic row in the home key.
+4. **Score.** Skip weights below −900. Returning to the chord from two units ago costs 128. From the third step onward, compare three successive root motions, mapped to scale degrees in the current key. Matching the first motion adds `6 × p[7]`. Matching the immediately preceding motion adds `2 × p[6]`. The table lookup here also collapses observed negative differences to zero.
+5. **Try other keys.** After the continuation in the current key, an established branch can test five potential destinations. The chord must have an allowed role as a pivot in that key. The changed-key path adds `4 × (p[3] − 4)` and clears the establishment flag. A pivot coded as zero deducts 100 from the running value used for subsequent destination attempts. Near the end the search restricts distance from home and requires the final key to match.
+6. **Keep or prune.** A strictly better complete path replaces the incumbent, saving chords, keys and edge identifiers. It raises each running lower bound to at least the recorded prefix grade minus 32. Ordinary branches below that bound can stop early. A voicing callback bypasses this pruning, as do the first qualifying fixed-note searches of at most eight units while the completion count is at most 100. When a particular decision is in focus, the search also keeps the best grade and local key for each of the eight moves and the hold.
+
+The [executable model](progression.py) makes the order of the tests explicit. The vocabulary rows, destination offsets and pivot lists remain inputs from the local pressing. In the first window the winning harmonic path is G–E minor–A minor. The opening move to E minor costs 8. The following move earns 28. Its net grade of 20 is the contribution used in the melody example above.
 
 ### Voicing and register
 
 The voicing search considers how to realize a harmony in the individual parts. The same pitch class can be placed in several octaves, and the appropriate register depends on the voice and earlier material. The routine tries pitches in context, then scores the resulting local texture.
 
-The caller at `0x23460` enters `0x234fc` with a location, starting depth zero, a budget derived using integer division and an initial flag. The search reads harmony at `0x6010c` and the local key at `0x5fea4`. It can call the diatonic step and chord membership helpers, read other positions in a voice, and classify a candidate via `0x36e34`. When lifting a pitch class by octaves, the code at `0x23c40–0x23cb8` uses a register target and part of an earlier pitch deviation. It writes a trial byte into a voice lane at `0x23cd0`, then recurses with depth +1 at `0x23ce4`; a separate path can advance at `0x23d14`.
+The [voicing model](voicing.py) advances a whole harmonic unit at a time. The first unit keeps prepared material. Later units use the preceding chord and local key to select the movement scale. A missing target chord ends that branch.
 
-Harmonic membership and register constrain the texture, while the contour scorer adds a melodic preference. The evaluation path calls `0x243a4` and compares with a running value at `0x541d0`. The caller multiplies the contour score by the weight at `0x540d8` and adds it to the candidate score. A strict improvement at `0x235b8` leads to a save via `0x37ccc`.
+* **Directed motion.** For an instruction with absolute value below 98, start from the last positive pitch, move by the specified number of scale degrees and find the nearest chord tone. Search downward first on a tie. Each semitone of correction costs four times the distance weight. Each pitch-class doubling against an earlier sounding part costs four times the doubling weight. A second instruction can add another attack one tick later.
+* **Free choice.** Code −99 permits a search when the slot is open or the entry descriptor permits replacement. Enumerate pitch classes 1 through 12, ending with C. Exclude pitch classes already present in the other parts, with an exception for the opening root. Code 99 clears a later attack unless preservation is enabled.
+* **Register.** Subtract the part's offset from its register center. If the group matches the one two units back, add half the earlier deviation from the center, truncating toward zero. Raise a candidate by octaves until it is at least 12 and either reaches the target or exceeds 48. Sibling attempts reuse the working rows. If no free choice produces a branch, the search advances once with the prepared material.
+* **Selection.** At a complete path add the weighted contour score if enabled. There are **three slots** at `0x541d0`, followed by the index of the weakest. Replace only on strict improvement. Recompute the weakest index by taking the first minimum. The retained alternatives can differ from the final working rows.
+
+For the first voicing call of fugue 42, take D–G–D in G major. Voice 1 starts at F♯ (42). A zero step leaves F♯, which moves one semitone to G (43) to fit G major. Moving down four scale degrees gives C (36). The nearest tone of D major is D (38). Corrections total three semitones at a weight of eight, so the starting grade of −17 becomes **−17 − 4 × 8 × 3 = −113**. The contour weight is zero here. The first slot wins and the second becomes the next replacement target.
 
 ### What counts as a good melodic contour, reconstructed
 
@@ -262,13 +321,18 @@ The scorer can track several melodic groups independently and gives voice zero t
 2. If there is no pending interval, store this change. Otherwise a mismatch or zero clears the pending interval. The mismatch itself is not kept as the start of another pair.
 3. A matching nonzero interval of magnitude one or two earns `weight × (3 − magnitude)` unless bit zero of `0x524b4` requires ascending motion and the change is downward. A matching change remains pending, allowing a longer sequence to keep earning points.
 
-In the opening example, C–D–E–F has steps +1, +1, +1 in one group, whereas C–C–C–C has three zero changes. A chromatic shift within one mapped degree can also count as zero. See [contour](harmony.py) for a direct implementation.
+For voice zero in C major, C–D–E–F has steps +1, +1, +1 in one group and earns 8 before weighting. C–C–C–C has three zero changes and loses 18. A chromatic shift within one mapped degree can also count as zero. See [contour](harmony.py) for a direct implementation.
 
 ### Note-level search
 
-The second search considers a note-level continuation in the context of the surrounding voices and upcoming harmony. It explores alternatives, evaluates partial paths and keeps an improved continuation. In contrast to a purely local chord-membership test, this procedure can take account of how the passage develops over time.
+The [melody model](melody.py) follows one part from the first subdivision after a unit boundary through the next boundary, inclusive. An attack mask controls which ticks can sound. A held pitch can move the clock forward without a draw. A scored trial receives a random term even if it is later pruned. Reordering candidates would give those draws to different notes.
 
-To prepare the search, the caller saves a window of the grid at `0x5462c`, prepares context via `0x28f0c` and calls `0x2b938` to grade the upcoming harmony. The entry at `0x286a0` calls `0x293e0`, which can recursively call itself at `0x297ec`, `0x29a70` and `0x2b5e8`. The following summarizes one scoring path; it omits other candidate construction and special-case branches.
+* Start with the previous attack and the elapsed time since it sounded. Enumerate semitones from low to high. The usual radius is an octave or the distance down three, four or five scale steps, depending on phase, rhythm and preferences. A fixed note can widen the range. The outer pitch limits are 6 and 66, normally tightened to 12 and 60.
+* Test scale membership, chord role, the next boundary table, any required pitch and prescribed motion. Check the previous step and the time to the next attack. Repeated notes require permission from a separate set of gates. A short non-chord note can pass where a leap to a long one would fail.
+* Penalize excessive register distance, leaps without contrary recovery, tritones and unresolved sevenths. A repeated motion can earn a bonus for matching the preceding step, the one two ticks earlier or the one a unit earlier. The reference passage can reward similar pitch and motion independently. These musical labels describe the effects of the arithmetic.
+* Compare simultaneous voices. Track three masks for unisons, fifths and related intervals. Conflicts with the stored masks can cost 128 or 256 depending on phase. At a complete endpoint add the upcoming chord and register terms. Keep the winning pitches, signed steps and history together.
+
+To prepare the search, the caller saves a window of the grid at `0x5462c`, prepares context via `0x28f0c` and calls `0x2b938` to grade the upcoming harmony. The entry at `0x286a0` calls `0x293e0`, which can recursively call itself at `0x297ec`, `0x29a70` and `0x2b5e8`. The loop below summarizes the main scoring path.
 
 ```text
 build the local scratch window and next-chord scores
@@ -293,13 +357,35 @@ The small draw can change near ties, while the much larger crossing cost strongl
 
 When a path reaches a leaf, the search adds the result of `0x2bcdc`. A conditional term at `0x2b760` subtracts four times preference 11. The branch at `0x2b76c` retains the incumbent on a tie.
 
-The executable also contains a mechanism for retaining multiple ranked alternatives, rather than just a single incumbent. This path is gated by `0x54574`. At `0x2c440` it initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. The insertion routine at `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. **No measured seed-42 form entered the ranked insertion path.** The presence of this code does not establish that ordinary playback always uses a top-eight search.
+The executable also contains a mechanism for ranking eight note-level alternatives. This separate note-ranking path is gated by `0x54574`. At `0x2c440` it initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. The insertion routine at `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. **No measured seed-42 form entered the ranked insertion path.** The presence of this code does not establish that ordinary playback always uses a top-eight search.
+
+### What the melodic preferences control
+
+These are zero-based indices into the live 32-word array at `0x54584`. They differ from the eight harmonic weights at `0x5320c`. The formulas describe the relevant branches. They do not imply that each term fires for every note. Let *d* be the absolute step in scale degrees.
+
+| Index | Effect in the reconstructed searches |
+|---|---|
+| 0, 1 | Charge `p[0] × d` for a close attack or `floor(p[1] × d / 2)` when more time has elapsed or motion starts from the unit's opening attack. |
+| 2 | A leap of more than one degree across a unit boundary costs twice this weight. |
+| 4, 5, 6 | Reward a signed step matching the preceding step, the one two ticks ago if the pitch differs, or the one a unit ago. These bonuses can accumulate. |
+| 7 | A leap exactly undoing the preceding motion costs twice this weight if either adjacent duration is one tick. |
+| 8 | Compare a reference passage. Matching the attack mask at that phase earns twice the weight and disagreement costs twice the weight. Closeness of pitch and motion also contributes. |
+| 9 | For a longer note add half the product of this weight and the local scale-degree preference, truncated toward zero. |
+| 10, 12 | Favor chord members inside the unit. Longer attacks use index 10, short ones use the square of index 12. Flags for sevenths and diminished chords alter the factors. A high index 12 can widen the search. |
+| 11 | If a seventh fails to descend a step, charge four times this weight, or sixteen times across a change of movement key. An unresolved target at an endpoint can cost four times the weight. |
+| 13 | Continuing in the same direction with a leap after a single step can cost twice this weight. A very close attack can be rejected outright. |
+| 14 | Cleared by the next-harmony helper. Its broader musical purpose is unresolved. |
+| 16, 17 | Reward matching a reference chord role and penalize doubling an occupied pitch class at the next boundary. |
+| 29 | Penalize deviations from explicit motion instructions. For a prescribed leap, scale the error in degrees by eight times this weight. |
+| 30 | On even phases, multiply the vertical interval grade by this weight. Double the charge when the phase is divisible by four. |
+
+The isolated models do not assign definitive meanings to positions 3, 15, 18–28 or 31. A zero in a trace can also reflect a later override.
 
 ### Intervals between voices, reconstructed
 
 When several voices sound together, the composer needs information about the intervals between them. The recovered helper summarizes those relationships in two ways: a single grade and separate masks identifying specific neighbors. This retains information about which voices form particular intervals even when they receive the same overall grade.
 
-The routine at `0x2c204` reads up to eight scratch lines with stride 9 at `0x546b8`. For each sounding neighbor compute `d = (trial − neighbor) mod 12`. It returns a grade and writes three masks at `0x55720`, `0x55724` and `0x55728`, with each bit identifying a voice. The first mask records matching pitch classes; the other two distinguish intervals of seven and five semitones by pitch order. A tritone sets both bits.
+The routine at `0x2c204` reads up to eight scratch lines with stride 9 at `0x546b8`. For each sounding neighbor the usual calculation is `d = (trial − neighbor) mod 12`. The actual table index is `48 + trial − neighbor`. For trial 9 against 59 this reaches the zero-filled bytes before the table and sets the same-class bit. The model reproduces that observed edge case. It returns a grade and writes three masks at `0x55720`, `0x55724` and `0x55728`, with each bit identifying a voice. The first mask records matching pitch classes; the other two distinguish intervals of seven and five semitones by pitch order. A tritone sets both bits.
 
 | d | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -318,7 +404,9 @@ The note search can evaluate a continuation against the next chord as well as th
 
 One condition in this calculation illustrates why matching the original's arithmetic is not enough unless the memory accesses also match. The earlier-entry read at `0x2c1c4–0x2c1c8` uses `0x60aa0 + 16 × voice + 4 × (unit − 1)`, whereas initialization normally indexes this storage with the two dimensions reversed. Testing the conventional order produced a mismatch, 64 versus 128. The machine's actual addressing resolves it. Whether this was intended is unknown.
 
-Other parts of the table builder account for occupied pitch classes, including a twice-weighted deduction around `0x2bc98`. `0x2bcdc` combines the table contribution, doubled for bass, with the terminal evaluation. The test of the individual contribution does not cover the entire table builder.
+For a known harmony the builder grades all 12 pitch classes. A nonzero role matching the reference role receives preference 16. For an unresolved harmony the builder starts with the best available grade for each class, keeping the first winner on a tie. Calls to the individual contribution routine clear preference 14. If the boundary is fixed, its pitch class is set to 99 before applying the following deductions.
+
+For each other part with a positive attack at that tick subtract twice preference 17 from its class. Subtract another 99 when the raw pitch-class lookup indexed by class minus movement key returns 11. Negative indices here read zero in the observed runs. `0x2bcdc` combines the resulting contribution, doubled for bass, with the terminal evaluation. [The table comparison](verify_tables.py) checks all 12 grades before the melody search uses them.
 
 ### Segment endpoints, reconstructed
 
@@ -341,6 +429,8 @@ Partita maps each harmonic unit to a quarter note at 24 pulses per quarter, adds
 
 ## 8. Reproduction and limits
 
+For the worked example and regression tests, run `python3 -m research.opening` and `python3 -m unittest tests.test_searches` from the repository root. They require no disc or ARM emulator.
+
 After the [local setup](../README.md), run from the repository root with `DISC` pointing to the owned BIN or ZIP. The following comparisons use the recognized pressing. They never write back to it.
 
 ```sh
@@ -349,6 +439,14 @@ After the [local setup](../README.md), run from the repository root with `DISC` 
 .venv/bin/python -m research.verify_choices "$DISC"
 .venv/bin/python -m research.verify_harmony "$DISC"
 .venv/bin/python -m research.verify_forms
+.venv/bin/python -m research.verify_rhythm
+.venv/bin/python -m research.verify_opening
+.venv/bin/python -m research.verify_progression 2
+.venv/bin/python -m research.verify_voicing 2
+.venv/bin/python -m research.verify_melody 2
+.venv/bin/python -m research.verify_tables 2
+.venv/bin/python -m research.substitute --seed 42 --rebuild-weights 2
+.venv/bin/python -m research.sweep --full --jobs 4
 .venv/bin/python -m research.profile 2 --seed 42
 .venv/bin/python -m research.original 42 2 > local/fugue42.json
 ```
@@ -359,7 +457,35 @@ The last command returns a rendered score plus the raw key and harmony sequences
 |---|---|---|
 | [check.py](check.py) | Seeds 0–2,047 | Type 7 width, length parameter, mask, 32 preferences, eight rhythm rows, four keys and state at `0xfce4`. Separate key walks with 4–9 slots and secondary stream draws. |
 | [verify_choices.py](verify_choices.py) | 7 programs × 256 seeds | Selected form, instrument and home key. Includes previous-form rejection inputs and positions across the 48-piece counter. |
-| [verify_harmony.py](verify_harmony.py) | 8,640 diatonic steps, 4,608 roles, 1,024 vertical comparisons, 1,024 terminal cases, 2,048 next-harmony cases, 1,024 contours | Local numerical agreement, including the masks. Contexts for the last four groups are synthetic and reproducible. |
+| [verify_harmony.py](verify_harmony.py) | 17,280 diatonic steps, 1,024 chord distances, 4,608 roles, 1,024 vertical comparisons, 1,024 terminal cases, 2,048 next-harmony cases, 1,024 contours | Local numerical agreement, including the masks. Contexts for the last four groups are synthetic and reproducible. |
 | [verify_forms.py](verify_forms.py) | All 16 menu selections at seed 42 | Regression counts and the fugue fingerprint on the isolated executable. This is a consistency check of the worker, not independent verification against hardware. |
+| [verify_rhythm.py](verify_rhythm.py) | 768 copy patterns, 256 meter adjustments, 768 banks, 176 entrance masks and 384 pitches | Pattern contents and stream position, with synthetic inputs. |
+| [verify_opening.py](verify_opening.py) | Seed 42, first fugue window | Every trial and completed continuation in order, the 12 boundary grades, initial and final generator states and the returned score. |
+| [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
+| [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |
+| [verify_voicing.py](verify_voicing.py) | 13,930 calls in the seed-42 fugue | The working rows, three scores, replacement index and stored rows for improved slots. |
+| [verify_melody.py](verify_melody.py) | 1,310 calls in the seed-42 fugue | Returned scores, generator state, phase maxima and successful pitch, step and history outputs. |
 
-**Still open.** Translate the remaining candidate enumerators and scoring branches, especially the generation of admissible pitch sets before contour scoring. Identify the remaining voice instruction codes, dance rejection conditions and all 32 preference meanings. Trace the original multi-movement controller beyond one generation call. Compare timed note events against the running console or a full-system emulator with the same saved parameters. Instrument-dependent composition, timing feedback and exceptional seeds are the main reasons an isolated run could differ. The present results support the specific reconstructions above and do not prove identical behavior for every piece.
+### Replacing the searches during composition
+
+Replaying one call at a time can hide a mistake if the next call starts with the original answer. [The substitution experiment](substitute.py) instead feeds the Python decisions back to the original controller. It intercepts all three entry calls and raises an error if the original recursive routines execute. It also replaces the reduction of harmonic candidates to 12 pitch classes and the scoring of the upcoming boundary.
+
+A second run uses the ordinary isolated ARM worker. We compare the complete decoded scores and the trace records, including chord and key sequences, section descriptors, random draw counts and a SHA-256 digest over all 14,720 bytes of the eight voice lanes. This includes workspace outside the audible passage. The comparison covers musical data before audio synthesis.
+
+**2,048 of 2,048 comparisons matched.** [The full sweep](sweep.py) ran all 16 menu selections at each of 128 seeds (0–126 and 65,535). The paired selection generates two movements, for a total of 2,176 movement runs per side. Some menu choices share material, and some forms skip one or more searches. The [machine-readable results](validation.json) record coverage and an aggregate fingerprint. Each count represents a seed and menu selection. Two selections can produce the same music.
+
+| Search | Comparisons reaching it | Visits, including recursion | Completed candidates |
+|---|---:|---:|---:|
+| Chord progression | 2,048 | 77,776,170 | 6,732,403 |
+| Voicing | 1,883 | 130,104,541 | 29,672,664 |
+| Melody | 1,901 | 33,514,212 | 24,740,299 |
+
+The combined fingerprint covers a line for each comparison, in ascending seed and menu order. Each line contains the seed, menu number and one grid digest per movement, separated by spaces and terminated by a newline. The script computes the fingerprint only after each comparison succeeds. A failed run cannot produce a successful summary.
+
+A further experiment with `--rebuild-weights` also replaced the draws of harmonic preferences and computation of the transition weights. It matched all 16 selections for seeds 0, 42, 93 and 65,535. This test exposed an unexpected dependency. In the seed-0 Allegro, the ARM instruction at `0x28840` reads a stack word that contains `0x4ad94`, the return address from a much earlier random draw. The next instructions write it into the rhythm workspace at `0x60da0`. Replacing those draws without preserving the stack contents changed the score. Reproducing the two call frames restored the original 806 attacks and grid digest. This is an observation in the isolated worker. A console run with different stack contents could behave differently.
+
+### What remains to be reconstructed
+
+The three searches are independent implementations of the observed paths. **The full composition still uses the original controller.** It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The disc-free opening example supplies a single observed route through those decisions. The desktop and Android players retain their existing engines.
+
+To remove those remaining inputs, trace each form from setup to its first search, then compare every subsequent window's inputs before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

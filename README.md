@@ -4,7 +4,7 @@ This project investigates how the 1994 C.P.U. Bach for the 3DO composes music. I
 
 ## [Reverse-engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
-The illustrated report traces Sid Meier and Jeff Briggs's original program's random choices, key planning, melodic searches and scoring of relationships between voices. It distinguishes measured behavior from independently reconstructed algorithms and musical interpretations, and explains what remains to be verified.
+Why does the fugue begin G–B–A–G? [Listen to the two closest contenders](https://long-programming.github.io/cpu-bach/#opening) and see why one won by three points. We replaced the chord, voicing and melody searches inside Sid Meier and Jeff Briggs’s original controller. [All 2,048 comparisons matched](https://long-programming.github.io/cpu-bach/#s9) across 128 seeds and 16 menu selections.
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
@@ -104,6 +104,8 @@ The UI sleeps between events when stopped. It caches the score image, refreshes 
 ```
 
 The desktop test uses temporary Qt settings, offscreen Qt and SDL dummy output. It exercises play, pause, seeking, five views, mixer reset and saved queue transitions. The optional disc test also checks cancellation, the known fugue and weighted selection. One five-second sample on the development workstation measured 0.002% of one core idle, 0.814% playing Studio and 0.828% playing the 3DO fugue. Measurements exclude initial synthesis, emulation, the desktop compositor and a physical audio device. On this installation the system audio libraries log SDL3 and GLib/libinstpatch initialization warnings. SDL2 queued playback and WAV rendering passed the tests.
+
+To reproduce the first four notes from the worked example without a disc or extra packages, run `python3 -m research.opening`. The [example](research/opening.py) uses the observed section route and harmonic alternatives for seed 42. The [full comparison](research/substitute.py) requires the local disc and checks the score with the three original recursive searches disabled. These are research tools. The KDE and Android engines are unchanged.
 
 For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](https://long-programming.github.io/cpu-bach/#s9).
 
