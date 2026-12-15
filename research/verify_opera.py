@@ -25,6 +25,7 @@ def compare(
     cadence=False,
     reprise=False,
     response=False,
+    resolution=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -48,6 +49,7 @@ def compare(
         cadence=cadence,
         reprise=reprise,
         response=response,
+        resolution=resolution,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
@@ -78,7 +80,16 @@ def compare(
     )
     expected = model.opening
     detail = {}
-    if development or connection or middle or continuation or cadence or reprise or response:
+    if (
+        development
+        or connection
+        or middle
+        or continuation
+        or cadence
+        or reprise
+        or response
+        or resolution
+    ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
         boundary = [struct.unpack("b", row[-1:])[0] for row in lanes]
@@ -136,11 +147,14 @@ def main():
     cli.add_argument(
         "--cadence", action="store_true", help="compare a frame at the end of a short cadence"
     )
+    cli.add_argument(
+        "--resolution", action="store_true", help="check the return to the local tonic"
+    )
     cli.add_argument("--response", action="store_true", help="check the second exposition answer")
     cli.add_argument("--reprise", action="store_true", help="check the subject after the cadence")
     args = cli.parse_args()
     if args.episode_late_at is not None and (
-        not (args.continuation or args.cadence or args.reprise or args.response)
+        not (args.continuation or args.cadence or args.reprise or args.response or args.resolution)
         or args.episode_late_at < 1
     ):
         cli.error(
@@ -155,6 +169,7 @@ def main():
             args.cadence,
             args.reprise,
             args.response,
+            args.resolution,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -165,6 +180,7 @@ def main():
             or args.cadence
             or args.reprise
             or args.response
+            or args.resolution
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -179,6 +195,7 @@ def main():
                 cadence=args.cadence,
                 reprise=args.reprise,
                 response=args.response,
+                resolution=args.resolution,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

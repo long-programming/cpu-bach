@@ -126,6 +126,7 @@ python3 -S -m research.opening 42 --continuation --midi continuation.mid
 python3 -S -m research.opening 42 --cadence --midi cadence.mid
 python3 -S -m research.opening 2 --reprise --midi inversion.mid
 python3 -S -m research.opening 42 --response --midi response.mid
+python3 -S -m research.opening 42 --resolution --midi resolution.mid
 ```
 
 The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
@@ -150,7 +151,7 @@ With `--cadence`, listen at **56 seconds** for a quick close in B minor. C.P.U. 
 
 **Hear the subject turn upside down.** In seed **2**, a rising third becomes a falling third. [Listen to the 17-second comparison](https://long-programming.github.io/cpu-bach/#turning-the-subject-upside-down) with the original line, its inversion and the new bass. Both melodies were generated independently.
 
-**When does the answer enter?** [Hear the two performances checked against Opera](https://long-programming.github.io/cpu-bach/#when-the-answer-has-to-wait). In the second excerpt, the composer abandons its first attempt and lets the upper voice and bass play two more beats before the middle voice joins them. Both excerpts use the independent Python composer and the same harpsichord.
+**When does the answer enter?** [Hear the two performances checked against Opera](https://long-programming.github.io/cpu-bach/#when-the-answer-has-to-wait). In the second excerpt, the composer abandons its first attempt and lets the upper voice and bass play two more beats before the middle voice joins them. Both excerpts use the independent Python composer and the same harpsichord. At [unit 70](https://long-programming.github.io/cpu-bach/#two-performances-meet-at-unit-70), each matches the running game in every pitch position and in the random state.
 
 **Does the instrument change the notes?** In seed **52127**, selecting Strings removes a line at the bass entry and changes the following phrases. Try the [listening comparison](research/algorithm.md#can-an-instrument-change-the-notes) at 9½ seconds. Both MIDI examples use harpsichord so you can hear the difference in the writing.
 

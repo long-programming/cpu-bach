@@ -13,8 +13,8 @@ from .subject import REGISTERS
 from .voicing import Passage
 
 
-def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None):
-    """Fit the same two-unit outline three times across a modulation."""
+def subject_outline(f, x, t, rows, src):
+    """Read eight units from the opening, including the early answer when needed."""
     n, w = f.span, f.width
     line = rows[f.voice][src * w :]
     cs = (
@@ -29,7 +29,13 @@ def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closin
         + list((x.partner.local_keys or (x.partner.home,) * (n + 1))[:-1])
         + list(t.keys)
     )
-    seq, extra, opening = outline(line, cs[src:], w, ks[src + 7], 8)
+    return outline(line, cs[src:], w, ks[src + 7], 8)
+
+
+def rank(f, x, t, rows, src, sign, destination, minor, *, same_key=False, closing=None):
+    """Fit the same two-unit outline three times across a modulation."""
+    w = f.width
+    seq, extra, opening = subject_outline(f, x, t, rows, src)
     steps, leaps = [tuple(x * sign if abs(x) < 99 else x for x in ls) for ls in (seq, extra)]
     delta = sum(x for x in steps + leaps if abs(x) < 99)
     opening *= sign
@@ -144,6 +150,7 @@ def weave(
     extra=(),
     following=(),
     bass_only=False,
+    returning=False,
 ):
     """Complete the counterpoint, then write the bass.
 
@@ -167,7 +174,11 @@ def weave(
     marks = draft.marks
     span = len(keys) - 1
     rhythm = draft.rhythms + [[0] * (span + 1), [1] + [0] * span]
-    if length is not None:
+    if returning:
+        # In the second exposition the top voice rests until its own entry.
+        # Only the middle voice needs a complementary line.
+        parts = [(1, 2, 2)]
+    elif length is not None:
         if length:
             parts = [(1 - (i // length) % 2, i, length) for i in range(0, span, length)]
         else:
@@ -193,7 +204,7 @@ def weave(
         hi = lo + n * w
         chords = path.chords[u : u + n + 1]
         saved = grid[v][hi]
-        bass = length is not None and v == 3
+        bass = (length is not None or returning) and v == 3
         if not bass:
             voices = []
             for i in (0, 1, 3):

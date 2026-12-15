@@ -17,7 +17,7 @@ from .native import LOCAL
 from .performance import compose_through, fingerprint
 
 
-def compile_probe(directory, *, reprise=False, response=False):
+def compile_probe(directory, *, stage="cadence"):
     source = (LOCAL / "composer.c").read_text()
     # Re-enable only the random choices of the omitted player service.
     # At the next checkpoint the normal worker exit exports the score.
@@ -34,23 +34,25 @@ def compile_probe(directory, *, reprise=False, response=False):
         store(0x57418, r0);""",
         "L_0ff5c:": "L_0ff5c: longjmp(done, 1);",
     }
-    if response:
+    if stage != "cadence":
         hooks["L_0ff5c:"] = "L_0ff5c: observing = 1;"
         source = "static int observing;\n" + source
         stop = " if (observing) longjmp(done, 1);"
-        for label in ("116e0", "11c24"):
+        exits = {
+            "response": ("116e0", "11c24"),
+            "reprise": ("1127c",),
+            "resolution": ("11778", "11c9c"),
+        }
+        for label in exits[stage]:
             anchor = f"L_{label}:"
             hooks[anchor] = anchor + stop
+    if stage == "response":
         # The direct paths advance the cursor inside a basic block.
         for label in ("1143c", "11a04"):
             start = source.index(f"L_{label}:")
             end = source.index("store(", start)
             anchor = source[start : source.index(";", end) + 1]
             hooks[anchor] = anchor + stop
-    elif reprise:
-        hooks["L_0ff5c:"] = "L_0ff5c: observing = 1;"
-        hooks["L_1127c:"] = "L_1127c: if (observing) longjmp(done, 1);"
-        source = "static int observing;\n" + source
     for anchor, code in hooks.items():
         if source.count(anchor) != 1:
             raise ValueError("Unexpected worker version. Regenerate with research.decompile.")
@@ -161,12 +163,12 @@ def next_attack(case, rows, state):
     )
 
 
-def compare(program, seed, home, instrument, case=None, *, reprise=False, response=False):
+def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
     units, width, rows, state, flags, choice = translated(program, seed, home, instrument)
     run = compose_through(
         seed,
         home,
-        "response" if response else "reprise" if reprise else "cadence",
+        stage,
         playback=True,
         instrument=instrument,
     )
@@ -185,11 +187,11 @@ def compare(program, seed, home, instrument, case=None, *, reprise=False, respon
         instrument=instrument,
         units=units,
         width=width,
-        sha256=fingerprint([r[:-1] for r in rows] if reprise else rows),
+        sha256=fingerprint([r[:-1] for r in rows] if stage == "reprise" else rows),
         player_flags="".join(map(str, flags)),
         choice=choice,
     )
-    if response:
+    if stage in ("response", "resolution"):
         summary["route"] = run.last.route
     if case is not None:
         for name, value in summary.items():
@@ -198,10 +200,16 @@ def compare(program, seed, home, instrument, case=None, *, reprise=False, respon
         # The player may be inside the next call when the frame is sampled.
         # Its later random state is evidence, not an input to either worker.
         summary["frame_state"] = case["frame_state"]
-        if response:
+        if stage == "resolution":
+            if state != case["frame_state"]:
+                raise AssertionError("The worker and the frame stopped at different draws")
+            from .verify_development import verify
+
+            verify(seed, home=home, playback=True, instrument=instrument, resolution=True)
+        elif stage == "response":
             next_attack(case, rows, state)
             summary["later_draws"] = case["later_draws"]
-        elif reprise:
+        elif stage == "reprise":
             next_attack(case, rows, state)
             summary.update(
                 worker_boundary=[row[-1] for row in rows], frame_boundary=case["boundary"]
@@ -240,13 +248,24 @@ def main():
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument(
         "--reprise",
-        action="store_true",
+        action="store_const",
+        const="reprise",
+        dest="stage",
         help="also check the next ARM attack against Opera at unit 62",
     )
     mode.add_argument(
         "--response",
-        action="store_true",
+        action="store_const",
+        const="response",
+        dest="stage",
         help="compare direct and delayed answers at units 66 and 68",
+    )
+    mode.add_argument(
+        "--resolution",
+        action="store_const",
+        const="resolution",
+        dest="stage",
+        help="compare pitches and random state at unit 70",
     )
     mode.add_argument(
         "--instruments",
@@ -257,27 +276,13 @@ def main():
     if args.instruments:
         print(json.dumps(check_instruments(), indent=2))
         return
-    filename = (
-        "opera-responses.json"
-        if args.response
-        else "opera-reprises.json"
-        if args.reprise
-        else "opera-cadences.json"
-    )
+    stage = args.stage or "cadence"
+    filename = f"opera-{stage}s.json"
     cases = json.loads(Path(__file__).with_name(filename).read_text())
     with TemporaryDirectory() as folder:
-        probe = compile_probe(Path(folder), reprise=args.reprise, response=args.response)
+        probe = compile_probe(Path(folder), stage=stage)
         results = [
-            compare(
-                probe,
-                c["seed"],
-                c["home"],
-                c["instrument"],
-                c,
-                reprise=args.reprise,
-                response=args.response,
-            )
-            for c in cases
+            compare(probe, c["seed"], c["home"], c["instrument"], c, stage=stage) for c in cases
         ]
     print(json.dumps(results, indent=2))
 

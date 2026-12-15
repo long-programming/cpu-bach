@@ -124,7 +124,10 @@ def search(p, rows, score=0, best=None):
                     row[t], delta = snap(pitch, chord)
                     value -= 4 * p.distance_cost * delta
                     for earlier in rows[:v]:
-                        if earlier[t] and (earlier[t] - row[t]) % 12 == 0:
+                        # A tie (-1) passes the nonzero test at 0x237f8.
+                        # Its signed index reads the zero before the pitch
+                        # class map, so it doubles C even if another note is held.
+                        if earlier[t] and max(0, earlier[t]) % 12 == row[t] % 12:
                             value -= 4 * p.doubling_cost
                 elif not p.preserve:
                     row[t] = 0

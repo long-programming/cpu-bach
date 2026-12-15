@@ -51,7 +51,7 @@ def rank(f, source, grid, known=False, inspect=None):
     ]
 
 
-def adapt(f, source, known=False, inspect=None, *, previous):
+def adapt(f, source, known=False, inspect=None, *, previous, record=None, ranks=None):
     """Try fixed motion and rhythm, then fixed anchors, then rhythm alone.
 
     The source key at the beginning of the passage governs the individual
@@ -60,6 +60,8 @@ def adapt(f, source, known=False, inspect=None, *, previous):
     n, w, v = f.span, f.width, f.voice
     grid = [row.copy() + [-1] * (w - 1) for row in f.grid]
     paths = rank(f, source, grid, known)
+    if ranks is not None:
+        ranks.append(tuple(p.score for p in paths))
     best = None
     for path in paths:
         expected = list(
@@ -112,6 +114,8 @@ def adapt(f, source, known=False, inspect=None, *, previous):
             part, decisions = run_phrase(part, (lambda c: inspect("ctx", c)) if inspect else None)
             if inspect:
                 inspect("post", part)
+            if record:
+                record("post", part, decisions[-1].accepted)
             if decisions[-1].accepted:
                 break
         merit = (flags == 7, path.score)

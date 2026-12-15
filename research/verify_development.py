@@ -35,18 +35,22 @@ def verify(
     cadence=False,
     reprise=False,
     response=False,
+    resolution=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
-        (connection or middle or continuation or cadence or reprise or response) and playback
+        (connection or middle or continuation or cadence or reprise or response or resolution)
+        and playback
     ):
         raise ValueError("Use the timed comparison with the connection and player startup")
     if episode_late_at is not None and not (
-        (continuation or cadence or reprise or response) and playback and episode_late_at > 0
+        (continuation or cadence or reprise or response or resolution)
+        and playback
+        and episode_late_at > 0
     ):
         raise ValueError("Use a positive path number in the episode after the middle entry")
     if observation is not None and (
-        not connection or middle or continuation or cadence or reprise or response
+        not connection or middle or continuation or cadence or reprise or response or resolution
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -61,6 +65,7 @@ def verify(
         cadence=cadence,
         reprise=reprise,
         response=response,
+        resolution=resolution,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -80,12 +85,17 @@ def verify(
         connection = middle = False
         begin = 0x1127C
         ends = (0x11458, 0x11A20, 0x116E0, 0x11C24)
+    begins = (begin,)
+    if resolution:
+        connection = middle = False
+        begins = (0x11458, 0x11A20, 0x116E0, 0x11C24)
+        ends = (0x11778, 0x11C9C)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
         m.mem_write(0x5496C, struct.pack(">i", instrument))
     w, start, n = result["width"], result["start"], result["span"]
-    reached_reprise = not response
+    reached_reprise = not (response or resolution)
     active = False
     clock_window = None
     routes = []
@@ -109,7 +119,7 @@ def verify(
         if not reached_reprise:
             reached_reprise = pc == 0xFF5C
             return
-        if pc == begin:
+        if pc in begins:
             active = True
             check("start", read(0x52E08)[0])
             check("before", read(0x57AE0)[0] & 0xFFFFFFFF)
@@ -122,12 +132,17 @@ def verify(
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
             if (
-                not (reprise or response)
+                not (reprise or response or resolution)
                 and (not routes or routes[-1] not in ("free", "fifths", "dominants"))
                 and not (connection and not routes)
             ):
                 return
-            scores = tuple(v for v in read(0x541D0, 3) if v != -9999)
+            grades = tuple(v for v in read(0x541D0, 3) if v != -9999)
+            if resolution:
+                if m.reg_read(UC_ARM_REG_R1) == 3:
+                    scores += (grades,)
+            else:
+                scores = grades
         elif pc == 0x27688:
             if middle:
                 check(
@@ -156,10 +171,12 @@ def verify(
             trials.append(trial)
         else:
             check("trials", tuple(trials))
-            if cadence or reprise or response:
+            if cadence or reprise or response or resolution:
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
-            if response:
+            if resolution:
+                check("route", "exchange" if pc == 0x11C9C else "variations" if scores else "link")
+            elif response:
                 route = "direct" if pc in (0x11458, 0x11A20) else "retry" if scores else "bridge"
                 check("route", route)
                 check("abandoned", route == "retry")
@@ -259,9 +276,9 @@ def verify(
         for pc in (0xFE48, 0xE114, 0xFEAC, 0xFED8, 0xFEFC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
-    if response:
+    if response or resolution:
         m.hook_add(UC_HOOK_CODE, capture, begin=0xFF5C, end=0xFF5C)
-    for pc in (begin, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, *ends):
+    for pc in (*begins, *ROUTES, 0x23F84, 0x22C54, 0x27688, 0x28E98, *ends):
         m.hook_add(UC_HOOK_CODE, capture, begin=pc, end=pc)
     if playback:
         enable_startup(m)
@@ -285,6 +302,7 @@ def attempt(
     cadence=False,
     reprise=False,
     response=False,
+    resolution=False,
 ):
     try:
         return verify(
@@ -296,6 +314,7 @@ def attempt(
             cadence=cadence,
             reprise=reprise,
             response=response,
+            resolution=resolution,
         )
     except Exception as exc:
         return seed, repr(exc)

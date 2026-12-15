@@ -115,6 +115,11 @@ def main():
     mode.add_argument(
         "--response", action="store_true", help="include the answer in the second exposition"
     )
+    mode.add_argument(
+        "--resolution",
+        action="store_true",
+        help="include the return to the local tonic before the next bass entry",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,

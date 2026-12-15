@@ -37,6 +37,35 @@ def motif(f):
     return max(range(0, f.span, 2), key=lambda i: (grade(i), i))
 
 
+def exchange_context(w, destination, seq, extra, first_step, direction, *, bass_offset=0):
+    """Score the same fragment in the middle voice and then in the upper voice."""
+    steps, leaps = [tuple(x * direction if abs(x) < 99 else x for x in a) for a in (seq, extra)]
+    delta = sum(x for x in steps + leaps if abs(x) < 99)
+    opening = first_step * direction
+    alt = steps[1] - (opening if abs(opening) > 1 else 0)
+    nil = (99,) * 5
+    ctx = Passage(
+        width=w,
+        key=destination,
+        minor=0,
+        chords=(),
+        keys=(),
+        registers=REGISTERS,
+        offsets=(6 + int(3 * delta / 4), 6, 0, bass_offset),
+        steps=((99, 99, steps[0], alt, steps[2]), steps[:3] + (99, 99), nil, nil),
+        second=((99, 99) + leaps[:3], leaps[:3] + (99, 99), nil, nil),
+        groups=((-1, -1, 0, -1, 1), (0, -1, 1, -1, -1), (-1,) * 5, (-1,) * 5),
+        opening=(opening, opening),
+        entries=((1, 0, 2), (1, 2, 3), (0, 2, 0), (0, 4, 1)),
+        distance_cost=8,
+        doubling_cost=8,
+        contour_weight=8,
+        preserve=False,
+        ascending=False,
+    )
+    return ctx, opening
+
+
 def rank_episode(f, x, src, direction, inspect=None):
     """Fit a four-unit exchange using the outline of eight source units.
 
@@ -61,30 +90,7 @@ def rank_episode(f, x, src, direction, inspect=None):
     line.extend([0] * (9 * w))
     cs.extend([-1] * 9)
     seq, extra, first_step = outline(line[src * w :], cs[src:], w, key, 8)
-    steps, leaps = [tuple(x * direction if abs(x) < 99 else x for x in a) for a in (seq, extra)]
-    delta = sum(x for x in steps + leaps if abs(x) < 99)
-    opening = first_step * direction
-    alt = steps[1] - (opening if abs(opening) > 1 else 0)
-    nil = (99,) * 5
-    ctx = Passage(
-        width=w,
-        key=f.home,
-        minor=0,
-        chords=(),
-        keys=(),
-        registers=REGISTERS,
-        offsets=(6 + int(3 * delta / 4), 6, 0, 0),
-        steps=((99, 99, steps[0], alt, steps[2]), steps[:3] + (99, 99), nil, nil),
-        second=((99, 99) + leaps[:3], leaps[:3] + (99, 99), nil, nil),
-        groups=((-1, -1, 0, -1, 1), (0, -1, 1, -1, -1), (-1,) * 5, (-1,) * 5),
-        opening=(opening, opening),
-        entries=((1, 0, 2), (1, 2, 3), (0, 2, 0), (0, 4, 1)),
-        distance_cost=8,
-        doubling_cost=8,
-        contour_weight=8,
-        preserve=False,
-        ascending=False,
-    )
+    ctx, opening = exchange_context(w, f.home, seq, extra, first_step, direction)
     g = replace(
         f, weights=preferences(f.rng, 258, 7), span=4, goal=f.home & 32, chords=[first] + [-1] * 4
     )

@@ -86,6 +86,9 @@ def transition(f, x, *, workspace=None):
             tuple(map(tuple, draft.rhythms)),
             src,
             draft.relaxed,
+            first_index=(
+                draft.indices[0] if draft.indices[0] != -1 or not x.link else x.link.indices[0]
+            ),
         )
     if x.link:
         lines, lead, last, _ = return_link(f, x)
