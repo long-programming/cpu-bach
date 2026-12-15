@@ -118,6 +118,7 @@ python3 -m research.opening 42 --answer --midi duet.mid
 python3 -S -m research.opening 42 --episode --midi episode.mid
 python3 -S -m research.opening 42 --bass --midi trio.mid
 python3 -S -m research.opening 42 --sequence --midi sequence.mid
+python3 -S -m research.opening 42 --restatement --midi return.mid
 ```
 
 The model matched the accepted subjects for [4,096 seeds](research/review-validation.json). The [two-voice model](research/fugue.py) now continues through the first answer for all three subject lengths. Both voices and the random state matched the [same 4,096 cases](research/entry-validation.json), including 61 interrupted fills. Try `--answer` with seed **1** to hear a short imitation, **30** to hear the result of a rejected imitation or **42** for a direct transposition.
@@ -126,7 +127,9 @@ With `--episode` you can hear the return to the home key before the bass enters.
 
 With `--bass`, listen for the subject returning an octave lower in seed **42**. The [third entry](research/bass.py) extends the preview to 30 units for this seed. The [comparison](research/bass-validation.json) checks the earlier notes again because the composer can change them as it writes a new part.
 
-With `--sequence`, follow the three parts into the first new key in the plan. Seed **42** reaches B minor at unit 44. Seed **1** abandons its first plan and takes a six-unit detour into A minor. The [modulation](research/sequence.py) and [fallback](research/relay.py) matched [4,096 seeds](research/sequence-validation.json). These previews need only standard Python and cover the opening of the fugue.
+With `--sequence`, follow the three parts into the first new key in the plan. Seed **42** reaches B minor at unit 44. Seed **1** abandons its first plan and takes a six-unit detour into A minor. The [modulation](research/sequence.py) and [fallback](research/relay.py) matched [4,096 seeds](research/sequence-validation.json).
+
+With `--restatement`, listen around **29 seconds** for the subject returning in B minor above a new bass line. The [three-part return](research/restatement.py) matched [4,096 seeds](research/restatement-validation.json). These previews need only standard Python and cover the opening of the fugue.
 
 For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
 

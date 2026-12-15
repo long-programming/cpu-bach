@@ -81,13 +81,18 @@ def main():
     mode.add_argument(
         "--sequence", action="store_true", help="continue through the first planned change of key"
     )
+    mode.add_argument(
+        "--restatement",
+        action="store_true",
+        help="include the return of the subject in the new key",
+    )
     mode.add_argument("--accepted", action="store_true", help="include retries, e.g. seed 34")
     cli.add_argument("--midi", type=Path, help="write a harpsichord sketch at 90 BPM")
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.answer or args.episode or args.bass or args.sequence:
-        if args.bass or args.sequence:
+    if args.answer or args.episode or args.bass or args.sequence or args.restatement:
+        if args.bass or args.sequence or args.restatement:
             from .bass import assemble, trio
             from .fugue import exchange, subject
 
@@ -95,7 +100,7 @@ def main():
             x = exchange(f)
             t, d = trio(f, x)
             filled = x.filled and d.filled
-            if args.sequence:
+            if args.sequence or args.restatement:
                 from .sequence import modulate
 
                 passage = modulate(f, x, t, d)
@@ -103,6 +108,13 @@ def main():
                 filled = filled and passage.filled
                 route = "six-unit fallback" if passage.fallback else "sequence"
                 print(f"First modulation to {key_name(passage.part.home)} via {route}")
+                if args.restatement:
+                    from .restatement import resume_subject
+
+                    result = resume_subject(f, x, t, d, passage)
+                    lines = result.opening
+                    filled = filled and result.filled
+                    print(f"Subject returns in the upper part at unit {result.part.offset}")
             else:
                 lines = assemble(f, x, t, d)
         else:

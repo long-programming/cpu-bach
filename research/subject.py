@@ -99,6 +99,8 @@ class Phrase:
     contour_weight: int = 0
     minor: int = 0
     constrain_harmony: bool = False
+    enabled: int = 0
+    earlier: int = 0
 
 
 REGISTERS = (48, 40, 32, 24)
@@ -273,8 +275,8 @@ def window(f, u):
         span=f.span,
         changed=known != f.chords[u],
         flags=f.goal,
-        enabled=0,
-        earlier=0,
+        enabled=f.enabled,
+        earlier=f.earlier,
         reference=match,
         match=f.preferences[16],
         fixed=fixed[-1] if f.options & 1 else 0,
@@ -314,7 +316,7 @@ def window(f, u):
         terminal_flags=f.terminal_flags,
         restricted=f.restricted,
         options=f.options,
-        enabled=0,
+        enabled=f.enabled,
         contour_weight=f.contour_weight,
         transpose=bias + 4 * f.direction,
         density=f.density,
