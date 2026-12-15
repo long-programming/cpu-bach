@@ -9,11 +9,12 @@ For a concrete example, select **C.P.U. Bach · 3DO → Fugue → seed 42** with
 ## How to read the evidence
 
 * **Measured** means that a run of the supplied executable produced the value inside the isolated ARM harness. A count at an instruction is a visit count, including recursion and abandoned candidates.
+* **Translated** means the local decompiler followed the original control flow and expressed it in C. This preserves implementation choices, including some we cannot yet explain musically.
 * **Reconstructed** means there is independent Python code expressing the arithmetic and a comparison against the ARM result. See [planner.py](../partita/planner.py), [concert.py](../partita/concert.py), [harmony.py](harmony.py) and the tests below.
 * **Interpreted** describes the musical function inferred from reads, writes and callers. Names like “unit”, “register target” and “phase” are ours. A word's musical meaning can depend on the caller.
 * **Design context** comes from [Meier and Briggs, US5496962A](https://patents.google.com/patent/US5496962A/en). Their distinction between constraints and graded musical preferences helps explain why the binary has both membership tests and additive scores. We use the binary for all exact constants and experiments. See [historical sources and related work](sources.md).
 
-The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For four-unit subjects we can also generate retries and select the accepted subject independently. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
+The [three recursive searches](#6-three-recursive-searches) now run independently in Python. With those three searches replaced inside the original controller, **2,048 of 2,048 comparisons matched** across all 16 selections. See the [verification results](validation.json). The [opening model](subject.py) takes just a seed. It matched the first fugue phrase attempt for **all 65,536 seeds**. For four- and six-unit subjects we can also generate retries and select the accepted subject independently. A full performance still involves form-specific construction, controller state and scheduling. Partita’s 3DO mode uses the original composition routines. **Studio variations** uses the reconstructed planner and new arrangements.
 
 ## 1. Locating the program
 
@@ -28,6 +29,67 @@ Offsets are hexadecimal, relative to the start of `launchme` mapped at zero. Wor
 The ARM image has `0x522f8` read-only bytes and `0x9ec4` initialized writable bytes. Copy their sum, `0x5c1bc`, into zero-initialized memory. Treating the remainder of the file as initial variables would corrupt the workspace. [original.py](original.py) checks the executable hash, maps 1 MiB, sets a private stack, initializes music at `0x26a54`, clears the workspace via `0x26aa8` and enters the visible form switch at `0x31828`. It stops at the composition entry `0xf54c`, supplies the chosen piece seed and optional home key, and runs through finalization to `0xfc14`. A timeout, unexpected stop, abort flag or invalid dimensions fails the probe.
 
 The harness keeps playback idle and returns immediately from preferences `0x31c4c`, diagnostics `0x51738`, player start `0x40470`, instrument setup `0x32238`, audio services `0x3529c` and a dance title string operation `0x51d78`. All such changes occur in temporary memory. No OS calls or device interfaces are provided to the guest. This removes the live player's timing feedback, an important qualification for every measurement.
+
+### From the disc to working C
+
+Can the music generator run as a native Linux program? **Yes.** We traced the standalone composition path, translated it to C and compiled it. The resulting program generated all 16 menu selections. It needs a small file of initialized data extracted during setup. It runs without reading the disc or executing ARM instructions.
+
+There are two ways to study the result. For the exact order of decisions, follow the [local translation tool](decompile.py) and its generated source reader. For the meaning of the decisions, start with [the subject generator](short_subject.py), [the three searches](#6-three-recursive-searches) and [the review rules](review.py). The translation retains register names, explicit memory addresses, jumps and temporary storage. We supplied the descriptive routine names. We have no original source comments or author-assigned variable names.
+
+| Check | What we learned |
+|---|---|
+| [Reference corpus](native-validation.json) | The SHA-256 digest of the ordered grids matched the earlier ARM comparisons for 128 seeds × 16 choices. This covers 2,176 movements and 1,764,006 attacks. The paired selection contributes a second movement. |
+| [Fresh comparisons](native-holdout.json) | All 80 choices at seeds 128, 1090, 2026, 32768 and 65534 matched the ARM worker directly, including 85 movements, 70,244 attacks, final grids, key and chord sequences, section records and draw counts. Both sides use the same score decoder. |
+| [Function coverage](native-coverage.json) | The reference corpus entered 155 of the 167 translated functions. The instrumented build produced the same ordered digest. This counts entry into a function, without implying coverage of every branch. |
+
+#### What about the other twelve functions?
+
+The [helper experiment](verify_helpers.py) starts with initialized musical state and calls selected routines on both sides. For each of 48 synthetic cases we compared the set of helper entries reached, the return register and every byte from `0x522f8` through `0x72fff`. [All twelve functions](native-helpers.json) were reached and the comparisons matched. This establishes behavior under the supplied inputs. It leaves open when the original interface would invoke these paths.
+
+| Entry addresses | Controlled test |
+|---|---|
+| `18f28` | Start the upper voice on C, E or G over C major. The fifth triggers two descending scale steps. |
+| `1addc`, `42a90`, `4c9b8` | Set the playback position to idle with a pending flag. Check the clearing path and the separate zero-return helper. |
+| `270b4` | Supply preference values 0 through 31. Leave zero unchanged and replace each positive value *x* with the integer quotient of 64 divided by *x*. |
+| `32e84`, `494dc`, `4add8` | Start from seeds 0, 42 and 65535. Draw with bound 65535, record the selection and dance setting, and use the result as the new seed. |
+| `2c440`, `2c4a4`, `2c5bc`, `2c628` | At widths 3, 4 and 6, offer eleven continuations to eight slots. Include ties and a late winner. Verify the ordering, retained pitches and display copy. |
+
+#### How the translation works
+
+1. **Identify the program.** Check the executable digest above. Begin at initialization, reset, menu dispatch, composition and the known voicing callback. These entry points lead to 38,298 distinct locations in the translation, including the stop boundaries. Keep the 1,029 directly referenced literal words separate from the instruction walk.
+2. **Recover the control flow.** Follow both sides of each conditional branch. Use the bounds checks before jump tables to reconstruct C switches. Convert direct calls into named functions. The indirect harmony callback at `0x21eb0` must point to `0x233e4`. The worker stops on other targets. There is no loop fetching and decoding instructions at run time.
+3. **Preserve the musical state.** Resolve PC-relative constants during translation. Keep the eight score lanes, temporary grids and two random streams in a checked big-endian workspace. Initialize it from 40,644 bytes of writable data. The [runtime](worker.h) supplies arithmetic and memory operations. The [driver](worker_main.h) reproduces the same offline conditions as the ARM measurements, including the six omitted services.
+4. **Keep selection and composition separate.** We initially recorded the form number at the end. The note grids agreed, yet the very first fresh comparison reported type 9 for seed 128’s prelude. At dispatch it was type 6. Saving the selected type before composition fixes the discrepancy. The program can reuse that field while it works.
+
+#### A worked reading of the recovered control flow
+
+In the local reader, filter for `12d94` and follow the call to `subject_penalty_143d0`. After the call, the section builder increments a counter, multiplies it by the planned length, chooses a divisor from the section start and branches back on a strict greater-than comparison. Here is that part expressed with descriptive names. The counter starts at one.
+
+```c
+penalty = review_subject(proposal);
+++counter;
+allowance = counter * length / (start == 0 ? 64 : 16);
+if (penalty > allowance)
+    goto try_again;
+```
+
+The strict comparison matters. Seed 42's tenth draft survives on equality. The [independent review model](review.py) reproduces the calculation and the later listening example compares two of those drafts.
+
+#### Reproduce the native result
+
+After configuring the recognized disc in the [project setup](../README.md), use Python 3 and a C11 compiler from the repository root. We tested Clang 21 on x86-64 Linux. The last two commands need the pinned emulator environment.
+
+```sh
+python3 -m research.decompile
+(cd local/composition && clang -std=c11 -O2 composer.c -o compose)
+python3 -m research.native 42 2 --midi fugue.mid
+python3 -m research.verify_native --jobs 4
+python3 -m research.verify_coverage --jobs 4
+.venv/bin/python -m research.verify_holdout --jobs 4
+.venv/bin/python -m research.verify_helpers
+```
+
+Open `local/composition/index.html` offline. The [reader](source_reader.py) links each function to its callers, callees and branch destinations. Follow `compose_0f54c` to `fugue_0fc74`, then `fugue_material_11044`. The generated C, binary, browser copy and data stay in the ignored local directory. Keep those files private. The published repository contains the translation tools, independent models and aggregate checks.
 
 ## 2. From listener choices to a piece
 
@@ -302,11 +364,23 @@ The review uses information that no single window has.
 | 6 | 4 | Draw a choice of home or dominant for the end of this phrase. Two units still follow. |
 | 8 | 2 | Consume a repetition pattern, rebuild the rhythm bank and leave the first destination open. Six units still follow. |
 
-For each unresolved boundary, search the short harmonic routes and project the scores onto twelve pitch classes. Prepare the voice, current rhythm, previous matching pattern, register target and contour bias. Run the melody search. Commit its notes, steps, flags, next chord and advanced random state before preparing the next window. A failed search ends this attempt. A successful one may still face subject review.
+For each unresolved boundary, search the short harmonic routes and project the scores onto twelve pitch classes. Prepare the voice, current rhythm, previous matching pattern, register target and contour bias. Run the melody search. Commit its notes, steps, flags, next chord and advanced random state before preparing the next window. A failed search ends that phrase. In a six-unit subject the controller still attempts the ending.
 
-For four units, [the retry loop](short_subject.py) restores the starting material while keeping the stream moving. From the second attempt onward, draw a fresh rhythm bank. On every fourth attempt, first redraw all 32 preferences and build an extra bank. Skipping that unused bank changes the music. Try `python3 -m research.opening 34 --accepted --midi subject.mid`. The ninth proposal in D minor survives. The MIDI uses Partita's pitch mapping, a harpsichord and a demonstration tempo of 90 BPM.
+For four and six units, [the retry loop](short_subject.py) restores the starting material while keeping the stream moving. From the second attempt onward, draw a fresh rhythm bank. On every fourth attempt, first redraw all 32 preferences and build an extra bank. Skipping that unused bank changes the music. Try `python3 -m research.opening 34 --accepted --midi subject.mid`. The ninth proposal in D minor survives. The MIDI uses Partita's pitch mapping, a harpsichord and a demonstration tempo of 90 BPM.
 
-The independent generator stops at the first phrase for longer subjects. Seed 42's later proposals come from tracing the original controller. The penalty calculations and retry decisions can be reproduced separately from each proposed subject.
+### A subject can survive a failed phrase
+
+For six units, `0x13118` asks for the opening four. At `0x13120` the program redraws its preferences and rhythm bank. It then writes two units starting at the preceding boundary, this time aiming for home. When the opening search fails, it zeros the failed window's note and step buffers. The preceding rhythm mask can persist. A boundary with no sounding pitch may require a fresh entrance, and the note search can reach back through the gap to the last attack. The second call resets the failure flag.
+
+This happens in **34** of the 10,636 six-unit proposals checked. One survives. Run `python3 -m research.opening 1090 --accepted`. Proposal 11 leaves subdivisions 13–16 empty. Its ending succeeds, the combined line costs one point and the allowance is `floor(12 × 6 / 64) = 1`. Discarding every proposal with a failed first phrase would choose a different subject for that seed.
+
+### How an eight-unit subject reuses a tune
+
+At `0x25908` the controller saves the starting material and divides the subject into four pairs. It selects a repetition pattern and uses the low two bits of each index to identify earlier material. The first two pairs leave their destination open. Pair three aims for the dominant and pair four for the tonic. When a pattern has no earlier source, or the current entry pitch equals the source entry pitch, the program draws a new rhythm bank and writes a fresh pair. Otherwise it can adapt the earlier material. If a pass used no adaptation at all, the program restores the saved material and tries another pattern.
+
+Seed 42's first draft uses slots **0, 1, 0, 1**. The first two pairs supply material for the last two. The arranging routine at `0x225b0` searches for chord paths and pitches on the boundaries. It can retain three alternatives. For each occupied slot, it transfers the source rhythm and diatonic motion, then tries to fill the intervening notes. When the constrained attempt fails it can relax the requirements and search again. Fewer relaxations take priority, with the higher voicing score breaking a tie. In the third pair the three ranks are −113, −82 and −79. The chosen pair ends on internal pitch 33.
+
+The C translation executes this loop. The independent Python generator currently stops after the first pair for eight-unit subjects. The later proposals in the seed-42 listening comparison come from the ARM trace. The independent review model checks each proposal separately.
 
 ### How the opening rhythm arrives
 
@@ -392,7 +466,7 @@ The small draw can change near ties, while the much larger crossing cost strongl
 
 When a path reaches a leaf, the search adds the result of `0x2bcdc`. A conditional term at `0x2b760` subtracts four times preference 11. The branch at `0x2b76c` retains the incumbent on a tie.
 
-The executable also contains a mechanism for ranking eight note-level alternatives. This separate note-ranking path is gated by `0x54574`. At `0x2c440` it initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. The insertion routine at `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. **No measured seed-42 form entered the ranked insertion path.** The presence of this code does not establish that ordinary playback always uses a top-eight search.
+The executable also contains a mechanism for ranking eight note-level alternatives. This separate note-ranking path is gated by `0x54574`. At `0x2c440` it initializes eight records of 40 bytes at `0x6925c` with two score words of −9,999 each. The insertion routine at `0x2c4a4` compares the sum of those words with the candidate sum and can insert ahead of a lower total. The synthetic comparison confirms that **equal totals keep their arrival order**. Once eight slots are filled, a higher-scoring arrival displaces the lowest. At `0x2c628` the display copy places the eight candidates two units apart starting at unit 32. None of the 2,176 movements in the reference corpus entered this path. It would be misleading to use these eight slots to explain how ordinary melody generation picks its winner.
 
 ### What the melodic preferences control
 
@@ -499,7 +573,7 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_rhythm.py](verify_rhythm.py) | 768 copy patterns, 256 meter adjustments, 768 banks, 176 entrance masks and 384 pitches | Pattern contents and stream position, with synthetic inputs. |
 | [verify_opening.py](verify_opening.py) | Seed 42, first fugue window | Every trial and completed continuation in order, the 12 boundary grades, initial and final generator states and the returned score. |
 | [verify_subject.py](verify_subject.py) | [All 65,536 seeds](subject-validation.json), explicit Fugue, default home | Predicted from seed before emulation. Across 223,008 windows the checked inputs, scores and outgoing random states matched. The 65,360 completed phrases matched in pitches, rhythms, chords and marks. The other 176 attempts matched on failure. |
-| [verify_review.py](verify_review.py) | [Seeds 0–4,095](review-validation.json), 45,811 reviews | Proposal inputs from the ARM worker reproduced all penalties, resulting lines and retry decisions. Only 289 passed immediately. For all 1,537 four-unit subjects the generator independently matched 20,312 attempts through acceptance. The 46 failed searches were compared by failure and stream state, without interpreting discarded buffers as music. |
+| [verify_review.py](verify_review.py) | [Seeds 0–4,095](review-validation.json), 45,811 reviews | All penalties, resulting lines and retry decisions matched from ARM proposal inputs. Only 289 passed immediately. The independent generator also matched 30,948 attempts through acceptance for 1,537 four-unit and 1,341 six-unit subjects. For 46 failed final searches it checked failure and stream state, leaving discarded buffers uninterpreted. |
 | [verify_progression.py](verify_progression.py) | All 16 selections at seeds 1 and 42, first movements | Chords, keys, grades, bounds, winning paths and the order of handoffs to voicing. |
 | [verify_tables.py](verify_tables.py) | Seed-42 fugue | 305 sets of harmonic preferences, 28,365 transition weights, 103 reductions to pitch classes and 737 boundary tables. |
 | [verify_voicing.py](verify_voicing.py) | 13,930 calls in the seed-42 fugue | The working rows, three scores, replacement index and stored rows for improved slots. |
@@ -525,6 +599,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-The three searches are independent implementations of the observed paths. **The full composition still uses the original controller.** It chooses the sections, restarts and transitions for each form, supplies the harmonic vocabulary, prepares voice instructions and references, and turns winning windows into the next phrase. The seed-only generator covers the first phrase of the explicit fugue and the review loop for four-unit openings. The short vocabulary has only been tested in that context. The desktop and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the three searches, the first phrase of the explicit fugue and the retry loop for four- and six-unit subjects. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
-The next gaps in the fugue are the last two units of a six-unit subject, the assembly of an eight-unit subject and the entries of the other voices. Compare their intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, the dormant eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.
+The next gaps in the independent fugue model are the assembly of an eight-unit subject and the entries of the other voices. Compare their intermediate decisions before comparing the final grid. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

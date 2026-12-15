@@ -4,7 +4,7 @@ The harmonic grammar describes the observed successful transitions in this
 short horizon. It intentionally omits branches that cannot finish here.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from partita.planner import Stream, plan
 
@@ -16,7 +16,7 @@ from .progression import search as progress
 from .rhythm import bank, entrance, initial_mask, repetition, vary
 
 
-def vocabulary(minor, p):
+def vocabulary(minor, p, flags=258):
     """Home-key pathways grouped by harmonic function.
 
     Each rule has a source weight index and ordered (cost index, destination)
@@ -29,7 +29,7 @@ def vocabulary(minor, p):
     def add(source, index, *moves):
         routes = []
         for column, target in moves:
-            routes.append((target, weight(source, target, index, column, 258, p)))
+            routes.append((target, weight(source, target, index, column, flags, p)))
         rules[source] = (index, routes)
 
     add(seventh, 2, (0, tonic))
@@ -70,6 +70,10 @@ class Phrase:
     rng: Stream
     target: int
     discarded: tuple = ()
+    offset: int = 0
+    prefix: tuple = ()
+    projected: tuple = (0,) * 12
+    last_mask: int = 0
     reuse: int = 0
     neighbour: int = 0
     limit: int = 0
@@ -156,14 +160,15 @@ def start_phrase(seed, setup, rng, voice):
 def alternatives(f, u):
     """One unresolved boundary, indexed by the next harmonic unit."""
     n = f.span + 1
-    rules = vocabulary(f.home & 32, f.weights)
+    flags = 2 if f.offset else 258
+    rules = vocabulary(f.home & 32, f.weights, flags)
     p = Plan(
         home=f.home,
         end=f.span,
         goal=f.goal,
         period=2,
         mask=15,
-        flags=258,
+        flags=flags,
         style=0,
         costs=f.weights[2:],
         fixed=[()] * n,
@@ -214,7 +219,8 @@ def window(f, u):
     match = None
     if known == -1:
         s = alternatives(f, u + 1)
-        grades, chords, _ = project(s.values, s.options, s.tags, [0] * 12, [0] * 12)
+        grades, chords, _ = project(s.values, s.options, s.tags, f.projected, [0] * 12)
+        f.projected = tuple(chords)
     else:
         grades, chords = [0] * 12, [known] * 12
         if refs[1] != -1:
@@ -244,7 +250,7 @@ def window(f, u):
     masks = f.rhythms.copy()
     masks[u + 1] = 5
     minor = 2 if relative(f.chords[u], f.home) in (37, 3, 8, 50, 39, 10) else 1
-    bias = 2 if f.goal & 15 else (2, 2, 0, -4)[u]
+    bias = 2 if f.goal & 15 else (2, 2, 0, -4)[u + 4 - f.span]
     c = Context(
         voice=v,
         start=0,
@@ -286,6 +292,19 @@ def window(f, u):
         rng=Stream(f.rng.state),
         maxima=[FAIL] * (w + 1),
     )
+    if f.prefix:
+        # A fresh entry after an aborted phrase may still reach backwards
+        # across the silent gap when finding the last sounding pitch.
+        c.start = len(f.prefix)
+        c.first += c.start
+        c.grid = [
+            ([0] * c.start if i != v else list(f.prefix)) + row for i, row in enumerate(f.grid)
+        ]
+        c.chords = (f.home,) * f.offset + c.chords
+        c.keys = (f.home,) * f.offset + c.keys
+        c.marks = (0,) * f.offset + c.marks
+        c.rhythms = (0,) * f.offset + c.rhythms
+        c.reference = tuple(x + f.offset if x >= 0 else -1 for x in refs)
     return c, chords
 
 
@@ -295,6 +314,7 @@ def advance(f, u, c, chords, notes, steps, history):
     line = f.grid[f.voice]
     line[t] = c.fixed[0] if f.rhythms[u] & 1 else 0
     tag = history[3]
+    f.last_mask = f.rhythms[u]
     if tag & 4:
         f.marks[u + 1] |= 8
     if tag & 1:
@@ -319,7 +339,7 @@ def advance(f, u, c, chords, notes, steps, history):
     f.neighbour = int(notes[-1] > last + 2)
     if f.chords[u + 1] == -1:
         f.chords[u + 1] = chords[notes[-1] % 12]
-        if u == 0 and not f.rhythms[0] & 1 and chord_role(notes[-1], f.home):
+        if u == 0 and not f.offset and not f.rhythms[0] & 1 and chord_role(notes[-1], f.home):
             f.chords[1] = f.home
     f.rng.state = c.rng.state
     f.rng.draws += c.rng.draws
@@ -348,10 +368,15 @@ def decide(f, u, inspect=None):
     if accepted:
         advance(f, u, c, chords, notes, steps, history)
     else:
-        # The original can leave incidental workspace in a failed unit.
-        # Return the failure rather than treating this as a playable path.
-        f.rng.state = c.rng.state
-        f.rng.draws += c.rng.draws
+        # 0x287e8 zeros the notes and steps, but the previous winning
+        # mask remains in the caller's frame.
+        if u:
+            f.rhythms[u] = f.last_mask
+            advance(f, u, c, chords, [0] * f.width, [0] * f.width, history)
+        else:
+            f.grid[f.voice][1 : f.width + 1] = [0] * f.width
+            f.rng.state = c.rng.state
+            f.rng.draws += c.rng.draws
     return Decision(
         grade, tuple(notes), tuple(steps), tuple(history), c.rng.draws, c.rng.state, accepted
     )
@@ -380,6 +405,51 @@ def run_phrase(f, inspect=None):
         decisions.append(choice)
         if not choice.accepted:
             break
-    else:
-        finish(f)
+    finish(f)
     return f, decisions
+
+
+def continuation(f, setup, goal):
+    """Start a new two-unit segment, inheriting the preceding boundary."""
+    rng = f.rng
+    indices = vary(repetition(rng, 3), 2, 2)
+    rhythms = [setup.rows[index][0] for index in indices[:2]]
+    if rhythms[-1] == 1:
+        rhythms[-1] |= 1 << (f.width - 1)
+    rhythms.append(1)
+    grid = [[0] * (2 * f.width + 1) for _ in range(4)]
+    grid[f.voice][0] = f.grid[f.voice][-1]
+    prefix = ()
+    if not grid[f.voice][0]:
+        prefix = tuple(f.grid[f.voice][:-1])
+        grid[f.voice][0] = entrance(REGISTERS[f.voice], f.chords[-1], f.voice, False)
+        rhythms[0] = initial_mask(rhythms[0], f.width, setup.length)
+    chords = [f.chords[-1], -1, absolute(goal, f.home) if goal >= 0 else -1]
+    values = list(setup.values)
+    values[14] = 0
+    target = -1
+    if not f.voice and not goal & 15:
+        target = f.home & 15
+        while target < REGISTERS[f.voice] - 6:
+            target += 12
+    return replace(
+        f,
+        span=2,
+        offset=f.offset + f.span,
+        prefix=prefix,
+        goal=goal,
+        rows=setup.rows,
+        indices=indices,
+        weights=preferences(rng, 2, 7),
+        preferences=tuple(values),
+        rhythms=rhythms,
+        chords=chords,
+        grid=grid,
+        marks=[f.marks[-1], 0, 0],
+        moves=dict.fromkeys(range(2 * f.width + 1), 0),
+        target=target,
+        reuse=0,
+        neighbour=0,
+        limit=0,
+        last_mask=0,
+    )

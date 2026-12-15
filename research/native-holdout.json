@@ -1,0 +1,13 @@
+{
+  "attacks": 70244,
+  "comparisons": 80,
+  "movements": 85,
+  "seeds": [
+    128,
+    1090,
+    2026,
+    32768,
+    65534
+  ],
+  "sha256": "a35c0fd1d872aa9e69c8452f1b51987e67b4357d3155262b2ba7f5cf32c2cf99"
+}

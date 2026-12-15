@@ -1,6 +1,6 @@
 """Play back a fugue research example by exporting a short MIDI file.
 
-The default shows the first attempt. Use --accepted on four-unit subjects
+The default shows the first attempt. Use --accepted on four- or six-unit subjects
 to include the whole review loop. No original game files are required.
 """
 
@@ -22,6 +22,7 @@ def example(seed, accepted=False):
         values = ["failed" if x.penalty is None else str(x.penalty) for x in proposals]
         print("Review penalties in order", ", ".join(values))
         print(f"Accepted proposal {len(values)}")
+        f.span = plan(seed).length
         return f, proposals[-1].line
     f, choices = compose(seed)
     for i, d in enumerate(choices, 1):
@@ -56,8 +57,8 @@ def main():
     args = cli.parse_args()
     if not 0 <= args.seed <= 65535:
         cli.error("Use a seed between 0 and 65535")
-    if args.accepted and plan(args.seed).length != 4:
-        cli.error("Only four-unit subjects support --accepted. Try seed 34.")
+    if args.accepted and plan(args.seed).length == 8:
+        cli.error("Four- and six-unit subjects support --accepted. Try seed 34.")
     f, line = example(args.seed, args.accepted)
     if line:
         music = score(f, line)

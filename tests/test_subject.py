@@ -59,3 +59,22 @@ class Subject(unittest.TestCase):
         self.assertEqual(len(a), 35)
         self.assertEqual(a[-1].penalty, 2)
         self.assertEqual(len(a[-1].line), 25)
+
+    def test_six_unit_subject(self):
+        a = list(attempts(2))
+        self.assertEqual(len(a), 1)
+        self.assertEqual(a[0].proposal.chords, (0, 0, 41, 34, 7, 71, 0))
+        self.assertEqual(a[0].line[-9:], (55, -1, 50, 43, 47, -1, -1, 50, 48))
+
+    def test_retry_can_keep_a_gap(self):
+        a = list(attempts(1090))
+        self.assertEqual(len(a), 11)
+        self.assertTrue(a[-1].accepted and a[-1].recovered)
+        self.assertEqual(a[-1].penalty, 1)
+        self.assertEqual(a[-1].line[12:18], (50, 0, 0, 0, 0, 45))
+
+    def test_failed_prefix_retains_previous_harmony_mapping(self):
+        a = list(attempts(123))
+        self.assertTrue(a[1].recovered)
+        self.assertEqual(a[1].proposal.chords, (41, 34, 41, -1, 4, 68, 41))
+        self.assertEqual(a[1].penalty, 102)

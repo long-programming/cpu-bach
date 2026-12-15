@@ -21,7 +21,7 @@ from .verify_voicing import GRID, STRIDE, signed, words
 
 
 def verify(seed, show=False):
-    independent = list(attempts(seed)) if plan(seed).length == 4 else []
+    independent = list(attempts(seed)) if plan(seed).length != 8 else []
     m = machine(image(), seed, 2)
 
     def read(a, count=1):
@@ -105,6 +105,8 @@ def verify(seed, show=False):
         sum(paired(p) for p in proposals),
         len(independent),
         sum(x.proposal is None for x in independent),
+        sum(x.recovered for x in independent),
+        int(bool(independent) and independent[-1].recovered),
     )
 
 
@@ -125,7 +127,13 @@ def sweep(count, jobs):
                 failures += 1
                 print(record, file=sys.stderr, flush=True)
                 continue
-            seed, span, penalties, pairs, generated, failed = record
+            seed, span, penalties, pairs, generated, failed, recovered, accepted_after_failure = (
+                record
+            )
+            totals.update(
+                prefix_failures=recovered, accepted_after_prefix_failure=accepted_after_failure
+            )
+            totals[f"generated_{span}"] += generated
             totals.update(generated=generated, failed_searches=failed)
             totals.update(
                 reviews=len(penalties),

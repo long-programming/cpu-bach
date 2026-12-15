@@ -6,7 +6,7 @@ This project investigates how the 1994 C.P.U. Bach for the 3DO composes music. I
 
 For seed 42, G–B–A–G [wins by three points](https://long-programming.github.io/cpu-bach/#opening). Then the composer throws it away. [Hear the rejected opening beside the one that survived](https://long-programming.github.io/cpu-bach/#review) and see why it took ten attempts.
 
-The independent model matched the first fugue phrase attempt for [all 65,536 seeds](research/subject-validation.json). The [full-score experiment](https://long-programming.github.io/cpu-bach/#s9) matched all 2,048 comparisons with the three recursive searches replaced inside the original controller.
+[**How we recovered a working C music generator →**](https://long-programming.github.io/cpu-bach/#native) The native build matched the reference score digest across 2,176 movements. An independent Python model also matched the first fugue phrase attempt for [all 65,536 seeds](research/subject-validation.json).
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
@@ -107,6 +107,8 @@ The UI sleeps between events when stopped. It caches the score image, refreshes 
 
 The desktop test uses temporary Qt settings, offscreen Qt and SDL dummy output. It exercises play, pause, seeking, five views, mixer reset and saved queue transitions. The optional disc test also checks cancellation, the known fugue and weighted selection. One five-second sample on the development workstation measured 0.002% of one core idle, 0.814% playing Studio and 0.828% playing the 3DO fugue. Measurements exclude initial synthesis, emulation, the desktop compositor and a physical audio device. On this installation the system audio libraries log SDL3 and GLib/libinstpatch initialization warnings. SDL2 queued playback and WAV rendering passed the tests.
 
+### Generating music from the research code
+
 Try the [fugue model](research/subject.py) with standard Python, without a disc or extra packages. The first command generates seed 42’s first phrase. The second follows seed 34 through nine attempts and saves the accepted four-unit subject as a short MIDI file.
 
 ```sh
@@ -114,7 +116,17 @@ python3 -m research.opening 42
 python3 -m research.opening 34 --accepted --midi subject.mid
 ```
 
-For six- and eight-unit subjects the model currently generates the first phrase only. The [whole-score comparison](research/substitute.py) requires a local disc. These are research tools. The KDE and Android engines are unchanged.
+Use `--accepted` for four- and six-unit subjects. Eight-unit subjects currently stop after the first phrase in this independent model.
+
+For **complete scores in all 16 menu selections**, the [local decompiler](research/decompile.py) requires your recognized US disc configured as above, Python and Clang. Run from the repository root.
+
+```sh
+python3 -m research.decompile
+(cd local/composition && clang -std=c11 -O2 composer.c -o compose)
+python3 -m research.native 42 2 --midi fugue.mid
+```
+
+Open `local/composition/index.html` to browse the recovered C. The compiled worker reads `tables.dat` and runs without a disc or ARM emulator. Keep the generated files private. These are research tools. The KDE and Android engines are unchanged.
 
 For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](https://long-programming.github.io/cpu-bach/#s9).
 
