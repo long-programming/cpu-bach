@@ -148,6 +148,21 @@ result = (sample * bound) >> 15
 
 This scales a 15-bit sample. A modulo operation would make different choices. `0x57adc` counts draws. `0x26c68` clears that count without rewinding the stream. Counts since reset and draws from the initial seed therefore differ. Even draws whose return values get overwritten must be preserved.
 
+### What Lean proves about every draw
+
+The original computer uses 32-bit words and signed right shifts. Python uses integers of arbitrary size. Could that change a musical decision? The [Lean proof](lean/Stream.lean) shows that the two arithmetic models give identical answers for **every starting word and every finite list of bounds from 1 to 65,535**. The final state agrees exactly and the counter agrees modulo 2³². The theorem covers an uninterrupted sequence of primary draws.
+
+Two facts make this possible. The mask after the first shift throws away every sign bit introduced by that shift. The largest possible product, 32,767 × 65,535, is still smaller than 2³¹. The second signed shift therefore gives the same result as Python’s shift of a nonnegative integer.
+
+The [replay script](verify_stream.py) reads the arithmetic expressions directly from [Stream.draw](../partita/planner.py) and asks Lean to check them against its model. From the repository root, with Elan on the path, run the first command to check the proof. The second also requires the owner’s US disc setup and the local C translation.
+
+```sh
+python3 -S -m research.verify_stream
+.venv/bin/python -m research.verify_stream --references
+```
+
+**Where the proof ends.** The ARM model is a manual reading of the instructions. The [720 boundary cases](lean/README.md) check the original routine, compiled translation and Python implementation directly. They all agree. Equivalence of the entire composer would also require proving that both programs request the same draws and make the same musical choices between them.
+
 ### Type 7 setup, reconstructed
 
 The following is the fixed-seed path tested with the initial globals. See [plan](../partita/planner.py) for the executable specification.
@@ -684,6 +699,14 @@ On the fast route, `0x419c` doubles the requested length, changes the rhythm mas
 In seed **1369** with player startup, the notes and random state agreed even when four suggestions were wrong. A rhythm mask of 17 cannot fit into four ticks. The program still evaluates the harmony *before* rejecting the rhythm. That changes the suggestion for C from C major to F major. The episode ends on the tonic, so the cadence leaves that choice intact.
 
 Across seeds 0–4,095 in both settings, the four pitch rows, outgoing random state, final chord, key and mark labels, and all twelve chord and key suggestions matched the ARM worker at `0xff5c`. The rhythm comparison uses the same sentinel for all unplayable masks. Run `python3 -S -m research.development_sweep --cadence --count 4096` with or without `--playback` to reproduce the independent digests. They also include the internal trial melodies. The [ARM verifier](verify_development.py) checks those trials individually on selected cases.
+
+### Where the harpsichord sound comes from
+
+The composer writes a score. The 3DO player gives the notes their sound using a separate collection of recordings. On the US disc, `CPUBachAIFF/paks/` contains **17 banks** with 113 AIFF entries. Counting identical sound chunks once leaves 104. A separate audiovisual stream is also present. We found no standalone Standard MIDI files in the directory listing.
+
+The solo and duet harpsichord banks are byte-for-byte identical. Each contains eight mono, 16-bit recordings. The reference pitches are spaced a fifth apart, from MIDI 39 to 88. Each recording supplies a pitch range and a forward sustain loop. The ranges together span MIDI 30 through 90. These are file metadata. Establishing exactly how the player tunes and loops the notes requires a separate playback comparison.
+
+This explains why a matching score can sound different on another machine. Partita can export the notes as MIDI and render them with a modern SoundFont. None of the original recordings are included here.
 
 ### Can an instrument change the notes?
 
