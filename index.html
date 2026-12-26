@@ -2377,6 +2377,51 @@ for each permitted continuation
 </tr>
 </tbody>
 </table></div>
+<h3 id="who-directs-the-searches">Who directs the searches?</h3>
+<p><strong>The new Python <a href="https://github.com/long-programming/cpu-bach/blob/main/research/controller.py">movement controller</a> can direct an entire fugue.</strong> For seed 42, the test blocks the original director at <code>0xfc74</code>, its coda at <code>0x10794</code> and the route planner at <code>0x159dc</code>. Python chooses the keys, requests the musical passages, constructs section records, schedules the voices and performs the three recursive searches. The resulting score agrees with an unmodified run through all 192 units, 1,078 attacks and 55,991 draws.</p>
+<p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/verify_controller.py">verification backend</a> still calls original passage routines. They supply musical details such as the material for an episode and the voices in the final stretto. This experiment lets us check a complete movement while progressively replacing those routines. The independent <a href="https://github.com/long-programming/cpu-bach/blob/main/research/performance.py">standalone composer</a> runs without the backend and currently ends earlier.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th style="text-align:right">Seed 42 at unit</th>
+<th>Decision</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">132</td>
+<td>Draw 0 of 2</td>
+<td>Write the shorter exchange and add a separate cadence.</td>
+</tr>
+<tr>
+<td style="text-align:right">142</td>
+<td>The subject lasts eight units</td>
+<td>Skip the optional third exposition and return to the home key.</td>
+</tr>
+<tr>
+<td style="text-align:right">150</td>
+<td>Raise the upper register temporarily</td>
+<td>Overlap the entries for eight units and restore the register.</td>
+</tr>
+<tr>
+<td style="text-align:right">158</td>
+<td>Draw 0 of 3</td>
+<td>Write two short sections. The other two outcomes use a dominant pedal.</td>
+</tr>
+<tr>
+<td style="text-align:right">172</td>
+<td>Draw 5 of 6</td>
+<td>Use the extended coda. At unit 192 the piece ends.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A concrete error surfaced at unit 182. The program halves one scoring weight, restores its scale after the first two-unit phrase, then doubles it again. Missing the first doubling preserved the section boundaries but left the search using 2 instead of 4. The first reconstruction consumed 97 extra random draws. The <a href="https://github.com/long-programming/cpu-bach/blob/main/tests/test_controller.py">regression test</a> checks the weight at each phrase.</p>
+<p><strong>Who writes first?</strong> The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/section.py">section scheduler</a> has four passes. First it places themes. Then it brings back lines from earlier sections and handles voices carrying the extra lead flag. Finally it fills the remaining parts in descending voice order. For example, the second section after unit 158 contains instruction −1040 for the middle voice. Its magnitude is <code>0x410</code>. The low digit selects voice 0, the next digit reaches back one section and the remaining flag requests the borrowing operation. Instruction −1 leaves a voice alone.</p>
+<p>The <a href="https://github.com/long-programming/cpu-bach/blob/main/research/controller_sweep.py">combined test</a> matched <strong>36 of 36 comparisons</strong>, covering 627 constructed sections and 33,629 attacks. It runs all 16 selections at seed 42 and standalone fugues at seeds 0–19. Fugue direction is replaced for the standalone selection and the fugue in the paired selection. The section scheduler and searches are replaced wherever reached. The standalone Prelude and Chorale at seed 42 bypass this scheduler. See the <a href="https://github.com/long-programming/cpu-bach/blob/main/research/controller-validation.json">per-selection counts and score fingerprint</a>.</p>
+<pre><code class="language-sh">.venv/bin/python -m research.substitute --controller --sections --rebuild-weights --seed 42 2
+.venv/bin/python -m research.controller_sweep --jobs 4
+</code></pre>
 <h3>Replacing the searches during composition</h3>
 <p>Replaying one call at a time can hide a mistake if the next call starts with the original answer. <a href="https://github.com/long-programming/cpu-bach/blob/main/research/substitute.py">The substitution experiment</a> instead feeds the Python decisions back to the original controller. It intercepts all three entry calls and raises an error if the original recursive routines execute. It also replaces the reduction of harmonic candidates to 12 pitch classes and the scoring of the upcoming boundary.</p>
 <p>A second run uses the ordinary isolated ARM worker. We compare the complete decoded scores and the trace records, including chord and key sequences, section descriptors, random draw counts and a SHA-256 digest over all 14,720 bytes of the eight voice lanes. This includes workspace outside the audible passage. The comparison covers musical data before audio synthesis.</p>
@@ -2414,7 +2459,7 @@ for each permitted continuation
 <p>The combined fingerprint covers a line for each comparison, in ascending seed and menu order. Each line contains the seed, menu number and one grid digest per movement, separated by spaces and terminated by a newline. The script computes the fingerprint only after each comparison succeeds. A failed run cannot produce a successful summary.</p>
 <p>A further experiment with <code>--rebuild-weights</code> also replaced the draws of harmonic preferences and computation of the transition weights. It matched all 16 selections for seeds 0, 42, 93 and 65,535. This test exposed an unexpected dependency. In the seed-0 Allegro, the ARM instruction at <code>0x28840</code> reads a stack word that contains <code>0x4ad94</code>, the return address from a much earlier random draw. The next instructions write it into the rhythm workspace at <code>0x60da0</code>. Replacing those draws without preserving the stack contents changed the score. Reproducing the two call frames restored the original 806 attacks and grid digest. This is an observation in the isolated worker. A console run with different stack contents could behave differently.</p>
 <h3>What remains to be reconstructed</h3>
-<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition, the stretto at the next tonic, the exchange that follows and the optional third exposition with its episode. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
+<p><strong>The native C translation generates full scores in the tested offline setting.</strong> It retains the original controller logic and initialized tables. The <a href="#who-directs-the-searches">Python director</a> also reaches the end using original passage routines. The standalone Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition, the stretto at the next tonic, the exchange that follows and the optional third exposition with its episode. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.</p>
 <p>Next, trace the bridge and the return to the home key. For seed 42 the independent offline score has reached unit 142 of 192. Comparing those four lanes with the <strong>finished</strong> reference, <a href="https://github.com/long-programming/cpu-bach/blob/main/tests/test_third_episode.py">all 2,276 positions match</a>, including 797 of the piece’s 1,078 attacks. That leaves 281 attacks in this example. The remaining passages and final edits still need to be reconstructed. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.</p>
 <h2 id="s10">9. Research and source notes</h2>
 <h3>The 1994 program</h3>
