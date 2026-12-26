@@ -14,6 +14,10 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 **[⬇ Download Partita for Android](https://github.com/long-programming/cpu-bach/releases/latest/download/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)
 
+## [The 167-function offline engine](research/reconstruction.md)
+
+The annotated C build has a searchable local guide and direct ARM comparisons for every entry. It matches the 2,176-movement reference corpus and 85 additional whole-workspace comparisons. The guide distinguishes 39 handwritten routines from 128 structured translations and explains the first-movement boundary.
+
 ## Fugue in G major · Seed 42
 
 [Listen in your browser](https://long-programming.github.io/cpu-bach/#listen) · [Download the MIDI score](https://long-programming.github.io/cpu-bach/examples/Fugue-42.mid)

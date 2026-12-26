@@ -1,0 +1,9 @@
+{
+  "comparisons": 2048,
+  "movements": 2176,
+  "grid_digest": "9ac35c62aa2f4c741c1a0a9e793e62cebf704b2db2da193753363ab922be04dd",
+  "matches_reference": true,
+  "state_digest": "4f9a24e298a3f2fca68c09e34019db2473f62c823b754dfb85acc0702d75fd62",
+  "differences": [],
+  "source_sha256": "195bcaa5d991169a9b2f0dc4d2b545236273ffd87acf717222174573e05b63be"
+}

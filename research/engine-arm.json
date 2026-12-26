@@ -1,0 +1,15 @@
+{
+  "seeds": [
+    173,
+    7481,
+    31013,
+    48641,
+    62171
+  ],
+  "comparisons": 80,
+  "movements": 85,
+  "bytes_per_movement": 134408,
+  "state_digest": "984b57bf2fac50f47202920f991c5a2d1c4c7cb9c3f86b2d95d939f2247f422c",
+  "source_sha256": "195bcaa5d991169a9b2f0dc4d2b545236273ffd87acf717222174573e05b63be",
+  "differences": []
+}
