@@ -1221,6 +1221,31 @@ The last command returns a rendered score plus the raw key and harmony sequences
 | [verify_voicing.py](verify_voicing.py) | 21,018 calls in fugues 42, 99 and 290 | The working rows, three scores, replacement index and stored rows for improved slots. |
 | [verify_melody.py](verify_melody.py) | 1,310 calls in the seed-42 fugue | Returned scores, generator state, phase maxima and successful pitch, step and history outputs. |
 
+### Who directs the searches?
+
+**The new Python [movement controller](controller.py) can direct an entire fugue.** For seed 42, the test blocks the original director at `0xfc74`, its coda at `0x10794` and the route planner at `0x159dc`. Python chooses the keys, requests the musical passages, constructs section records, schedules the voices and performs the three recursive searches. The resulting score agrees with an unmodified run through all 192 units, 1,078 attacks and 55,991 draws.
+
+The [verification backend](verify_controller.py) still calls original passage routines. They supply musical details such as the material for an episode and the voices in the final stretto. This experiment lets us check a complete movement while progressively replacing those routines. The independent [standalone composer](performance.py) runs without the backend and currently ends earlier.
+
+| Seed 42 at unit | Decision | Result |
+|---:|---|---|
+| 132 | Draw 0 of 2 | Write the shorter exchange and add a separate cadence. |
+| 142 | The subject lasts eight units | Skip the optional third exposition and return to the home key. |
+| 150 | Raise the upper register temporarily | Overlap the entries for eight units and restore the register. |
+| 158 | Draw 0 of 3 | Write two short sections. The other two outcomes use a dominant pedal. |
+| 172 | Draw 5 of 6 | Use the extended coda. At unit 192 the piece ends. |
+
+A concrete error surfaced at unit 182. The program halves one scoring weight, restores its scale after the first two-unit phrase, then doubles it again. Missing the first doubling preserved the section boundaries but left the search using 2 instead of 4. The first reconstruction consumed 97 extra random draws. The [regression test](../tests/test_controller.py) checks the weight at each phrase.
+
+**Who writes first?** The [section scheduler](section.py) has four passes. First it places themes. Then it brings back lines from earlier sections and handles voices carrying the extra lead flag. Finally it fills the remaining parts in descending voice order. For example, the second section after unit 158 contains instruction −1040 for the middle voice. Its magnitude is `0x410`. The low digit selects voice 0, the next digit reaches back one section and the remaining flag requests the borrowing operation. Instruction −1 leaves a voice alone.
+
+The [combined test](controller_sweep.py) matched **36 of 36 comparisons**, covering 627 constructed sections and 33,629 attacks. It runs all 16 selections at seed 42 and standalone fugues at seeds 0–19. Fugue direction is replaced for the standalone selection and the fugue in the paired selection. The section scheduler and searches are replaced wherever reached. The standalone Prelude and Chorale at seed 42 bypass this scheduler. See the [per-selection counts and score fingerprint](controller-validation.json).
+
+```sh
+.venv/bin/python -m research.substitute --controller --sections --rebuild-weights --seed 42 2
+.venv/bin/python -m research.controller_sweep --jobs 4
+```
+
 ### Replacing the searches during composition
 
 Replaying one call at a time can hide a mistake if the next call starts with the original answer. [The substitution experiment](substitute.py) instead feeds the Python decisions back to the original controller. It intercepts all three entry calls and raises an error if the original recursive routines execute. It also replaces the reduction of harmonic candidates to 12 pitch classes and the scoring of the upcoming boundary.
@@ -1241,6 +1266,6 @@ A further experiment with `--rebuild-weights` also replaced the draws of harmoni
 
 ### What remains to be reconstructed
 
-**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The independent Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition, the stretto at the next tonic, the exchange that follows and the optional third exposition with its episode. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
+**The native C translation generates full scores in the tested offline setting.** It retains the original controller logic and initialized tables. The [Python director](#who-directs-the-searches) also reaches the end using original passage routines. The standalone Python reconstruction covers the searches, the explicit fugue opening and its retry loop for four-, six- and eight-unit subjects. It continues through the first answering pair, the return to the home key, the third entry, the first modulation, the return of the subject in the new key, the following episode, the connection, the new entry in the middle voice, the following episode, its cadence, the second exposition, the stretto at the next tonic, the exchange that follows and the optional third exposition with its episode. The reduced harmonic vocabulary has only been tested in this opening context. The KDE and Android players retain their existing engines.
 
 Next, trace the bridge and the return to the home key. For seed 42 the independent offline score has reached unit 142 of 192. Comparing those four lanes with the **finished** reference, [all 2,276 positions match](../tests/test_third_episode.py), including 797 of the piece’s 1,078 attacks. That leaves 281 attacks in this example. The remaining passages and final edits still need to be reconstructed. The six Opera openings also show why a faithful live performance needs a timing model. Outstanding questions include dance rejection, uncommon instruction codes and preference branches, what enables the eight-entry ranking path, multi-movement sequencing and composition during playback. Independent console or full-system measurements are still needed for timed events, instrument feedback and performance details. Agreement with this worker cannot establish equivalence across all seeds, settings or hardware.

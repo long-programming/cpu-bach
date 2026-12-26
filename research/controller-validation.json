@@ -1,0 +1,257 @@
+{
+  "comparisons": [
+    {
+      "attacks": 1450,
+      "constructed": 22,
+      "form": 0,
+      "sections": 22,
+      "seed": 42
+    },
+    {
+      "attacks": 372,
+      "constructed": 0,
+      "form": 1,
+      "sections": 0,
+      "seed": 42
+    },
+    {
+      "attacks": 1078,
+      "constructed": 22,
+      "form": 2,
+      "sections": 22,
+      "seed": 42
+    },
+    {
+      "attacks": 1208,
+      "constructed": 17,
+      "form": 3,
+      "sections": 17,
+      "seed": 42
+    },
+    {
+      "attacks": 609,
+      "constructed": 6,
+      "form": 4,
+      "sections": 6,
+      "seed": 42
+    },
+    {
+      "attacks": 592,
+      "constructed": 6,
+      "form": 5,
+      "sections": 6,
+      "seed": 42
+    },
+    {
+      "attacks": 1098,
+      "constructed": 11,
+      "form": 6,
+      "sections": 11,
+      "seed": 42
+    },
+    {
+      "attacks": 628,
+      "constructed": 29,
+      "form": 7,
+      "sections": 29,
+      "seed": 42
+    },
+    {
+      "attacks": 1019,
+      "constructed": 20,
+      "form": 8,
+      "sections": 20,
+      "seed": 42
+    },
+    {
+      "attacks": 1211,
+      "constructed": 22,
+      "form": 9,
+      "sections": 22,
+      "seed": 42
+    },
+    {
+      "attacks": 182,
+      "constructed": 0,
+      "form": 10,
+      "sections": 0,
+      "seed": 42
+    },
+    {
+      "attacks": 660,
+      "constructed": 30,
+      "form": 11,
+      "sections": 30,
+      "seed": 42
+    },
+    {
+      "attacks": 803,
+      "constructed": 17,
+      "form": 12,
+      "sections": 17,
+      "seed": 42
+    },
+    {
+      "attacks": 1349,
+      "constructed": 16,
+      "form": 13,
+      "sections": 16,
+      "seed": 42
+    },
+    {
+      "attacks": 932,
+      "constructed": 15,
+      "form": 14,
+      "sections": 15,
+      "seed": 42
+    },
+    {
+      "attacks": 1364,
+      "constructed": 11,
+      "form": 15,
+      "sections": 11,
+      "seed": 42
+    },
+    {
+      "attacks": 940,
+      "constructed": 22,
+      "form": 2,
+      "sections": 22,
+      "seed": 0
+    },
+    {
+      "attacks": 919,
+      "constructed": 14,
+      "form": 2,
+      "sections": 14,
+      "seed": 1
+    },
+    {
+      "attacks": 1008,
+      "constructed": 14,
+      "form": 2,
+      "sections": 14,
+      "seed": 2
+    },
+    {
+      "attacks": 814,
+      "constructed": 21,
+      "form": 2,
+      "sections": 21,
+      "seed": 3
+    },
+    {
+      "attacks": 1012,
+      "constructed": 25,
+      "form": 2,
+      "sections": 25,
+      "seed": 4
+    },
+    {
+      "attacks": 977,
+      "constructed": 26,
+      "form": 2,
+      "sections": 26,
+      "seed": 5
+    },
+    {
+      "attacks": 1003,
+      "constructed": 20,
+      "form": 2,
+      "sections": 20,
+      "seed": 6
+    },
+    {
+      "attacks": 1093,
+      "constructed": 18,
+      "form": 2,
+      "sections": 18,
+      "seed": 7
+    },
+    {
+      "attacks": 1094,
+      "constructed": 14,
+      "form": 2,
+      "sections": 14,
+      "seed": 8
+    },
+    {
+      "attacks": 912,
+      "constructed": 15,
+      "form": 2,
+      "sections": 15,
+      "seed": 9
+    },
+    {
+      "attacks": 1013,
+      "constructed": 24,
+      "form": 2,
+      "sections": 24,
+      "seed": 10
+    },
+    {
+      "attacks": 1011,
+      "constructed": 17,
+      "form": 2,
+      "sections": 17,
+      "seed": 11
+    },
+    {
+      "attacks": 766,
+      "constructed": 22,
+      "form": 2,
+      "sections": 22,
+      "seed": 12
+    },
+    {
+      "attacks": 1027,
+      "constructed": 20,
+      "form": 2,
+      "sections": 20,
+      "seed": 13
+    },
+    {
+      "attacks": 1093,
+      "constructed": 19,
+      "form": 2,
+      "sections": 19,
+      "seed": 14
+    },
+    {
+      "attacks": 1003,
+      "constructed": 19,
+      "form": 2,
+      "sections": 19,
+      "seed": 15
+    },
+    {
+      "attacks": 691,
+      "constructed": 17,
+      "form": 2,
+      "sections": 17,
+      "seed": 16
+    },
+    {
+      "attacks": 1029,
+      "constructed": 15,
+      "form": 2,
+      "sections": 15,
+      "seed": 17
+    },
+    {
+      "attacks": 976,
+      "constructed": 24,
+      "form": 2,
+      "sections": 24,
+      "seed": 18
+    },
+    {
+      "attacks": 693,
+      "constructed": 17,
+      "form": 2,
+      "sections": 17,
+      "seed": 19
+    }
+  ],
+  "grid_digest": "b18062a6b1030c938e5fd07e24289ef5b495ce52f9baa6b6a4fb3f413fd5f227"
+}

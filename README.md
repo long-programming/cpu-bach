@@ -8,6 +8,8 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 [**How we recovered a working C music generator →**](https://long-programming.github.io/cpu-bach/#native) The native build matched the reference score digest across 2,176 movements. An independent Python model also matched the first fugue phrase attempt for [all 65,536 seeds](research/subject-validation.json).
 
+**[How the new Python controller directs a complete fugue](https://long-programming.github.io/cpu-bach/#who-directs-the-searches)** · All 1,078 attacks in seed 42 match with the original director bypassed. Some passage routines still run from the disc in this test.
+
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
 **[⬇ Download Partita for Android](https://github.com/long-programming/cpu-bach/releases/latest/download/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)

@@ -269,13 +269,29 @@ def guard(m, pc, size, _):
 
 
 def compare(
-    data, seed, form, home=None, *, include_harmony=True, rebuild_weights=False, verbose=True
+    data,
+    seed,
+    form,
+    home=None,
+    *,
+    include_harmony=True,
+    rebuild_weights=False,
+    verbose=True,
+    replace_controller=False,
+    replace_sections=False,
 ):
+    if replace_controller and form not in (0, 2):
+        raise ValueError("Select Fugue or Prelude & fugue for the controller check")
     counts = Counter()
 
     def movement(data, seed, form, home):
         m = machine(data, seed, form)
-        hooks = [(0x23460, voicing), (0x286A0, melody), (0x234FC, guard), (0x293E0, guard)]
+        hooks = [
+            (0x23460, voicing),
+            (0x286A0, melody),
+            (0x234FC, guard),
+            (0x293E0, guard),
+        ]
         if include_harmony:
             progress_hooks(m, counts)
             hooks.extend(
@@ -292,9 +308,20 @@ def compare(
             m.hook_add(UC_HOOK_CODE, fn, counts, begin=pc, end=pc)
         kind = int.from_bytes(m.mem_read(0x52474, 4), "big")
         m.reg_write(UC_ARM_REG_R0, 0xFFFFFFFF if home is None else home)
-        m.emu_start(0xF54C, 0xFC14, timeout=240_000_000)
+        if replace_sections:
+            from .verify_section import install
+
+            task_counts = install(m)
+        if replace_controller and form == 2:
+            from .verify_controller import direct
+
+            direct(m)
+        else:
+            m.emu_start(0xF54C, 0xFC14, timeout=240_000_000)
         if m.reg_read(UC_ARM_REG_PC) != 0xFC14:
             raise RuntimeError("Substitution timeout")
+        if replace_sections:
+            counts.update(task_counts)
         return decode(m.mem_read, seed, kind)
 
     actual = assemble(movement, data, seed, form, home)
@@ -324,6 +351,16 @@ if __name__ == "__main__":
         action="store_true",
         help="Also draw harmonic preferences and compute transition weights in Python",
     )
+    cli.add_argument(
+        "--sections",
+        action="store_true",
+        help="Schedule individual voice searches in Python",
+    )
+    cli.add_argument(
+        "--controller",
+        action="store_true",
+        help="Also replace the fugue director and its coda in Python",
+    )
     cli.add_argument("--all", action="store_true", help="Test all 16 menu selections")
     cli.add_argument("forms", nargs="*", type=int, metavar="FORM")
     args = cli.parse_args()
@@ -340,4 +377,6 @@ if __name__ == "__main__":
             form,
             include_harmony=not args.notes_only,
             rebuild_weights=args.rebuild_weights,
+            replace_controller=args.controller,
+            replace_sections=args.sections,
         )
