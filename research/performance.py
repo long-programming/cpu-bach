@@ -37,6 +37,8 @@ STAGES = (
     "arrival",
     "stretto",
     "closing_exchange",
+    "third_exposition",
+    "third_episode",
 )
 
 
@@ -111,9 +113,14 @@ def passages(f, x, t, d, late_at, episode_late_at):
     yield overlap
     from .after_stretto import after_stretto
 
-    yield after_stretto(
-        f, x, t, d, overlap, (q, h, episode, link, entry, continuation, close, second)
-    )
+    history = (q, h, episode, link, entry, continuation, close, second)
+    closing = after_stretto(f, x, t, d, overlap, history)
+    yield closing
+    from .third_exposition import third_episode, third_exposition
+
+    third = third_exposition(f, x, t, d, closing, history)
+    yield third
+    yield third_episode(f, x, t, d, third, history)
 
 
 def compose_through(
@@ -157,6 +164,8 @@ def opening(
     arrival=False,
     stretto=False,
     closing_exchange=False,
+    third_exposition=False,
+    third_episode=False,
     instrument=None,
     episode_late_at=None,
 ):
@@ -177,6 +186,8 @@ def opening(
             arrival,
             stretto,
             closing_exchange,
+            third_exposition,
+            third_episode,
         ),
         STAGES[2:],
         strict=True,

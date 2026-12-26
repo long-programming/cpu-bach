@@ -1,4 +1,4 @@
-"""Check the complete fugue prefix through the exchange after the stretto against the US worker."""
+"""Check the complete fugue prefix through the episode after the third exposition against the US worker."""
 
 import struct
 
@@ -47,6 +47,8 @@ def verify(
     arrival=False,
     stretto=False,
     closing_exchange=False,
+    third_exposition=False,
+    third_episode=False,
     episode_late_at=None,
 ):
     if late_at is not None and not (
@@ -63,6 +65,8 @@ def verify(
             or arrival
             or stretto
             or closing_exchange
+            or third_exposition
+            or third_episode
         )
         and playback
     ):
@@ -79,6 +83,8 @@ def verify(
             or arrival
             or stretto
             or closing_exchange
+            or third_exposition
+            or third_episode
         )
         and playback
         and episode_late_at > 0
@@ -97,6 +103,8 @@ def verify(
         or arrival
         or stretto
         or closing_exchange
+        or third_exposition
+        or third_episode
     ):
         raise ValueError("Observe the player only during a connection")
     result = generate(
@@ -117,6 +125,8 @@ def verify(
         arrival=arrival,
         stretto=stretto,
         closing_exchange=closing_exchange,
+        third_exposition=third_exposition,
+        third_episode=third_episode,
         episode_late_at=episode_late_at,
     )
     begin, end = (0xFE48, 0xFEAC) if connection else (0xFE44, 0xFE48)
@@ -162,6 +172,14 @@ def verify(
         connection = middle = False
         begins = (0x10094,)
         ends = (0x10154,)
+    if third_exposition:
+        connection = middle = False
+        begins = (0x10154,)
+        ends = (0x10188, 0x101B0)
+    if third_episode:
+        connection = middle = False
+        begins = (0x10154, 0x10188)
+        ends = (0x101B0,)
     sources = []
     m = machine(image(), seed, 2)
     if instrument is not None:
@@ -193,6 +211,8 @@ def verify(
             reached_reprise = pc == 0xFF5C
             return
         if pc in begins:
+            if third_episode and pc == 0x10154 and read(0x52E28)[0] < 6 and w <= 6:
+                return
             active = True
             check("start", read(0x52E08)[0])
             check("before", read(0x57AE0)[0] & 0xFFFFFFFF)
@@ -201,6 +221,8 @@ def verify(
         elif pc == 0x12618:
             stack = m.reg_read(UC_ARM_REG_SP)
             bass_model = "inversion" if read(stack + 4)[0] == 17 else "subject"
+        elif pc in (0x11458, 0x11A20) and third_exposition:
+            sources.append(pc)
         elif pc == 0x419C:
             sources.append(pc)
         elif pc == 0x23F84:
@@ -210,13 +232,17 @@ def verify(
             routes.append(ROUTES[pc])
         elif pc == 0x22C54:
             if (
-                not (reprise or response or resolution or bass_return or stretto)
+                not (
+                    reprise or response or resolution or bass_return or stretto or third_exposition
+                )
                 and (not routes or routes[-1] not in ("free", "fifths", "dominants"))
                 and not (connection and not routes)
             ):
                 return
             grades = tuple(v for v in read(0x541D0, 3) if v != -9999)
-            if resolution:
+            if third_exposition:
+                scores += (grades,)
+            elif resolution:
                 if m.reg_read(UC_ARM_REG_R1) == 3:
                     scores += (grades,)
             else:
@@ -259,10 +285,28 @@ def verify(
                 or arrival
                 or stretto
                 or closing_exchange
+                or third_exposition
+                or third_episode
             ):
                 check("suggestions", read(0x53BD8, 12))
                 check("suggestion_keys", read(0x53C08, 12))
-            if closing_exchange:
+            if third_episode:
+                route = routes[-1] if routes else "skip"
+                if route == "chain":
+                    route += " + compressed" if trials[-1][1] > trials[0][1] else " + ordinary"
+                check("route", route)
+                check("abandoned", len(routes) > 1 and routes[0] == "chain")
+            elif third_exposition:
+                route = "skip"
+                if pc == 0x10188:
+                    mid = read(0x630F0 + 4 * start)[0] & 1
+                    direct = any(z in (0x11458, 0x11A20) for z in sources)
+                    leader = "middle" if mid else "upper"
+                    answer = "direct" if direct else "retry"
+                    link = "exchange" if mid else "variations" if direct else "link"
+                    route = f"inverted {leader} / {answer} / {link}"
+                check("route", route)
+            elif closing_exchange:
                 route = routes[-1]
                 if 0x419C in sources:
                     route += " + compressed" if trials[-1][1] == 4 else " + ordinary"
@@ -373,6 +417,9 @@ def verify(
         for pc in (0xFE48, 0xE114, 0xFEAC, 0xFED8, 0xFEFC, 0x23470, 0x234F0):
             m.hook_add(UC_HOOK_CODE, set_cursor, begin=pc, end=pc)
     voice = unit = None
+    if third_exposition:
+        for pc in (0x11458, 0x11A20):
+            m.hook_add(UC_HOOK_CODE, capture, begin=pc, end=pc)
     if closing_exchange:
         m.hook_add(UC_HOOK_CODE, capture, begin=0x419C, end=0x419C)
     if response or resolution or bass_return:
@@ -409,6 +456,8 @@ def attempt(
     arrival=False,
     stretto=False,
     closing_exchange=False,
+    third_exposition=False,
+    third_episode=False,
 ):
     try:
         return verify(
@@ -426,6 +475,8 @@ def attempt(
             arrival=arrival,
             stretto=stretto,
             closing_exchange=closing_exchange,
+            third_exposition=third_exposition,
+            third_episode=third_episode,
         )
     except Exception as exc:
         return seed, repr(exc)

@@ -109,7 +109,12 @@ def accompany(f, x, entry, draft, minor):
     registers = (48, 40, 24)
     for i, row in enumerate(voices):
         if row[0] <= 0:
-            row[0] = g.home & 15
+            # The late inverted subject may have stopped short of its
+            # boundary. Use the tonic in effect during the answer.
+            if f.enabled and i == 1:
+                row[0] = next(a for a in range(voices[0][0] - 1, 0, -1) if chord_role(a, chords[0]))
+                continue
+            row[0] = (draft.path.keys[-1] if f.enabled else g.home) & 15
             while row[0] < registers[i] - 6:
                 row[0] += 12
     # As in the original answer, the simultaneous search reads keys from
@@ -152,7 +157,25 @@ def accompany(f, x, entry, draft, minor):
     return fill_line(p, plan(f.seed).mask)
 
 
-def bass(part, goal, target, bias, record):
+def moving_bass(g, earlier_mask):
+    """The additional exposition tests several bass rhythms per unit."""
+    n = g.span
+    g = replace(
+        g,
+        restricted=2,
+        options=0,
+        enabled=1,
+        bias=4,
+        density=6,
+        direction=int(n == 2),
+        rhythms=[1] + [0] * (n - 1) + [1],
+        last_mask=0,
+        earlier=earlier_mask(g.offset + n),
+    )
+    return fill_line(g, plan(g.seed).mask)
+
+
+def bass(part, goal, target, bias, record, earlier_mask=None):
     """Use the regular bass pulse under the complete pair of voices."""
     w, n = part.width, part.span
     part.grid[3][1:w] = [0] * (w - 1)
@@ -180,12 +203,16 @@ def bass(part, goal, target, bias, record):
         recenter=True,
         enabled=0,
     )
-    g, dec = run_phrase(g)
-    record("post", g, dec[-1].accepted)
-    return g, dec[-1].accepted
+    if earlier_mask:
+        g, ok = moving_bass(g, earlier_mask)
+    else:
+        g, dec = run_phrase(g)
+        ok = dec[-1].accepted
+    record("post", g, ok)
+    return g, ok
 
 
-def fit(f, x, entry, model, key, record):
+def fit(f, x, entry, model, key, record, earlier_mask=None):
     g = entry.part
     v = g.marks[0] & 1
     paths, opening = rank(f, entry, model, 1 - v, key)
@@ -218,7 +245,8 @@ def fit(f, x, entry, model, key, record):
     p.marks[-1] |= 32
     active = winner.rhythms[1 - v]
     p.grid[1 - v][0] = winner.path.rows[1 - v][0] if active[0] & 1 else 0
-    p.grid[v][0] = g.grid[v][-1]
+    if g.grid[v][-1] > 0 or earlier_mask is None:
+        p.grid[v][0] = g.grid[v][-1]
     if any(k & 32 for k in p.local_keys):
         p.grid = list(
             map(
@@ -234,14 +262,16 @@ def fit(f, x, entry, model, key, record):
                 ),
             )
         )
-    part, filled = bass(p, -1, -1, 4, record)
+    part, filled = bass(p, -1, -1, 4, record, earlier_mask)
     masks = [(), (), (0,) * (f.span + 1), tuple(part.rhythms)]
+    if earlier_mask:
+        p.rhythms[0] |= int(p.grid[v][0] > 0)
     masks[v] = tuple(p.rhythms)
     masks[1 - v] = tuple(active)
     return scores, part, tuple(masks), ok and filled
 
 
-def bridge(f, entry, key, record):
+def bridge(f, entry, key, record, earlier_mask=None):
     """A provisional attack in the answering voice constrains both searches."""
     g = entry.part
     v, w = g.marks[0] & 1, f.width
@@ -267,7 +297,7 @@ def bridge(f, entry, key, record):
     p, dec = run_phrase(p)
     record("post", p, dec[-1].accepted)
     first = tuple(p.rhythms[:2])
-    part, ok = bass(p, key & 32, near_register(key & 15, 3), 4, record)
+    part, ok = bass(p, key & 32, near_register(key & 15, 3), 4, record, earlier_mask)
     if key & 32:
         part.grid = list(
             map(
@@ -326,7 +356,7 @@ def copy_chord(chord, home, key):
     return transpose(chord, home, key)
 
 
-def borrow(f, x, entry, model, earlier, link, record):
+def borrow(f, x, entry, model, earlier, link, record, earlier_mask=None):
     """The last of the two copies determines the harmonies and motif indices."""
     g = entry.part
     v = g.marks[0] & 1
@@ -336,14 +366,15 @@ def borrow(f, x, entry, model, earlier, link, record):
     subject = earlier[model.voice][start * w : (start + n) * w + 1]
     a = n + 2 * bool(x.link)
     partner = earlier[f.voice][a * w : (a + n) * w + 1]
+    other = x.partner
+    keys = other.local_keys or (other.home,) * (n + 1)
+    partner_chords = [
+        copy_chord(c, (other.home & 15) | (local & 32), key)
+        for c, local in zip(other.chords, keys, strict=True)
+    ]
+    partner_chords[0] = key
     if v:
-        other = x.partner
-        keys = other.local_keys or (other.home,) * (n + 1)
-        chords = [
-            copy_chord(c, (other.home & 15) | (local & 32), key)
-            for c, local in zip(other.chords, keys, strict=True)
-        ]
-        chords[0] = key
+        chords = partner_chords
         indices = other.indices[:n] or [-1] * n
     else:
         chords = [copy_chord(c, model.home, key) for c in model.chords]
@@ -351,9 +382,19 @@ def borrow(f, x, entry, model, earlier, link, record):
     marks = [32 | (5 - v)] + [0] * n
     grid = [[0] * (w * n + 1) for _ in range(4)]
     grid[3][0] = link.grid[3][-1]
-    grid[v] = copy_line(f, partner, f.voice, v, x.partner.home, key, chords, not x.link)
+
+    # As at the bass entry, a downward move of more than an octave can
+    # trigger scale conversion through a negative signed remainder.
+    def borrowed(line, source_voice, target_voice, home, harmony, remap=False):
+        shift = entry_shift(replace(f, voice=source_voice, home=home), target_voice, key, line=line)
+        remap |= earlier_mask is not None and shift < -12 and shift % 12 != 0
+        return copy_line(f, line, source_voice, target_voice, home, key, harmony, remap)
+
+    # During the extra exposition the accompaniment is copied and
+    # inflected against its own harmony before the subject replaces it.
+    harmony = partner_chords if earlier_mask else chords
+    grid[v] = borrowed(partner, f.voice, v, x.partner.home, harmony, not x.link)
     grid[v][0] = link.grid[v][-1]
-    grid[1 - v] = copy_line(f, subject, model.voice, 1 - v, model.home, key, chords)
     for j in range(n):
         if partner[j * w] == -1:
             marks[j] |= x.partner.marks[j] & 8
@@ -361,7 +402,7 @@ def borrow(f, x, entry, model, earlier, link, record):
             marks[j] |= model.marks[j] & 8
         marks[j] |= (model.marks[j] | x.partner.marks[j]) & 32
 
-    def inflect(grid):
+    def inflect(grid, harmony=chords):
         if not key & 32:
             return grid
         return list(
@@ -369,7 +410,7 @@ def borrow(f, x, entry, model, earlier, link, record):
                 list,
                 inflect_parts(
                     grid,
-                    tuple(chords),
+                    tuple(harmony),
                     w,
                     key,
                     strengths(marks[0]),
@@ -378,6 +419,9 @@ def borrow(f, x, entry, model, earlier, link, record):
             )
         )
 
+    if earlier_mask and not v:
+        grid = inflect(grid, partner_chords)
+    grid[1 - v] = borrowed(subject, model.voice, 1 - v, model.home, chords)
     grid = inflect(grid)
     chords[-1] = key & 15
     p = replace(
@@ -391,13 +435,13 @@ def borrow(f, x, entry, model, earlier, link, record):
         local_keys=(key,) * (n + 1),
         preferences=g.preferences,
     )
-    p, ok = bass(p, 0, near_register(key & 15, 3), 0, record)
+    p, ok = bass(p, 0, near_register(key & 15, 3), 0, record, earlier_mask)
     p.marks[-1] |= 32
     p.grid = inflect(p.grid)
     return p, ok
 
 
-def respond(f, x, entry):
+def respond(f, x, entry, *, earlier_mask=None):
     """Try a strict answer for short subjects. Keep all draws after rejection."""
     g = entry.part
     v = g.marks[0] & 1
@@ -414,7 +458,7 @@ def respond(f, x, entry):
     scores = ()
     part = None
     if n < 8:
-        scores, part, masks, ok = fit(f, x, entry, model, key, record)
+        scores, part, masks, ok = fit(f, x, entry, model, key, record, earlier_mask)
         if not entry.scores:
             earlier = reread_subject(f, earlier, 0, n, len(scores))
         elif g.home & 32:
@@ -430,13 +474,15 @@ def respond(f, x, entry):
     route = "direct"
     if part is None:
         route = "retry" if scores else "bridge"
-        link, lead, filled = bridge(f, entry, key, record)
-        later, ok = borrow(f, x, entry, model, earlier, link, record)
+        link, lead, filled = bridge(f, entry, key, record, earlier_mask)
+        later, ok = borrow(f, x, entry, model, earlier, link, record, earlier_mask)
         ok = ok and filled
         masks = [(), (), (0,) * (n + 3), tuple(link.rhythms[:2] + later.rhythms)]
         # Earlier analysis may have marked an attack at the shared
         # endpoint of the subject or of the theme used over the first bass.
         partner = list(x.partner.rhythms[:n])
+        if earlier_mask and not x.link:
+            partner[0] |= int(x.lines[f.voice][0] > 0)
         if bool(f.voice) == bool(x.link):
             j = n - 2 if x.link else 0
             partner[j] |= int(x.lines[f.voice][j * f.width] > 0)

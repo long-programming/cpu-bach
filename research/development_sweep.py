@@ -1,4 +1,4 @@
-"""Generate fugue prefixes through the exchange after the stretto, with standard Python."""
+"""Generate fugue prefixes through the episode after the third exposition, with standard Python."""
 
 import argparse
 import json
@@ -29,9 +29,17 @@ def generate(
     arrival=False,
     stretto=False,
     closing_exchange=False,
+    third_exposition=False,
+    third_episode=False,
     episode_late_at=None,
 ):
-    if closing_exchange:
+    if third_episode:
+        stage = "third_episode"
+        middle = connection = False
+    elif third_exposition:
+        stage = "third_exposition"
+        middle = connection = False
+    elif closing_exchange:
         stage = "closing_exchange"
         middle = connection = False
     elif stretto:
@@ -80,6 +88,8 @@ def generate(
     f = run.subject
     result = run.last
     episode = run.stages["modulation" if arrival else "continuation" if cadence else "development"]
+    if third_exposition or third_episode:
+        episode = run.stages["closing_exchange"]
     before = run.before
     direct = result.part is None
     p = episode.part if direct else result.part
@@ -115,6 +125,8 @@ def generate(
         or arrival
         or stretto
         or closing_exchange
+        or third_exposition
+        or third_episode
     ):
         report.update(suggestions=f.projection.chords, suggestion_keys=f.projection.keys)
     elif middle:
@@ -201,6 +213,16 @@ def main(worker, description):
         action="store_true",
         help="include the exchange after the stretto and its optional cadence",
     )
+    parser.add_argument(
+        "--third-exposition",
+        action="store_true",
+        help="include the additional exposition for four-unit subjects",
+    )
+    parser.add_argument(
+        "--third-episode",
+        action="store_true",
+        help="continue through the episode after the third exposition",
+    )
     args = parser.parse_args()
     if (
         sum(
@@ -217,11 +239,17 @@ def main(worker, description):
                 args.arrival,
                 args.stretto,
                 args.closing_exchange,
+                args.third_exposition,
+                args.third_episode,
             )
         )
         > 1
     ):
         parser.error("Choose a single checkpoint")
+    if args.third_episode:
+        worker = partial(worker, third_episode=True)
+    if args.third_exposition:
+        worker = partial(worker, third_exposition=True)
     if args.closing_exchange:
         worker = partial(worker, closing_exchange=True)
     if args.stretto:

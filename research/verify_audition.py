@@ -45,11 +45,16 @@ def compile_probe(directory, *, stage="cadence"):
             "bass_return": (),
             "modulation": (),
             "stretto": (),
+            "third_exposition": (),
+            "third_episode": ("101b0",),
             "closing_exchange": ("10154",),
         }
         for label in exits[stage]:
             anchor = f"L_{label}:"
             hooks[anchor] = anchor + stop
+    if stage == "third_exposition":
+        anchor = "lr = 0x10188u; fugue_material_11044();"
+        hooks[anchor] = anchor + stop
     if stage == "stretto":
         anchor = "lr = 0x10094u; routine_25f74();"
         hooks[anchor] = anchor + stop
@@ -152,6 +157,8 @@ def next_attack(case, rows, state, *, stage):
             end = 0x10000
         if stage == "stretto":
             end = 0x10094
+        if stage == "third_episode":
+            end = 0x101B0
         if stage == "closing_exchange":
             end = 0x10154
         advance(0x1127C, end)
@@ -168,9 +175,13 @@ def next_attack(case, rows, state, *, stage):
         m.ctl_flush_tb()
         m.emu_start(
             end,
-            {0xFFC4: 0x10000, 0x10000: 0x10154, 0x10094: 0x10154, 0x10154: 0x10210}.get(
-                end, 0xFFC4
-            ),
+            {
+                0xFFC4: 0x10000,
+                0x10000: 0x10154,
+                0x10094: 0x10154,
+                0x10154: 0x10210,
+                0x101B0: 0x10280,
+            }.get(end, 0xFFC4),
             timeout=30_000_000,
         )
         if draws != case["later_draws"] + 1:
@@ -229,6 +240,8 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
         "modulation",
         "stretto",
         "closing_exchange",
+        "third_exposition",
+        "third_episode",
     ):
         summary["route"] = run.last.route
     if case is not None:
@@ -238,13 +251,13 @@ def compare(program, seed, home, instrument, case=None, *, stage="cadence"):
         # The player may be inside the next call when the frame is sampled.
         # Its later random state is evidence, not an input to either worker.
         summary["frame_state"] = case["frame_state"]
-        if stage == "resolution":
+        if stage in ("resolution", "third_exposition"):
             if state != case["frame_state"]:
                 raise AssertionError("The worker and the frame stopped at different draws")
             from .verify_development import verify
 
-            verify(seed, home=home, playback=True, instrument=instrument, resolution=True)
-        elif stage in ("bass_return", "modulation", "stretto", "closing_exchange"):
+            verify(seed, home=home, playback=True, instrument=instrument, **{stage: True})
+        elif stage in ("bass_return", "modulation", "stretto", "closing_exchange", "third_episode"):
             from .verify_development import verify
 
             verify(seed, home=home, playback=True, instrument=instrument, **{stage: True})
@@ -347,6 +360,20 @@ def main():
         const="closing_exchange",
         dest="stage",
         help="check the cadence in the strings frame at unit 98",
+    )
+    mode.add_argument(
+        "--third-exposition",
+        action="store_const",
+        const="third_exposition",
+        dest="stage",
+        help="check the inverted subject and its answer at unit 114",
+    )
+    mode.add_argument(
+        "--third-episode",
+        action="store_const",
+        const="third_episode",
+        dest="stage",
+        help="check the episode at unit 120",
     )
     args = cli.parse_args()
     if args.instruments:

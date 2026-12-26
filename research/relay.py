@@ -154,6 +154,9 @@ def choose(
         index = x.partner.indices[f.span - 2] if f.voice else t.first_index
     if new_key is not None and not closing and not short:
         index = d.part.indices[f.span] if len(d.part.indices) > f.span else -1
+    if closing and getattr(d, "saved", None) and len(d.saved.indices) > f.span:
+        # The last bass variation copied one more motif index than it played.
+        index = d.saved.indices[f.span]
     if short:
         index = -1
     previous = d.part if same_key or new_key is not None or not f.voice else d.variation
@@ -196,6 +199,7 @@ def weave(
     restored=False,
     overlap=False,
     new_key=None,
+    closing=False,
 ):
     """Complete the counterpoint, then write the bass.
 
@@ -211,7 +215,9 @@ def weave(
     from .subject import run_phrase
 
     setup = plan(f.seed, f.home)
-    dest = setup.keys[1] if new_key is None else new_key
+    dest = (draft.path.keys[-1] if returning else setup.keys[1]) if new_key is None else new_key
+    if closing:
+        dest = d.part.home
     grid = draft.grid
     path = draft.path
     w = f.width
@@ -257,7 +263,7 @@ def weave(
         hi = lo + n * w
         chords = path.chords[u : u + n + 1]
         saved = grid[v][hi]
-        bass = (length is not None or returning) and v == 3
+        bass = (length is not None or returning and not f.enabled) and v == 3
         if not bass:
             voices = []
             for i in (0, 1, 3):
@@ -355,6 +361,10 @@ def weave(
             local = list(h.local_keys)
             local[j] = h.projection.keys[0]
             keys = h.local_keys = tuple(local)
+        if incomplete and (not ok or closing):
+            # When the search restores a four-unit bass variation, the
+            # middle part supplies the missing chords before the bass sings.
+            keys = h.local_keys
             path = replace(path, chords=tuple(h.chords))
         if inspect:
             inspect("filled", h, ok)
@@ -395,7 +405,7 @@ def weave(
     marks[0] |= 1 if overlap else 2
     if length is not None:
         marks[0] |= 3
-    if length or (length is None and not same_key):
+    if closing or length or (length is None and not same_key):
         marks[-1] |= 32
     result = replace(h, offset=d.part.offset + d.part.span, grid=grid, marks=marks)
     return result, rhythm, ok

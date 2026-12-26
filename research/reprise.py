@@ -145,13 +145,13 @@ def inflect(grid, chords, previous, mark):
     return list(map(list, rows))
 
 
-def reprise(f, episode, cadence):
+def reprise(f, episode, cadence=None, *, earlier_mask=None):
     """Pick a leading voice, give it a subject, then add the regular bass."""
-    previous = cadence if cadence.part else episode
+    previous = cadence if cadence and cadence.part else episode
     key = previous.part.home
     n, w = f.span, f.width
     voice = f.rng.draw(2)
-    inverted = n == 6 and not (key ^ f.home) & 32
+    inverted = earlier_mask is not None or n == 6 and not (key ^ f.home) & 32
     trials = []
     flags = 1
     scores = ()
@@ -163,7 +163,7 @@ def reprise(f, episode, cadence):
             trials.append((part.voice, part.span, part.rng.state, ok, tuple(part.grid[part.voice])))
 
     if inverted:
-        if episode.carry and cadence.part:
+        if episode.carry and cadence and cadence.part:
             # The cadence only erased its own draft. Later fixed pitches
             # still constrain the inversion, even after compression.
             skip = 2 * w if cadence.route == "compressed" else 0
@@ -221,8 +221,13 @@ def reprise(f, episode, cadence):
         preferences=previous.part.preferences,
         rhythms=[pulse] * n + [1],
     )
-    g, decisions = run_phrase(g)
-    filled = decisions[-1].accepted
+    if earlier_mask:
+        from .response import moving_bass
+
+        g, filled = moving_bass(g, earlier_mask)
+    else:
+        g, decisions = run_phrase(g)
+        filled = decisions[-1].accepted
     record("post", g, filled)
     g.marks[-1] |= 32
     g.grid = inflect(g.grid, g.chords, previous, g.marks[0])

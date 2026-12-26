@@ -1,4 +1,4 @@
-"""The two-unit cadence after the second development episode (0x419c)."""
+"""Cadences after development episodes (0x419c)."""
 
 from dataclasses import replace
 
@@ -14,7 +14,7 @@ from .sequence import near_register
 from .subject import run_phrase
 
 
-def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
+def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None, units=2):
     """Close in the local key, writing the bass first, then middle and top."""
     last = episode.part
     home, w, rng = last.home, f.width, f.rng
@@ -22,7 +22,7 @@ def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
         return Development(None, episode.masks, episode.opening, "skip", (), True)
     mask = plan(f.seed).mask
     rapid = w == 4 and mask & 8
-    n = 4 if rapid else 2
+    n = units * 2 if rapid else units
     start = last.offset + last.span
     # The bass bonus at 0x2c04c reads an earlier rhythm with the two
     # indices transposed. Longer openings can reach the first modulation.
@@ -81,7 +81,10 @@ def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
         search_history=(),
     )
     # Counterpoint is keyed from the beginning of the entire score.
-    initial = (f.home,) * f.span + (x.link.home if x.link else x.partner.local_keys[0],)
+    initial = (f.home,) * f.span
+    if x.link:
+        initial += (x.link.home,) * 2
+    initial += tuple(x.partner.local_keys or [x.partner.home] * (f.span + 1))
     minor = 0
     trials = []
     rhythms = [[0] * (n + 1) for _ in range(4)]
@@ -163,9 +166,9 @@ def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
         # Keep the even ticks. Each unit's last assignment of a chord
         # or mark wins, so these labels come from the second of each pair.
         g.local_keys = g.local_keys[1::2] + g.local_keys[-1:]
-        g.indices = g.indices[:2]
+        g.indices = g.indices[:units]
         g.grid = [r[::2] for r in g.grid]
-        g.span = 2
+        g.span = units
         g.marks = g.marks[1::2] + g.marks[-1:]
         g.chords = g.chords[1::2] + g.chords[-1:]
     opening = tuple(
@@ -173,7 +176,7 @@ def cadence(f, x, t, d, first, episode, inspect=None, *, earlier_mask=None):
     )
     return Development(
         g,
-        tuple(tuple(m[:3]) for m in rhythms),
+        tuple(tuple(m[: units + 1]) for m in rhythms),
         opening,
         "compressed" if rapid else "ordinary",
         tuple(trials),

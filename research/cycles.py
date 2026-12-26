@@ -134,7 +134,7 @@ def context(f, h, source, n, chords, sign, minor, destination=None):
     return passage, order
 
 
-def rank(f, p, grid, fixed, late_at=None, *, origin=None):
+def rank(f, p, grid, fixed, late_at=None, *, origin=None, closing=False):
     """With a prescribed progression only the placement of notes is open."""
     if origin is None:
         origin = p.key
@@ -144,7 +144,7 @@ def rank(f, p, grid, fixed, late_at=None, *, origin=None):
             weights=preferences(f.rng, 258, 7),
             home=p.key,
             span=6,
-            goal=-1,
+            goal=p.key & 32 if closing else -1,
             grid=fixed,
             constrain_harmony=True,
             chords=[origin] + [-1] * 6,
@@ -177,7 +177,7 @@ def recover(h):
     return Draft(path, 0, rows, marks, rhythm, indices, 0)
 
 
-def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None):
+def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None, closing=False):
     """0x225b0. Fit three voicings and prefer the fewest relaxed imitations."""
     cleared = False
     if destination is None:
@@ -233,7 +233,7 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None):
     elif not chords:
         grid[0][0] = fixed[0][0]
     attack = grid[0][0]
-    paths = rank(f, p, grid, fixed, late_at, origin=h.part.home)
+    paths = rank(f, p, grid, fixed, late_at, origin=h.part.home, closing=closing)
 
     def observe(stage, g, ok):
         if stage in ("post", "filled"):
@@ -298,6 +298,7 @@ def compose(f, x, t, h, abandoned, record, *, late_at=None, destination=None):
         observe,
         length=n if chords else 0,
         new_key=destination,
+        closing=closing,
         restored=not drafts,
         extra=extra,
         following=tuple(harmonies[span + 1 :]),

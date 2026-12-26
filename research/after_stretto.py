@@ -49,6 +49,11 @@ def after_stretto(f, x, t, d, previous, history):
     # The cadence was scheduled before any attempt at the exchange. It
     # still runs if the preceding phrase happened to end on the tonic.
     close = cadence(model, x, t, d, history[0], exchange, earlier_mask=earlier)
+    return with_cadence(exchange, close, route)
+
+
+def with_cadence(exchange, close, route):
+    """Keep the shared attack of the two phrases only once."""
     a, b = exchange.part, close.part
 
     def join(left, right):

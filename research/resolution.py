@@ -19,7 +19,7 @@ from .subject import continuation, run_phrase
 from .variation import adapt
 
 
-def short_link(f, key, answer, record):
+def short_link(f, key, answer, record, earlier_mask=None):
     """Write two units in the middle voice and bass before fitting the top line."""
     g = answer.part
     w = f.width
@@ -45,7 +45,7 @@ def short_link(f, key, answer, record):
     lead.include_start = g.grid[1][-2] == 0
     lead, decisions = run_phrase(lead)
     record("post", lead, decisions[-1].accepted)
-    low, filled = bass(lead, key & 32, near_register(key & 15, 3), 4, record)
+    low, filled = bass(lead, key & 32, near_register(key & 15, 3), 4, record, earlier_mask)
     grid = low.grid
     voices = [
         [next((v for v in grid[i][j : j + w] if v > 0), 0) for j in range(0, 2 * w + 1, w)]
@@ -101,7 +101,7 @@ def short_link(f, key, answer, record):
     )
 
 
-def variations(f, x, entry, answer, record, ranks):
+def variations(f, x, entry, answer, record, ranks, earlier_mask=None):
     """Vary the subject and the first accompaniment over a common progression."""
     g = answer.part
     w, n, key = f.width, f.span, entry.part.home
@@ -163,7 +163,12 @@ def variations(f, x, entry, answer, record, ranks):
     )
     # The stricter melodic preferences apply only during the imitation.
     low, ok = bass(
-        replace(middle, preferences=g.preferences), key & 32, near_register(key & 15, 3), 0, record
+        replace(middle, preferences=g.preferences),
+        key & 32,
+        near_register(key & 15, 3),
+        0,
+        record,
+        earlier_mask,
     )
     low.grid = list(
         map(
@@ -236,7 +241,7 @@ def exchange(f, x, t, key, answer, record, ranks):
     return part, masks, ok, earlier, carry
 
 
-def resolve(f, x, t, entry, answer):
+def resolve(f, x, t, entry, answer, *, earlier_mask=None):
     """The leading voice selects the route. Only a direct upper entry varies both parts."""
     trials = []
     ranks = []
@@ -253,10 +258,10 @@ def resolve(f, x, t, entry, answer):
         part, masks, filled, earlier, carry = exchange(f, x, t, key, answer, record, ranks)
     elif answer.route == "direct":
         route = "variations"
-        part, masks, filled = variations(f, x, entry, answer, record, ranks)
+        part, masks, filled = variations(f, x, entry, answer, record, ranks, earlier_mask)
     else:
         route = "link"
-        part, masks, filled = short_link(f, key, answer, record)
+        part, masks, filled = short_link(f, key, answer, record, earlier_mask)
     rows = tuple(row[:-1] + tuple(tail) for row, tail in zip(earlier, part.grid, strict=True))
     return Development(
         part,

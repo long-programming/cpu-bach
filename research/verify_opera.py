@@ -31,6 +31,8 @@ def compare(
     arrival=False,
     stretto=False,
     closing_exchange=False,
+    third_exposition=False,
+    third_episode=False,
     episode_late_at=None,
 ):
     playing, pending = inspect_ram(ram)
@@ -60,10 +62,14 @@ def compare(
         arrival=arrival,
         stretto=stretto,
         closing_exchange=closing_exchange,
+        third_exposition=third_exposition,
+        third_episode=third_episode,
         episode_late_at=episode_late_at,
     )
     if cadence and model.part is None:
         raise ValueError("This cadence is skipped. Compare the continuation checkpoint instead.")
+    if (third_exposition or third_episode) and model.part is None:
+        raise ValueError("No third exposition. Compare the closing exchange instead.")
     if arrival and model.part is None:
         raise ValueError("Already on the tonic. Compare the modulation checkpoint instead.")
     if model.part is None:
@@ -106,6 +112,8 @@ def compare(
         or arrival
         or stretto
         or closing_exchange
+        or third_exposition
+        or third_episode
     ):
         # The next passage can already have changed this shared attack
         # while the construction cursor still points to the end of the episode.
@@ -192,6 +200,16 @@ def main():
         action="store_true",
         help="include the exchange after the stretto and its optional cadence",
     )
+    cli.add_argument(
+        "--third-exposition",
+        action="store_true",
+        help="include the additional exposition for four-unit subjects",
+    )
+    cli.add_argument(
+        "--third-episode",
+        action="store_true",
+        help="continue through the episode after the third exposition",
+    )
     args = cli.parse_args()
     if args.episode_late_at is not None and (
         not (
@@ -205,6 +223,8 @@ def main():
             or args.arrival
             or args.stretto
             or args.closing_exchange
+            or args.third_exposition
+            or args.third_episode
         )
         or args.episode_late_at < 1
     ):
@@ -226,6 +246,8 @@ def main():
             args.arrival,
             args.stretto,
             args.closing_exchange,
+            args.third_exposition,
+            args.third_episode,
         ]
     ) > 1 or (
         args.late_at is not None
@@ -242,6 +264,8 @@ def main():
             or args.arrival
             or args.stretto
             or args.closing_exchange
+            or args.third_exposition
+            or args.third_episode
         )
     ):
         cli.error("Choose a single checkpoint. Use --late-at at or after --connection")
@@ -262,6 +286,8 @@ def main():
                 arrival=args.arrival,
                 stretto=args.stretto,
                 closing_exchange=args.closing_exchange,
+                third_exposition=args.third_exposition,
+                third_episode=args.third_episode,
                 episode_late_at=args.episode_late_at,
                 late_at=args.late_at,
             )

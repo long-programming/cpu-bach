@@ -288,15 +288,25 @@ def harmonize(f, h, blocks, record):
     return g, tuple(map(tuple, masks)), filled
 
 
-def develop(f, x, t, h, *, late_at=None, destination=None):
+def develop(f, x, t, h, *, late_at=None, destination=None, earlier_mask=None):
     """Select the next episode, keeping the draws from every abandoned trial."""
     trials = []
 
     def record(g, ok):
         trials.append((g.voice, g.span, g.rng.state, ok, tuple(g.grid[g.voice])))
 
+    closing = earlier_mask is not None
     if not f.rng.draw(2):
-        q = modulate(f, x, t, h, same_key=True, new_key=destination)
+        q = modulate(
+            f,
+            x,
+            t,
+            h,
+            same_key=True,
+            closing=closing,
+            new_key=h.part.home if closing else destination,
+            earlier_mask=earlier_mask,
+        )
         route = "relay" if q.fallback else "exchange"
         return Development(q.part, q.masks, q.opening, route, q.trials, q.filled, carry=q.carry)
     tried = []
@@ -317,7 +327,7 @@ def develop(f, x, t, h, *, late_at=None, destination=None):
     from .cycles import compose
 
     part, masks, filled, name, scores, source, n, carry = compose(
-        f, x, t, h, tried, record, late_at=late_at, destination=destination
+        f, x, t, h, tried, record, late_at=late_at, destination=destination, closing=closing
     )
     from .bass import reread_subject
 

@@ -143,6 +143,16 @@ def main():
         action="store_true",
         help="include the exchange after the stretto and its optional cadence",
     )
+    mode.add_argument(
+        "--third-exposition",
+        action="store_true",
+        help="include the additional exposition for four-unit subjects",
+    )
+    mode.add_argument(
+        "--third-episode",
+        action="store_true",
+        help="continue through the episode after the third exposition",
+    )
     cli.add_argument(
         "--episode-late-at",
         type=int,
@@ -220,6 +230,10 @@ def main():
                     print(f"First modulation to {key_name(item.part.home)} via {route}")
                 elif name == "restatement":
                     print(f"Subject returns in the upper part at unit {item.part.offset}")
+                elif name == "third_exposition" and item.part is None:
+                    print("No additional exposition for this subject length")
+                elif name == "third_episode" and item.part is None:
+                    continue
                 elif name == "stretto":
                     print(f"Overlapping entries at unit {item.part.offset}, through unit {stop}")
                 elif name == "arrival":
