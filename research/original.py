@@ -23,12 +23,20 @@ SKIP = {
 }
 
 
-def machine(data, seed, form):
+def machine(data, seed, form, *, initial_workspace=None):
     if sha256(data).hexdigest() != DIGEST:
         raise ValueError('Unrecognized executable')
     m = Uc(UC_ARCH_ARM, UC_MODE_BIG_ENDIAN)
     m.mem_map(0, 0x100000)
-    m.mem_write(0, data[:0x5c1bc])
+    if initial_workspace is None:
+        m.mem_write(0, data[:0x5c1bc])
+    else:
+        # A substitution test can supply the writable region only. Always
+        # execute the verified disc's code with the usual service stubs.
+        if len(initial_workspace) != 0x9ec4:
+            raise ValueError('Unexpected initial workspace size')
+        m.mem_write(0, data[:0x522f8])
+        m.mem_write(0x522f8, initial_workspace)
 
     def put(address, value):
         m.mem_write(address, struct.pack('>I', value & 0xffffffff))

@@ -1,5 +1,7 @@
 # C.P.U. Bach offline engine in C11
 
+> See [the standalone edition](standalone.md) for the current build without a disc or table file. This page documents its predecessor.
+
 All 128 remaining entries now use ordinary C parameters, calls, loops and conditionals. The same interface covers the 39 previously rewritten helpers. The build contains 167 named, annotated functions. Open `index.html` to search the C, follow callers, filter the 128 rewrites and inspect the two direct ARM comparisons for each function. The generated files live in `local/clean/` in a project checkout.
 
 ## Reading the code

@@ -1,0 +1,41 @@
+{
+  "comparison": "ARM with original defaults",
+  "source_sha256": "7afbeb9e623245b0fed2d5f98e649177480cd92c1b300315934bc7fd59ca5529",
+  "executable_sha256": "58234ff010c7793e93e09d7fde90ea1e2e19a97e1972f40c54f4cc1ecb621b6b",
+  "initialized_bytes": 40644,
+  "startup_digest": "67657e1593f11b3255fa8c0a43f6b3f838d86d4afb0ce1d3b4bc7dbf16d1b852",
+  "nonzero_defaults": 745,
+  "omitted_nonzero_bytes": 20913,
+  "workspace_bytes": 134408,
+  "arm": {
+    "seeds": [
+      173,
+      7481,
+      31013,
+      48641,
+      62171,
+      5,
+      8,
+      12,
+      16,
+      41,
+      73,
+      76,
+      78,
+      83,
+      87,
+      93,
+      115,
+      118,
+      0,
+      1,
+      42,
+      15731,
+      32768,
+      65535
+    ],
+    "comparisons": 384,
+    "movements": 408,
+    "state_digest": "ebc030c7f7b0ac569551154e474bbb8d87d71b80e86583fadc4b4712ef5e8bc9"
+  }
+}

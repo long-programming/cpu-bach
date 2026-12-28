@@ -1,0 +1,12 @@
+{
+  "source_sha256": "7afbeb9e623245b0fed2d5f98e649177480cd92c1b300315934bc7fd59ca5529",
+  "comparisons": 2048,
+  "movements": 2176,
+  "grid_digest": "9ac35c62aa2f4c741c1a0a9e793e62cebf704b2db2da193753363ab922be04dd",
+  "state_digest": "53485913fd0b76282d8afd9653979f1a15f350ee366d9bc9a32b85ad74944ace",
+  "trace_sha256": "0f71a6857162591ac0c47f034f1f4c58504433efc7123dbb0c20a78f4ed856d4",
+  "read_before_written": 1779,
+  "only_written_first": 3068,
+  "accessed_bytes": 4847,
+  "omitted_bytes_accessed": 0
+}
