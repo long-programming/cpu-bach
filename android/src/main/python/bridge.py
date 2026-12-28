@@ -3,42 +3,32 @@ import base64
 import json
 import os
 from pathlib import Path
-import zipfile
 
 from partita import classic, concert, midi, music
-from research.disc import executable, unpack
+from research.disc import resources, save_import, unpack
 from phonearm import generate
 
 # Stable IDs stored by Selection. Grouping and display order are independent.
 MODES = ('studio', 'arm', 'einfall', 'minuet', 'trio', 'waltz',
          'markov', 'cellular', 'euclidean', 'fractal', 'stochastic', 'tintinnabuli', 'serial',
-         'canon', 'counterpoint', 'fugue')
+         'canon', 'counterpoint', 'fugue', 'invention')
 
 
-def catalogue():
+def catalogue(root=None):
+    from partita.sound import bank_choices
+
     keys = ('fugato', *MODES[1:])
     groups = [(name, [keys.index(mode) for mode in modes]) for name, modes in music.GROUPS]
     return json.dumps(dict(modes=[music.LABELS[m] for m in keys], groups=groups,
                            descriptions=[music.SYSTEMS[m][5] if m in music.SYSTEMS else '' for m in keys],
                            forms=concert.FORMS, instruments=concert.INSTRUMENTS,
-                           presets=concert.PRESETS))
+                           presets=concert.PRESETS, banks=bank_choices(root)))
 
 
 def import_disc(root, source, presets_only=False):
-    path = Path(source)
-    # Only read the two individually SHA-256 checked resources from a bounded
-    # image. Never unpack arbitrary archive paths into the filesystem.
-    if zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path) as z:
-            member, = [m for m in z.infolist() if m.filename.lower().endswith('.bin')]
-            if member.file_size > 320 * 1024**2:
-                raise ValueError('Unexpected disc size')
-    image = b"" if presets_only else executable(path)
-    presets = executable(path, presets=True)
-    target = Path(root) / 'music.dat'
-    temp = target.with_suffix('.tmp')
-    temp.write_bytes(image + presets)
-    os.replace(temp, target)
+    image, presets, font = resources(Path(source))
+    # Native Classic only needs the concert weights and instrument bank.
+    save_import(root, {"music.dat": presets if presets_only else image + presets}, font)
 
 
 def score_for(mode, seed, form, home, root, library, cancel):
@@ -93,7 +83,7 @@ def render(root, library, request, stop):
                            midi=base64.b64encode(audio).decode('ascii')), separators=(',', ':'))
 
 
-def performance(cache, value, preferences, path, kind, stop):
+def performance(cache, value, preferences, path, kind, stop, root=None):
     """Render on a worker, also accepting existing 0.3 history snapshots."""
     from partita import sound
     data = json.loads(value)
@@ -104,7 +94,7 @@ def performance(cache, value, preferences, path, kind, stop):
         bpm = data['original_bpm'] if cfg.original else concert.TEMPOS[data['form']]
     events = midi.events(base64.b64decode(data['midi']))
     chunks = sound.blocks(events, data['total'], bpm, programs, cfg, cache, stop.get,
-                          tail=kind != 'PLAY')
+                          tail=kind != 'PLAY', root=root)
     sound.encode(path, 'WAV' if kind == 'PLAY' else kind, chunks)
     return bpm
 

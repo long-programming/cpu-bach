@@ -471,7 +471,7 @@ public final class ConcertService extends Service {
         worker.execute(() -> {
             try {
                 JSONObject menu = catalog==null ?
-                        new JSONObject(Music.bridge(this).callAttr("catalogue").toString()) : catalog;
+                        new JSONObject(Music.bridge(this).callAttr("catalogue",Music.root(this).getPath()).toString()) : catalog;
                 JSONObject result=historyKey==null ? null : Music.read(this,historyKey);
                 if (restore && Music.file(this,"current").exists()) {
                     try {
@@ -597,6 +597,7 @@ public final class ConcertService extends Service {
                     importing=busy=false;
                     Selection s=new Selection(choice.array());
                     Music.reset(this);
+                    catalog=null; // Discover the new bank on the next worker load.
                     s.mode=1;
                     select(s);
                 });

@@ -70,9 +70,9 @@ class Window(QWidget):
         self.setWindowIcon(QIcon(str(HERE/'partita.svg')))
         self.resize(1160, 744)
         self.settings = QSettings('long-programming','Partita')
-        from .sound import Sound
+        from .sound import Sound, font_path
         self.sound_settings = Sound.decode(self.settings.value('sound',Sound(font=os.environ.get('PARTITA_SF2','')).encode()))
-        if self.sound_settings.font and not Path(self.sound_settings.font).is_file():
+        if self.sound_settings.font and not font_path(self.sound_settings.font):
             from dataclasses import replace
             self.sound_settings=replace(self.sound_settings,font='')
         self.index = 0
@@ -89,7 +89,7 @@ class Window(QWidget):
         self.original = False
         self.cache = {}
         self.native = (HERE.parent / 'local/standalone/libclassic.so').is_file()
-        self.disc = BANK.with_name('disc-path').is_file()
+        self.disc = BANK.with_name('disc-path').is_file() and (HERE.parent/'.venv/bin/python').is_file()
         self.player = self.pcm = None
         self.output = None
         self.fraction = 0
@@ -300,28 +300,31 @@ class Window(QWidget):
                 'This build requires the 3DO worker. Follow “Enable the original 3DO composer” '
                 'in README.md or use the standalone Classic edition.')
             return False
+        return self.import_disc()
+
+    def import_disc(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Choose your US C.P.U. Bach disc',
                                                '', 'Disc images (*.bin *.BIN *.zip *.ZIP)')
         if not path:
             return False
-        from research.disc import executable, unpack
+        from research.import_presets import import_disc
         from zipfile import BadZipFile
         from struct import error as StructError
         try:
-            image = Path(path)
-            executable(image)
-            weights = unpack(executable(image, presets=True))
-            BANK.parent.mkdir(exist_ok=True)
-            BANK.write_text(json.dumps(weights))
-            BANK.with_name('disc-path').write_text(str(image))
-        except (OSError, ValueError, BadZipFile, StructError, RuntimeError) as exc:
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                weights = import_disc(Path(path))
+            finally:
+                QApplication.restoreOverrideCursor()
+        except (OSError, ValueError, BadZipFile, StructError, RuntimeError, EOFError) as exc:
             QMessageBox.warning(self, 'Unable to import disc', str(exc))
             return False
         for i, row in enumerate(weights):
             if not self.settings.contains(f'concert/{i}'):
                 self.bank[i] = row
-        self.disc = True
-        self.nav['arm'].setToolTip('')
+        self.disc = (HERE.parent/'.venv/bin/python').is_file()
+        if self.native or self.disc:
+            self.nav['arm'].setToolTip('')
         return True
 
     def switch(self, mode, home=None):

@@ -40,8 +40,19 @@ chaquopy {
 tasks.register('copyMusic', Sync) {
     from('..') {
         include 'partita/__init__.py', 'partita/classic.py', 'partita/data/*', 'partita/music.py',
-                'partita/sound.py', 'partita/bank.py', 'partita/systems.py', 'partita/counterpoint.py', 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
-                'research/__init__.py', 'research/disc.py', 'research/score.py'
+                'partita/fonts/Partita-Chamber.sf2', 'partita/fonts/README.md',
+                'partita/sound.py', 'partita/bank.py', 'partita/systems.py', 'partita/counterpoint.py',
+                'partita/invention.py', 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
+                'research/__init__.py', 'research/disc.py', 'research/score.py',
+                'research/instruments.py', 'research/soundfont.py'
+    }
+    // Never scan the local instruments directory for public builds.
+    if (providers.gradleProperty('originalInstruments').getOrElse('false') == 'true') {
+        if (!file('../local/standalone/composer.c').isFile() ||
+                !file('../local/instruments/Partita.sf2').isFile()) {
+            throw new GradleException('Original instruments require the private Classic source and Partita.sf2')
+        }
+        from('../local/instruments/Partita.sf2') { into 'partita/fonts' }
     }
     into 'build/shared'
 }

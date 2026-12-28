@@ -8,6 +8,7 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from PyQt6.QtWidgets import QApplication
 
@@ -23,15 +24,11 @@ class Stop:
         return False
 
 
-def mobile_scores(captures, folder):
-    if captures:
-        for path in sorted(captures.glob("*.json")):
-            yield json.loads(path.read_text())
-        return
+def requests():
     # Include both ends of the seed range and every instrument, including Auto.
     for seed in [*range(126), 32768, 65535]:
         for key in music.SYSTEMS:
-            req = [
+            yield [
                 bridge.MODES.index(key),
                 seed,
                 2,
@@ -41,7 +38,22 @@ def mobile_scores(captures, folder):
                 0,
                 -1,
             ]
-            yield json.loads(bridge.render(folder, "", json.dumps(req), Stop()))
+
+
+def mobile_scores(captures, folder):
+    if captures and captures.is_file():
+        with ZipFile(captures) as archive:
+            for entry, req in zip(archive.namelist(), requests(), strict=True):
+                score = json.loads(archive.read(entry))
+                assert score["request"] == req, entry
+                yield score
+        return
+    if captures:
+        for path in sorted(captures.glob("*.json")):
+            yield json.loads(path.read_text())
+        return
+    for req in requests():
+        yield json.loads(bridge.render(folder, "", json.dumps(req), Stop()))
 
 
 def verify(folder, captures):
@@ -57,14 +69,14 @@ def verify(folder, captures):
         [1, 0],
         [2, 3, 4, 5],
         [6, 7, 8, 9],
-        [13, 14, 15],
+        [13, 14, 15, 16],
         [10, 11, 12],
     ]
     digests = {key: sha256() for key in music.SYSTEMS}
     counts = dict.fromkeys(music.SYSTEMS, 0)
     try:
         for d in mobile_scores(captures, folder):
-            idx, seed, form, inst, preset, tempo, _, _ = d["request"]
+            idx, seed, _form, inst, _preset, tempo, _, _ = d["request"]
             key = bridge.MODES[idx]
             assert menu["modes"][idx] == w.nav[key].text()
             assert menu["descriptions"][idx] == music.MODES[key][5]
@@ -105,7 +117,7 @@ if __name__ == "__main__":
     cli.add_argument(
         "--captures",
         type=Path,
-        help="Directory of decompressed debug app current.gz files saved as JSON",
+        help="SystemCheck ZIP or a directory of decompressed current.gz JSON files",
     )
     args = cli.parse_args()
     with TemporaryDirectory() as folder:
