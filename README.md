@@ -12,7 +12,7 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
-**[Download Partita for Android 0.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)
+**[Download Partita for Android 0.2.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
 
 The public APK and a fresh checkout start in Studio. The **0.2.1 source** also supports [local Classic builds](#standalone-classic-edition), which start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
 

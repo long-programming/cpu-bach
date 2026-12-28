@@ -1,14 +1,16 @@
 # Partita for Android
 
-Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.1) starts in Studio and supports the 3DO disc import. The 0.2.1 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
+Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.2.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.2.1) starts in Studio and supports the 3DO disc import. The 0.2.1 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
 
-Fresh installation and upgrade from 0.2 were tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
+The public APK was tested on an Android 15 x86-64 emulator with a fresh profile and an upgrade from 0.1. The upgrade retained a saved favorite. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
 ## First listen
 
-Open the signed APK on your phone to install. Start **Partita** and press **Play**. The standalone edition starts in **C.P.U. Bach · Classic** with the seed-42 harpsichord fugue. Upgrading replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before. Builds without Classic start in Studio. Tap the gold composer name to switch engines.
+[Download the signed APK](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk) and open it on your phone. If you have 0.1, install over it to keep your selections. Start **Partita** and press **Play**. A new installation opens with the Studio fugue at seed 42. Tap the gold composer name to switch engines.
+
+Locally built Classic editions start in **C.P.U. Bach · Classic** with the seed-42 harpsichord fugue. Upgrading to a Classic build replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before.
 
 * **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical musical games.
 * **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
