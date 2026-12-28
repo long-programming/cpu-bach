@@ -14,7 +14,6 @@ import org.json.*;
 
 /** Google Cast sender. Discover devices only after the user opens Cast. */
 final class Casting extends RemoteMediaClient.Callback implements RemoteOutput, SessionManagerListener<CastSession> {
-    static final boolean ENABLED=true;
     private final SessionManager manager;
     private final ConcertService service;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -103,13 +102,7 @@ final class Casting extends RemoteMediaClient.Callback implements RemoteOutput, 
         main.postDelayed(timeout,30000);
         worker.execute(() -> {
             try {
-                JSONArray data=score.getJSONArray("notes");
-                int[][] notes=new int[data.length()][3];
-                for (int i=0;i<notes.length;i++) {
-                    JSONArray note=data.getJSONArray(i);
-                    for (int j=0;j<3;j++) notes[i][j]=note.getInt(j);
-                }
-                CastWave wave=new CastWave(notes,score.getInt("total"),score.getInt("ms"),score.getInt("inst"));
+                CastWave wave=new CastWave(service.currentWave());
                 CastStream source=new CastStream(address,wave);
                 main.post(() -> {
                     if (closed || ticket!=generation) { source.close(); return; }
@@ -118,7 +111,7 @@ final class Casting extends RemoteMediaClient.Callback implements RemoteOutput, 
                     metadata.putString(MediaMetadata.KEY_TITLE,score.optString("title"));
                     metadata.putString(MediaMetadata.KEY_ARTIST,"Partita");
                     MediaInfo media=new MediaInfo.Builder(source.url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-                        .setContentType("audio/wav").setMetadata(metadata).setStreamDuration(score.optInt("ms")).build();
+                        .setContentType("audio/wav").setMetadata(metadata).setStreamDuration(service.length()).build();
                     MediaLoadRequestData load=new MediaLoadRequestData.Builder().setMediaInfo(media)
                         .setCurrentTime(at).setAutoplay(service.playing).build();
                     client.load(load).setResultCallback(result -> {

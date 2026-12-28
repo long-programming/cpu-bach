@@ -1,4 +1,4 @@
-"""Musical invariants and deterministic output of the seven original systems."""
+"""Musical invariants and deterministic output of the composition systems."""
 
 import unittest
 from collections import Counter
@@ -12,6 +12,8 @@ class Systems(unittest.TestCase):
         self.assertCountEqual(modes, list(music.MODES) + ["arm"])
         self.assertEqual(set(modes), set(music.LABELS))
         self.assertEqual(set(music.SYSTEMS), set(systems.GENERATORS))
+        self.assertEqual(music.GROUPS[0][1][0],"arm")
+        self.assertIn("Classic",music.LABELS["arm"])
 
     def test_score_contract(self):
         for mode in music.SYSTEMS:

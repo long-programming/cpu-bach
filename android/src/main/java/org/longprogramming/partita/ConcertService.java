@@ -32,6 +32,11 @@ public final class ConcertService extends Service {
     Runnable listener;
     Selection choice = new Selection();
     JSONObject catalog, score;
+    int performedBpm, preparedBpm;
+    private File followingWave;
+    File currentWave() { return new File(getCacheDir(),"concert.wav"); }
+    boolean randomStart;
+    private static boolean sessionOpen;
     byte[] midi;
     boolean busy, playing, importing;
     String error;
@@ -82,7 +87,14 @@ public final class ConcertService extends Service {
             catch (JSONException ignored) {}
         }
         if (choice.mode==1 && !Music.classicAvailable(this)) choice.mode=0;
-        load(choice,false,false,true);
+        randomStart=!sessionOpen && !prefs.getBoolean("resumeOnLaunch",false);
+        sessionOpen=true;
+        if (randomStart) {
+            choice=choice.next(choice.form);
+            choice.index=0;
+            choice.previous=-1;
+        }
+        load(choice,false,false,!randomStart);
     }
     private PendingIntent open() {
         return PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
@@ -156,7 +168,7 @@ public final class ConcertService extends Service {
     }
     int length() {
         if (busy || player==null) return 0;
-        return remote!=null ? score.optInt("ms") : player.getDuration();
+        return player.getDuration();
     }
     void seek(int ms) {
         if (busy || player==null) return;
@@ -170,6 +182,7 @@ public final class ConcertService extends Service {
     private byte[] nextMidi;
     private boolean fromQueue;
     private int resumeAt;
+    private double resumeFraction=-1;
     private long sleepAt;
     private final Runnable sleep = () -> {
         sleepAt=0;
@@ -195,8 +208,22 @@ public final class ConcertService extends Service {
     }
     void savePosition() {
         if (player!=null && !busy && score!=null && resumeAt==0) {
-            prefs.edit().putInt("position",Math.min(position(),length())).apply();
+            int at=Math.min(position(),length());
+            SharedPreferences.Editor save=prefs.edit().putInt("position",at);
+            JSONArray h=Music.history(this);
+            if (h.length()>0 && choice.array().toString().equals(h.optJSONObject(0).optString("request")))
+                save.putInt("lastHeard",at).putString("resumeKey",h.optJSONObject(0).optString("key"));
+            save.apply();
         }
+    }
+    void soundChanged() {
+        if (busy || score==null) return;
+        double fraction=length()>0 ? (double)position()/length() : 0;
+        boolean wasPlaying=playing;
+        savePosition();
+        if (remote!=null) disconnect(null);
+        load(choice,wasPlaying,false,true);
+        resumeFraction=fraction;
     }
     void replay(String key) {
         if (!busy) load(choice,playing,false,false,key);
@@ -222,6 +249,7 @@ public final class ConcertService extends Service {
             following.release();
             following=null;
         }
+        if (followingWave!=null) { followingWave.delete(); followingWave=null; }
         nextScore=null;
         nextMidi=null;
     }
@@ -243,9 +271,11 @@ public final class ConcertService extends Service {
                 }
                 if (cancel.get()) return;
                 byte[] bytes=Base64.decode(next.getString("midi"),Base64.DEFAULT);
-                // The player has its own descriptor after setDataSource returns.
-                File tmp=File.createTempFile("following-", ".mid",getCacheDir());
-                try (FileOutputStream out=new FileOutputStream(tmp)) { out.write(bytes); }
+                // Keep the WAV for a possible handoff to a Cast receiver.
+                File tmp=File.createTempFile("following-", ".wav",getCacheDir());
+                int bpm;
+                try { bpm=Music.perform(this,next,tmp,"PLAY",Music.sound(this),cancel); }
+                catch (Exception failure) { tmp.delete(); throw failure; }
                 JSONObject prepared=next;
                 main.post(() -> {
                     try {
@@ -254,12 +284,14 @@ public final class ConcertService extends Service {
                         mp.setAudioAttributes(attrs);
                         mp.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
                         mp.setDataSource(tmp.getPath());
+                        followingWave=tmp;
                         mp.setOnErrorListener((bad,a,b) -> {
                             if (bad==following) discardNext();
                             return true;
                         });
                         mp.setOnPreparedListener(ready -> {
                             if (cancel.get() || ready!=following) return;
+                            preparedBpm=bpm;
                             nextScore=prepared;
                             nextMidi=bytes;
                             fromQueue=cached!=null;
@@ -273,7 +305,7 @@ public final class ConcertService extends Service {
                     } catch (Exception error) {
                         discardNext();
                         Log.w("Partita","Could not prepare next score",error);
-                    } finally { tmp.delete(); }
+                    } finally { if (tmp!=followingWave) tmp.delete(); }
                 });
             } catch (Exception error) {
                 if (!cancel.get()) Log.w("Partita","Could not preload",error);
@@ -301,10 +333,17 @@ public final class ConcertService extends Service {
                 next(true);
                 return;
             }
+            if (!followingWave.renameTo(currentWave())) {
+                discardNext();
+                next(true);
+                return;
+            }
+            followingWave=null;
             player=ready;
             following=null;
             done.release();
             if (fromQueue) Music.advanceQueue(this,choice);
+            performedBpm=preparedBpm;
             score=nextScore;
             midi=nextMidi;
             nextScore=null;
@@ -318,7 +357,7 @@ public final class ConcertService extends Service {
             });
             playing=true;
             player.setOnErrorListener((bad,a,b) -> {
-                if (bad==player) failed(new IOException(a+"/"+b),"Unable to play MIDI.");
+                if (bad==player) failed(new IOException(a+"/"+b),"Unable to play audio.");
                 return true;
             });
             monitor(player);
@@ -386,6 +425,7 @@ public final class ConcertService extends Service {
         super.onTaskRemoved(task);
     }
     void quit() {
+        sessionOpen=false;
         token.set(true);
         main.removeCallbacks(sleep);
         finishPlayback();
@@ -407,7 +447,10 @@ public final class ConcertService extends Service {
     }
     private void load(Selection input, boolean playAfter, boolean advance, boolean restore, String historyKey) {
         if (importing || (busy && advance)) return;
-        resumeAt=restore && prefs.getBoolean("resume",true) ? prefs.getInt("position",0) : 0;
+        resumeFraction=-1;
+        resumeAt=restore ? prefs.getInt("position",0) : 0;
+        if (historyKey!=null && historyKey.equals(prefs.getString("resumeKey","")))
+            resumeAt=prefs.getInt("lastHeard",0);
         token.set(true);
         AtomicBoolean stop = token = new AtomicBoolean();
         JSONObject old = score;
@@ -448,14 +491,21 @@ public final class ConcertService extends Service {
                     result=Music.render(this,s,stop);
                 }
                 if (stop.get()) return;
-                Music.write(this,"current",result);
                 byte[] bytes=Base64.decode(result.getString("midi"),Base64.DEFAULT);
-                File track=new File(getCacheDir(),"concert.mid");
-                try (FileOutputStream stream=new FileOutputStream(track)) { stream.write(bytes); }
+                File track=currentWave();
+                File tmp=new File(getCacheDir(),"rendering.wav");
+                int bpm;
+                try {
+                    bpm=Music.perform(this,result,tmp,"PLAY",Music.sound(this),stop);
+                    if (stop.get()) return;
+                    java.nio.file.Files.move(tmp.toPath(),track.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    Music.write(this,"current",result);
+                } finally { tmp.delete(); }
                 JSONObject ready=result;
                 main.post(() -> {
                     if (stop.get()) return;
                     catalog=menu;
+                    performedBpm=bpm;
                     score=ready;
                     midi=bytes;
                     choice=new Selection(ready.optJSONArray("request"));
@@ -467,7 +517,7 @@ public final class ConcertService extends Service {
                 });
             } catch (Exception e) {
                 if (!stop.get()) main.post(() -> {
-                    if (!stop.get()) failed(e,"Could not compose this selection. Try another seed.");
+                    if (!stop.get()) failed(e,"Could not render this piece. Check sound settings or try another seed.");
                 });
             }
         });
@@ -479,12 +529,16 @@ public final class ConcertService extends Service {
             player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
             player.setDataSource(track.getPath());
             player.setOnErrorListener((mp,what,extra) -> {
-                failed(new IOException(what+"/"+extra),"This device could not play the MIDI file.");
+                failed(new IOException(what+"/"+extra),"This device could not play the audio file.");
                 return true;
             });
             player.setOnPreparedListener(mp -> {
                 busy=false;
                 metadata();
+                if (resumeFraction>=0) {
+                    resumeAt=(int)Math.round(resumeFraction*mp.getDuration());
+                    resumeFraction=-1;
+                }
                 if (resumeAt>0 && resumeAt<mp.getDuration()) mp.seekTo(resumeAt);
                 else resumeAt=0;
                 boolean start=autoplay;
@@ -495,7 +549,7 @@ public final class ConcertService extends Service {
             });
             monitor(player);
             player.prepareAsync();
-        } catch (Exception e) { failed(e,"Unable to open the generated MIDI file."); }
+        } catch (Exception e) { failed(e,"Unable to open the generated audio."); }
     }
     private void releasePlayer() {
         if (remote!=null) remote.unload();
@@ -514,7 +568,7 @@ public final class ConcertService extends Service {
         if (score!=null && !choice.array().toString().equals(score.optJSONArray("request").toString())) {
             busy=true;
             choice=new Selection(score.optJSONArray("request"));
-            prepare(new File(getCacheDir(),"concert.mid"));
+            prepare(new File(getCacheDir(),"concert.wav"));
         }
     }
     void importDisc(Uri uri) {

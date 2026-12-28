@@ -23,3 +23,35 @@ def encode(score, bpm, program):
         last = tick
     data += vlq(score.total-last) + b'\xff\x2f\x00'
     return pack('>4sIHHH4sI', b'MThd', 6, 0, 1, PPQ, b'MTrk', len(data)) + data
+
+
+def events(data):
+    """Read Partita's own format-0 messages, including pre-0.4 snapshots."""
+    if data[:4] != b'MThd' or data[14:18]!=b'MTrk':
+        raise ValueError("Invalid saved MIDI")
+    pos=22
+    def number():
+        nonlocal pos
+        value=0
+        for _ in range(4):
+            b=data[pos]
+            pos+=1
+            value=value*128+(b&127)
+            if b<128:return value
+        raise ValueError("Invalid MIDI length")
+    tick=0
+    while pos<len(data):
+        tick+=number()
+        op=data[pos]
+        pos+=1
+        if op==255:
+            pos+=1
+            length=number()
+            pos+=length
+        elif op>>4==12:
+            pos+=1
+        elif op>>4 in (8,9):
+            yield tick,int(op>>4==9),op&15,data[pos],data[pos+1]
+            pos+=2
+        else:
+            raise ValueError("Unsupported saved MIDI event")

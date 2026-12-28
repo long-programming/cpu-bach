@@ -46,16 +46,26 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 Partita lets you compare historical games that assemble prepared measures, modern arrangements built with the [recovered key planner](partita/planner.py), and the original 3DO program searching for notes. The [harmony models](research/harmony.py) show how the program evaluates individual pitches and melodic patterns.
 
-Run `./run` or select **Partita** in KDE after installing the desktop entry. The standalone edition opens in **C.P.U. Bach · Classic** with Fugue, harpsichord and seed 42. Builds without Classic start in Studio variations. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
+Run `./run` or select **Partita** in KDE after installing the desktop entry. The standalone edition opens in **C.P.U. Bach · Classic** with Fugue, harpsichord and a fresh random seed. Set the seed to 42 to reproduce the example. Builds without Classic start in Studio variations. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
 * Select **C.P.U. Bach · Classic** in the standalone edition. It uses the same C engine and score decoder as Android.
-* In builds without Classic, select **C.P.U. Bach · 3DO** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.
+* In builds without Classic, select **C.P.U. Bach · Classic (3DO)** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.
 * Choose **Studio variations** for fast, disc-independent music. The key planner and weighted selection have been independently matched against the original. The subjects, accompaniments, patterns and arrangements here are new.
 * Try **C. P. E. Bach**, **Kirnberger Minuet**, **Kirnberger Trio** and the **dice waltz attributed to Mozart**. See [the selection rules and editions](research/sources.md). Each is playable without the 3DO disc.
 
 **New piece** changes the seed. Choose a concert to switch the form and instrument to weighted selection. Choose either explicitly to override that lottery. **Edit weights** sets the form distribution on the left and the instruments for the selected form on the right. Changes persist. **Restore preset** reloads factory weights when imported, otherwise Partita's independent defaults. The same seed with explicit choices is easiest to compare. Weighted mode also uses concert position and, on advancing, the previous form.
 
-Use **Save to Classics** to keep the resolved selection. **Classics** loads, removes or plays saved pieces in order. Changing the generated piece cancels a saved queue. **Continuous play** generates new selections. **Export** saves a format 0 MIDI file or a stereo WAV. Shortcuts are Space for play/pause, Ctrl+N for a new piece and Ctrl+S for Classics.
+Use **Save to Classics** to keep the resolved selection. **Classics** loads, removes or plays saved pieces in order. Changing the generated piece cancels a saved queue. **Continuous play** generates new selections. **Export** saves format 0 MIDI or stereo WAV, FLAC or MP3. Shortcuts are Space for play/pause, Ctrl+N for a new piece and Ctrl+S for Classics.
+
+## Sound and tempo in 0.4
+
+Use **Sound and tempo** on KDE or **Sound** on Android. **Restore C.P.U. Bach Classic** returns to the Concert preset, Fugue, harpsichord, the original opening pulse and the built-in bank at 100% speed. It keeps the seed, saved pieces and any concert weight edits. The **Classics** list holds favorites from every composer.
+
+* Choose a trusted SF2 bank with **Open SF2** or **Import SF2**. Android copies one bank up to 128 MiB into private storage. The built-in instruments cover missing General MIDI programs. The separate Partita Chamber bank uses individual CC0 instrument samples from [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2). Try Organ with Cathedral and 55% reverb.
+* Choose Dry, Chamber, Concert hall or Cathedral. Adjust the level and stereo position of the four parts. Channels five through eight share those four mixer strips in order.
+* Choose equal temperament, Werckmeister III or quarter-comma meantone and set concert A from 380 to 480 Hz. Meantone favors pure major thirds near C. The wide closing fifth lies between G♯ and E♭.
+* For Classic, the US playback routine at `0x40658` converts the opening pulse to a timer period. With the [nominal 240 Hz clock](https://3dodev.com/documentation/development/opera/pf25/ppgfldr/mgsfldr/mprfldr/getaudiotime), the player rounds 14,400 divided by the period and the number of subdivisions per beat. The tempo stays constant through the selection, including both sections of Prelude & fugue. Run `.venv/bin/python -m research.verify_tempo` with the verified US disc and Classic library to compare 64 opening timers. This checks integer timing up to playback entry and the period conversion. Console timing and tempo changes during a performance remain unverified.
+* For a slower interpretation, try 85% playback speed. The range is 50–125%. Choose **Partita form defaults** for the earlier fixed tempo per form. MIDI stores the score tempo and instruments. WAV, FLAC and MP3 capture the performance with speed, tuning, mixing and acoustics applied.
 
 ## Choosing a composer
 
@@ -67,11 +77,16 @@ Both apps show one group at a time. Choose a group in the KDE sidebar or tap the
 | Mathematical | Cellular automata | A ring of 16 cells evolves by a binary rule. Live cells trigger notes and their neighbors choose the pitch |
 | Mathematical | Euclidean rhythms | Four evenly spaced pulse patterns rotate against each other |
 | Mathematical | Fractal variations | Recursive subdivision produces a line at three time scales, with inversion and reversal |
+| Counterpoint | Canon at the octave | A second voice echoes the leader one bar later and an octave lower |
+| Counterpoint | Four-part counterpoint | An optimized harmonization of a fixed upper melody |
+| Counterpoint | Mathematical fugue | Four staggered entries, diatonic answers, inversion, return and a closing cadence |
 | Experimental | Stochastic clouds | Xenakis-inspired bands of pitches gather and disperse as attack density changes |
 | Experimental | Tintinnabuli | A bell voice follows a scale melody on the first or second triad note above or below it |
 | Experimental | Twelve-tone serialism | Three voices exchange a row, its inversion and the two reversed forms |
 
-The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 896 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
+The two four-part studies use [dynamic programming](partita/counterpoint.py) to minimize a voice-leading cost over a finite set of major-key triads. Each step excludes crossings and parallel perfect fifths and octaves. Costs favor stepwise motion and discourage outer voices moving in the same direction. The comparison in the readout uses the same initial voicing and chooses the cheapest legal continuation at each beat that can still reach the cadence. The optimum applies to this particular melody, search space and cost function. The fugue is a compact first-species study.
+
+The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems tests.test_voice_leading tests.test_sound` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 1,280 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
 
 ## Listening in 0.3
 
@@ -80,10 +95,10 @@ On KDE open **Listening settings** in the sidebar. On Android open **⋮**. Both
 * **Listening history** keeps up to 100 recently played scores locally. Open one to hear those notes again, even after changing the concert weights. Clearing history leaves Classics intact.
 * **Resume** restores the last piece and position without starting playback on launch. Both players save when pausing and periodically during playback. An abrupt shutdown can lose the last few seconds.
 * **Sleep timer** pauses playback after 15, 30, 60 or 90 minutes. Choose **Off** to cancel it.
-* **Continuous play** prepares a score ahead. KDE queues the audio on the same device. Android prepares a second MIDI player. Some devices need a manual handoff between the players, so small gaps are possible.
+* **Continuous play** prepares a score ahead. KDE queues the audio on the same device. Android prepares a second player with the next rendered performance. Some devices need a manual handoff between the players, so small gaps are possible.
 * **Battery saver** prepares 2, 4, 8 or 12 hours of scores on external power, up to 120 pieces per selected hour. On battery the player cycles through saved music, repeating the current piece if the queue is empty. KDE prepares music while Partita is open or in the tray. Choose **Replace the current queue** for a fresh set.
 
-Check the Linux player in isolation with `/usr/bin/python3 -m tests.listening` and `/usr/bin/python3 -m tests.tray`. See the [Android guide](android/README.md) for background behavior and the optional Cast build.
+Check the Linux player in isolation with `/usr/bin/python3 -m tests.listening` and `/usr/bin/python3 -m tests.tray`. See the [Android guide](android/README.md) for background behavior and Cast controls.
 
 ### KDE system tray
 
@@ -93,7 +108,7 @@ On desktops without a system tray, closing the window exits normally. Reopening 
 
 ## KDE/Linux installation
 
-The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and a General MIDI SoundFont. The tested workstation uses Ubuntu 26.04, Python 3.14 and TimGM6mb. Set `PARTITA_SF2` to another GM SoundFont if `/usr/share/sounds/sf2/default-GM.sf2` is unavailable. The application needs no network service.
+The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and the built-in bank. FLAC and MP3 export use `libsndfile.so.1` and `libmp3lame.so.0`. You can set `PARTITA_SF2` to a custom SF2 before configuring sound in the app. The application needs no network service.
 
 ```sh
 ./run
@@ -116,7 +131,7 @@ python3 -m research.standalone
 
 These steps create `local/standalone/composer.c` and intermediate files under the ignored `local/` directory. The launcher builds `libclassic.so` with Clang on first use or when the source changes. The C library has an independent workspace per movement. KDE runs it in a cancellable background process. Once built, Classic runs without the disc, original executable, external table file, emulator or Python virtual environment.
 
-The previous 3DO option and Classic share a saved composer ID. Existing imported weights and KDE weight edits still apply. For weighted comparisons across devices, match the concert by name, weights, seed, position and previous form. Explicit form and instrument choices avoid the weight settings. The two platforms share the MIDI encoder. Their synthesizers can sound different.
+The previous 3DO option and Classic share a saved composer ID. Existing imported weights and KDE weight edits still apply. For weighted comparisons across devices, match the concert by name, weights, seed, position and previous form. Explicit form and instrument choices avoid the weight settings. The two platforms share the MIDI encoder. Both use the same FluidSynth rendering code. Library versions and hardware can change PCM samples.
 
 Run `/usr/bin/python3 -m tests.desktop --classic` after the first build to exercise playback and cancellation. See [Android checks](android/README.md#classic-verification) for cross-platform tests. Keep the private source and binaries local.
 
@@ -148,11 +163,11 @@ The import writes a local path and seven concert banks under ignored `local/`. C
 | Picture gallery | Installed KDE wallpapers. Geometric fallback if no suitable files are found. |
 | Optical medley | Cycles through views every three bars. |
 
-These are modern interpretations of the controls. The 3DO mode executes original note generation with a supplied seed and playback disabled. It captures one generation per form, with two for Prelude & fugue. A full live console concert may carry additional state between movements. Instrument rendering, tempo, dynamics, timing, bar grouping and visual presentation are Partita's. The original analysis narration and artwork are outside this implementation. [The report](https://long-programming.github.io/cpu-bach/#s9) identifies the remaining gaps in the independent reconstruction.
+These are modern interpretations of the controls. The 3DO mode executes original note generation with a supplied seed and playback disabled. It captures one generation per form, with two for Prelude & fugue. A full live console concert may carry additional state between movements. Instrument rendering, dynamics, timing beyond the opening pulse, bar grouping and visual presentation are Partita's. The original analysis narration and artwork are outside this implementation. [The report](https://long-programming.github.io/cpu-bach/#s9) identifies the remaining gaps in the independent reconstruction.
 
 ## Performance and tests
 
-The UI sleeps between events when stopped. It caches the score image, refreshes at 10 Hz while playing and keeps up to twelve 3DO scores in memory. FluidSynth renders a complete buffer on first play. SDL queues that buffer without a Python audio callback. This trades initial rendering latency and about 7.7 MB per minute per PCM copy for low steady CPU use. The worker can briefly occupy a core during generation. Changing tempo invalidates the audio buffer.
+The UI sleeps between events when stopped. It caches the score image, refreshes at 10 Hz while playing and keeps up to twelve 3DO scores in memory. FluidSynth renders a complete buffer on first play. SDL queues that buffer without a Python audio callback. This trades initial rendering latency and about 10.6 MB per minute per PCM copy for low steady CPU use. The worker can briefly occupy a core during generation. Changing tempo invalidates the audio buffer.
 
 ```sh
 /usr/bin/python3 -m unittest -v

@@ -83,6 +83,7 @@ def main():
             until(lambda: not w.player)
             assert len(l.library.rows("history")) == 2
             w.seek(0.372)
+            l.settings.setValue("resume",True)
             w.close()
         w = Window()
         w.show()

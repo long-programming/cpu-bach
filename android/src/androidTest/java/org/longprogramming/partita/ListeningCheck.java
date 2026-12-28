@@ -66,21 +66,41 @@ public final class ListeningCheck extends Instrumentation {
             runOnMainSync(() -> playing.set(player.playing || player.sleepMinutes()!=0));
             if (playing.get()) throw new Exception("Timer did not pause playback");
             if (Music.history(ctx).length()==0) throw new Exception("No history snapshot");
+            if (player.choice.mode!=1 && Music.nativeComposer(ctx)) throw new Exception("Classic default missing");
+            for (String kind:new String[]{"WAV","FLAC","MP3"}) {
+                java.io.File file=java.io.File.createTempFile("export", ".tmp",ctx.getCacheDir());
+                try {
+                    Music.perform(ctx,player.score,file,kind,"{\"room\":3,\"tuning\":1,\"speed\":90}",new AtomicBoolean());
+                    try (java.io.DataInputStream in=new java.io.DataInputStream(new java.io.FileInputStream(file))) {
+                        int magic=in.readInt();
+                        if (file.length()<4096 || (kind.equals("MP3") ? magic>>>21!=2047 :
+                                magic!=(kind.equals("WAV")?0x52494646:0x664c6143)))
+                            throw new Exception("Invalid "+kind+" output");
+                    }
+                } finally { file.delete(); }
+            }
+            android.widget.ImageButton cast=activity.findViewById(R.id.cast_output);
+            if (cast==null || !cast.isShown() || cast.isSelected()) throw new Exception("Missing Cast button");
             TestOutput output=new TestOutput();
             runOnMainSync(() -> {
                 player.connect(output);
                 player.seek(2000);
-                playing.set(player.playing && output.running && output.at==2000);
+                playing.set(player.playing && output.running && output.at==2000
+                        && cast.isSelected() && cast.getContentDescription().toString().contains(output.name()));
                 player.pause();
             });
             if (!playing.get() || output.running) throw new Exception("Remote playback/seek/pause failed");
+            runOnMainSync(cast::performClick);
+            if (cast.isSelected() || !output.closed || player.remote!=null) throw new Exception("Cast button disconnect failed");
+            TestOutput again=new TestOutput();
             runOnMainSync(() -> {
+                player.connect(again);
                 player.play();
-                playing.set(output.running);
+                playing.set(again.running);
                 player.quit();
             });
-            if (!playing.get() || !output.closed || output.running) throw new Exception("Remote quit failed");
-            result.putString("result","PASS: playback, timed pause, history, simulated remote controls and quit");
+            if (!playing.get() || !again.closed || again.running) throw new Exception("Remote quit failed");
+            result.putString("result","PASS: WAV/FLAC/MP3 exports, playback, timed pause, history, simulated remote controls and quit");
             status=Activity.RESULT_OK;
         } catch (Exception e) {
             result.putString("result","FAIL: "+e);

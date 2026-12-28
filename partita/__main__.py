@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import os
 import secrets
 import sys
 
@@ -7,7 +8,7 @@ from PyQt6.QtCore import QSettings, QTimer, Qt, QProcess
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
     QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QMenu, QMessageBox,
-    QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget)
+    QPushButton, QSlider, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
 from . import audio, midi
 from .concert import (BANK, PRESETS, FORMS, INSTRUMENTS, MENU, TEMPOS, arrange, concert_choice,
@@ -69,6 +70,11 @@ class Window(QWidget):
         self.setWindowIcon(QIcon(str(HERE/'partita.svg')))
         self.resize(1160, 744)
         self.settings = QSettings('long-programming','Partita')
+        from .sound import Sound
+        self.sound_settings = Sound.decode(self.settings.value('sound',Sound(font=os.environ.get('PARTITA_SF2','')).encode()))
+        if self.sound_settings.font and not Path(self.sound_settings.font).is_file():
+            from dataclasses import replace
+            self.sound_settings=replace(self.sound_settings,font='')
         self.index = 0
         self.home = None
         self.bank = defaults()
@@ -130,13 +136,13 @@ class Window(QWidget):
                 self.engines.addButton(b)
                 self.nav[mode] = b
                 if mode == 'arm' and not (self.native or self.disc):
-                    b.setEnabled(False)
-                    b.setToolTip('Run research.import_presets with your 3DO disc to enable this engine.')
+                    b.setToolTip('Choose your US 3DO disc image to enable Classic.')
                 elif mode in MODES:
                     b.setToolTip(MODES[mode][5])
                 rows.addWidget(b)
         left.addStretch()
         self.preferences=button('Listening settings',lambda: self.listening.settings_dialog(),'classic')
+        left.addWidget(button('Sound and tempo',self.sound_dialog,'classic'))
         left.addWidget(self.preferences)
         left.addWidget(button('Listening history',lambda: self.listening.history(),'classic'))
         left.addWidget(button('Classics  ·  Saved pieces', self.classics, 'classic'))
@@ -156,7 +162,7 @@ class Window(QWidget):
         heading.addWidget(self.favorite)
         self.export_button = export = button('Export')
         menu = QMenu(export)
-        for kind in ('MIDI','WAV'):
+        for kind in ('MIDI','WAV','FLAC','MP3'):
             menu.addAction(kind+'…', lambda k=kind: self.export(k))
         export.setMenu(menu)
         heading.addWidget(export)
@@ -180,7 +186,10 @@ class Window(QWidget):
         self.instrument.setCurrentIndex(2)
         self.seed = QSpinBox()
         self.seed.setRange(0, 65535)
-        self.seed.setValue(42)
+        previous=self.settings.value('launchSeed',-1,type=int)
+        seed=secrets.randbelow(65536) if previous<0 else (previous+1+secrets.randbelow(65535))%65536
+        self.seed.setValue(seed)
+        self.settings.setValue('launchSeed',seed)
         self.seed.setKeyboardTracking(False)
         self.bpm = QSpinBox()
         self.bpm.setRange(36, 200)
@@ -201,8 +210,7 @@ class Window(QWidget):
         detail = row(main)
         self.detail = label('', 'readout')
         self.stats = label('')
-        detail.addWidget(self.detail)
-        detail.addStretch()
+        detail.addWidget(self.detail, 1)
         detail.addWidget(self.stats)
         separator = QFrame()
         separator.setObjectName('divider')
@@ -239,9 +247,21 @@ class Window(QWidget):
         QShortcut(QKeySequence('Ctrl+N'), self, activated=self.new)
         QShortcut(QKeySequence('Ctrl+S'), self, activated=self.save)
         self.listening=Listening(self)
+        # Qt may use a taller fallback font for accidentals. Reserve that line
+        # even in bars without accidentals so the roll never changes height.
+        self.detail.setTextFormat(Qt.TextFormat.PlainText)
+        self.detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.detail.setText('Bar 88    /    C♯m°   B♭   F♮')
+        self.detail.ensurePolished()
+        self.detail.setFixedHeight(self.detail.sizeHint().height())
+        self.detail.clear()
+        self.elapsed.ensurePolished()
+        metrics = self.elapsed.fontMetrics()
+        self.elapsed.setFixedWidth(4 * max(metrics.horizontalAdvance(str(i)) for i in range(10))
+                                   + metrics.horizontalAdvance(':') + 2)
         self.auto.setChecked(self.settings.value('continuous',False,type=bool))
         self.auto.toggled.connect(self.continuous)
-        if not self.listening.restore():
+        if not (self.listening.resume and self.listening.restore()):
             self.switch('arm' if self.native or self.disc else 'fugato')
 
     def continuous(self, enabled):
@@ -267,7 +287,42 @@ class Window(QWidget):
             header.setText(('▾  ' if active else '▸  ') + name)
             choices.setVisible(active)
 
+    def enable_classic(self):
+        if self.native or self.disc:
+            return True
+        if not (HERE.parent/'.venv/bin/python').exists():
+            QMessageBox.information(self, 'C.P.U. Bach Classic',
+                'This build requires the 3DO worker. Follow “Enable the original 3DO composer” '
+                'in README.md or use the standalone Classic edition.')
+            return False
+        path, _ = QFileDialog.getOpenFileName(self, 'Choose your US C.P.U. Bach disc',
+                                               '', 'Disc images (*.bin *.BIN *.zip *.ZIP)')
+        if not path:
+            return False
+        from research.disc import executable, unpack
+        from zipfile import BadZipFile
+        from struct import error as StructError
+        try:
+            image = Path(path)
+            executable(image)
+            weights = unpack(executable(image, presets=True))
+            BANK.parent.mkdir(exist_ok=True)
+            BANK.write_text(json.dumps(weights))
+            BANK.with_name('disc-path').write_text(str(image))
+        except (OSError, ValueError, BadZipFile, StructError, RuntimeError) as exc:
+            QMessageBox.warning(self, 'Unable to import disc', str(exc))
+            return False
+        for i, row in enumerate(weights):
+            if not self.settings.contains(f'concert/{i}'):
+                self.bank[i] = row
+        self.disc = True
+        self.nav['arm'].setToolTip('')
+        return True
+
     def switch(self, mode, home=None):
+        if mode == 'arm' and not self.enable_classic():
+            self.nav[self.mode].setChecked(True)
+            return
         self.expand(self.family_of[mode])
         self.nav[mode].setChecked(True)
         self.original = mode == 'arm'
@@ -292,6 +347,7 @@ class Window(QWidget):
 
     def generate(self, tempo=False, previous=-1, home=None):
         self.listening.entry=None
+        self.saved_tempo=None
         self.home = home
         self.queue.clear()
         self.cancel()
@@ -403,6 +459,11 @@ class Window(QWidget):
 
     def finish_original(self, score):
         self.score = score
+        if self.sound_settings.original and score.original_bpm:
+            self.assign(self.bpm,score.original_bpm)
+        if getattr(self,'saved_tempo',None) is not None:
+            self.assign(self.bpm,self.saved_tempo)
+            self.saved_tempo=None
         self.title.setText(f'{FORMS[self.form]} in {score.tonic}')
         source = 'Reconstructed C composer' if self.native else 'Original ARM composer'
         self.about.setText(source + ' with modern playback. The roll groups four beats per bar.')
@@ -439,7 +500,7 @@ class Window(QWidget):
 
     @property
     def seconds(self):
-        return self.score.total*60/(self.bpm.value()*PPQ)
+        return self.score.total*6000/(self.bpm.value()*PPQ*self.sound_settings.speed)
 
     def refresh(self):
         # The first Classic score may still be composing when the window opens.
@@ -468,9 +529,36 @@ class Window(QWidget):
         if playing:
             self.toggle()
 
+    def restore_classic(self):
+        if not self.enable_classic():
+            return
+        from .sound import Sound
+        self.sound_settings = Sound()
+        self.settings.setValue('sound', self.sound_settings.encode())
+        self.assign(self.preset, 0)
+        self.assign(self.forms, 3)       # Fugue
+        self.assign(self.instrument, 2)  # Harpsichord
+        self.switch('arm')
+
+    def sound_dialog(self):
+        from .sound_dialog import edit_sound
+        updated=edit_sound(self,self.sound_settings)
+        if updated is None or updated==self.sound_settings:
+            return
+        playing=bool(self.player)
+        if playing: self.toggle()
+        changed=updated.original!=self.sound_settings.original
+        self.sound_settings=updated
+        self.settings.setValue('sound',updated.encode())
+        self.pcm=None
+        if changed and self.original and not self.job and self.score.original_bpm:
+            self.assign(self.bpm,self.score.original_bpm if updated.original else TEMPOS[self.form])
+        self.refresh()
+        if playing: self.toggle()
+
     def sound(self):
         if self.pcm is None:
-            self.pcm = audio.render(self.score, self.bpm.value(), self.programs)
+            self.pcm = audio.render(self.score, self.bpm.value(), self.programs,self.sound_settings)
         return self.pcm
 
     def toggle(self):
@@ -536,7 +624,7 @@ class Window(QWidget):
 
     def export(self, kind):
         self.stop()
-        suffix = '.mid' if kind == 'MIDI' else '.wav'
+        suffix = '.mid' if kind == 'MIDI' else '.'+kind.lower()
         path, _ = QFileDialog.getSaveFileName(self, 'Export '+kind,
                   f'{self.title.text()} - {self.seed.value()}{suffix}', f'{kind} (*{suffix})')
         if not path:
@@ -549,7 +637,7 @@ class Window(QWidget):
             if kind=='MIDI':
                 Path(path).write_bytes(midi.encode(self.score, self.bpm.value(), self.programs))
             else:
-                audio.save_wave(path, self.sound())
+                audio.encode(path,kind,[self.sound()])
         except (OSError, RuntimeError) as exc:
             QMessageBox.warning(self,'Unable to export', str(exc))
 
@@ -617,7 +705,10 @@ class Window(QWidget):
             self.assign(widget, value)
         self.switch(mode, extra[0] if extra else None)
         self.queue = rest
-        self.bpm.setValue(bpm)
+        if self.job:
+            self.saved_tempo=bpm
+        else:
+            self.bpm.setValue(bpm)
         if play:
             if self.job:
                 self.replay = True

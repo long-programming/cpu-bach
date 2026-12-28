@@ -17,6 +17,13 @@ import org.json.*;
 
 /** Files are private to this installation. One atomic write per completed score. */
 final class Music {
+    static int perform(Context c, JSONObject score, File output, String kind, String settings, AtomicBoolean stop) {
+        return bridge(c).callAttr("performance",c.getCacheDir().getPath(),score.toString(),settings,
+                output.getPath(),kind,stop).toInt();
+    }
+    static String sound(Context c) {
+        return prefs(c).getString("sound","{}");
+    }
     static int hours(Context c) { return prefs(c).getInt("hours",2); }
     static final int HISTORY_LIMIT = 100;
     static volatile Runnable progress;

@@ -11,14 +11,14 @@ android {
         minSdk 26
         targetSdk 35
         testInstrumentationRunner "org.longprogramming.partita.ListeningCheck"
-        versionCode 4
-        versionName '0.3.0'
+        versionCode 5
+        versionName '0.4.0'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     buildTypes {
         debug { applicationIdSuffix '.debug' }
     }
-    sourceSets.main.jniLibs.srcDir('build/native')
+    sourceSets.main.jniLibs.srcDirs('build/native', 'build/audio')
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -40,7 +40,7 @@ chaquopy {
 tasks.register('copyMusic', Sync) {
     from('..') {
         include 'partita/__init__.py', 'partita/classic.py', 'partita/data/*', 'partita/music.py',
-                'partita/systems.py', 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
+                'partita/sound.py', 'partita/bank.py', 'partita/systems.py', 'partita/counterpoint.py', 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
                 'research/__init__.py', 'research/disc.py', 'research/score.py'
     }
     into 'build/shared'
@@ -59,14 +59,15 @@ tasks.register('buildInterpreter', Exec) {
 }
 preBuild.dependsOn 'buildInterpreter'
 
-// Keep the offline edition free of network permissions and Play services.
-def withCast = providers.gradleProperty('cast').isPresent()
-android.sourceSets.main.java.srcDir(withCast ? 'src/cast/java' : 'src/offline/java')
-if (withCast) {
-    android.sourceSets.debug.manifest.srcFile("src/cast/AndroidManifest.xml")
-    android.sourceSets.release.manifest.srcFile("src/cast/AndroidManifest.xml")
-    dependencies {
-        implementation 'com.google.android.gms:play-services-cast-framework:22.2.0'
-        implementation "androidx.appcompat:appcompat:1.7.0"
-    }
+dependencies {
+    implementation 'com.google.android.gms:play-services-cast-framework:22.2.0'
+    implementation "androidx.appcompat:appcompat:1.7.0"
 }
+
+tasks.register('prepareSound', Exec) {
+    inputs.file('sound-libs.py')
+    outputs.dir('build/audio')
+    commandLine 'python3', 'sound-libs.py'
+    if (gradle.startParameter.offline) args '--offline'
+}
+preBuild.dependsOn 'prepareSound'

@@ -37,6 +37,12 @@ SYSTEMS = {
                      'A bell voice follows a stepwise melody using only the first or second tonic-triad note above or below it.'),
     'serial': ('Twelve-tone serialism', 'Row transformations', 'Experimental', (3, 4), 86,
                'A shuffled row of twelve pitch classes passes between three voices in prime, inverted and reversed forms.'),
+    'canon': ('Canon at the octave', 'Delayed imitation', 'Historical technique', (4, 4), 84,
+              'The second voice follows the leader one bar later and one octave lower. Each new note fits its echo.'),
+    'counterpoint': ('Four-part counterpoint', 'Optimal voice leading', 'Mathematical', (4, 4), 76,
+                     'Three voices harmonize a cantus. The search avoids crossing and parallel perfect intervals and minimizes leaps.'),
+    'fugue': ('Mathematical fugue', 'Subject and answer', 'Mathematical', (4, 4), 88,
+              'Four entries alternate tonic and dominant. Inversion and a final return lead to a dominant–tonic cadence.'),
 }
 MODES.update(SYSTEMS)
 
@@ -45,10 +51,11 @@ GROUPS = (
     ('Bach and Studio', ('arm', 'fugato')),
     ('Historical', HISTORICAL),
     ('Mathematical', ('markov', 'cellular', 'euclidean', 'fractal')),
+    ('Counterpoint', ('canon', 'counterpoint', 'fugue')),
     ('Experimental', ('stochastic', 'tintinnabuli', 'serial')),
 )
 LABELS = dict(zip(('fugato', 'arm', *HISTORICAL),
-                  ('Studio variations', 'C.P.U. Bach · 3DO', 'C. P. E. Bach · Einfall',
+                  ('Studio variations', 'C.P.U. Bach · Classic (3DO)', 'C. P. E. Bach · Einfall',
                    'Kirnberger · Minuet', 'Kirnberger · Trio', 'Dice waltz · attr. Mozart')))
 LABELS.update({key: info[0] for key, info in SYSTEMS.items()})
 
@@ -75,6 +82,7 @@ class Score:
     sections: list
     tonic: str
     bar_ticks: int = 0
+    original_bpm: int = 0
 
     @property
     def bar(self):

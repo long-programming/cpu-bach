@@ -35,9 +35,29 @@ def main():
                 if not w.job:
                     break
                 wait(100)
-            assert not w.job and w.original and len(w.score.notes)==1078
+            assert not w.job and w.original and w.score.seed==w.seed.value()
+            w.seed.setValue(42)
+            while w.job:
+                wait(50)
+            assert len(w.score.notes)==1078
             assert (w.seed.value(), w.form, w.patch, w.bpm.value()) == (42, 2, 1, 100)
-            print('C.P.U. Bach startup passed')
+            for width in (1000, 1160, 1700):
+                w.resize(width,744)
+                app.processEvents()
+                bounds = set()
+                for bar in range(len(w.score.decisions)):
+                    w.fraction = (bar + .25) / len(w.score.decisions)
+                    w.refresh()
+                    app.processEvents()
+                    bounds.add(w.stage.geometry().getRect())
+                assert len(bounds) == 1, bounds
+            w.resize(1160,744)
+            print('C.P.U. Bach startup and steady playback geometry passed')
+            w.switch('fugato')
+            w.instrument.setCurrentIndex(3)
+            w.bpm.setValue(131)
+            w.restore_classic()
+            assert w.original and w.form == 2 and w.patch == 1 and w.bpm.value() == 100
             w.switch('fugato')
         else:
             assert not w.original and w.nav['fugato'].isChecked()

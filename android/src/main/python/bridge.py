@@ -11,7 +11,8 @@ from phonearm import generate
 
 # Stable IDs stored by Selection. Grouping and display order are independent.
 MODES = ('studio', 'arm', 'einfall', 'minuet', 'trio', 'waltz',
-         'markov', 'cellular', 'euclidean', 'fractal', 'stochastic', 'tintinnabuli', 'serial')
+         'markov', 'cellular', 'euclidean', 'fractal', 'stochastic', 'tintinnabuli', 'serial',
+         'canon', 'counterpoint', 'fugue')
 
 
 def catalogue():
@@ -82,9 +83,32 @@ def render(root, library, request, stop):
         if inst < 0:
             inst = 1
     score = score_for(mode, seed, form, home, root, library, stop.get)
+    if score.original_bpm and not json.loads(request)[5]:
+        bpm=score.original_bpm
     audio = midi.encode(score, bpm, concert.programs(inst, form))
-    return json.dumps(dict(request=json.loads(request), form=form, inst=inst, bpm=bpm,
+    return json.dumps(dict(request=json.loads(request), form=form, inst=inst, bpm=bpm, original_bpm=score.original_bpm,
                            title=music.title(name, score), bars=score.decisions,
                            total=score.total, ms=round(score.total*60000/(music.PPQ*bpm)),
                            notes=[[n.start,n.duration,n.pitch,n.voice] for n in score.notes],
                            midi=base64.b64encode(audio).decode('ascii')), separators=(',', ':'))
+
+
+def performance(cache, value, preferences, path, kind, stop):
+    """Render on a worker, also accepting existing 0.3 history snapshots."""
+    from partita import sound
+    data = json.loads(value)
+    cfg = sound.Sound.decode(preferences)
+    programs = concert.programs(data['inst'], data['form'])
+    bpm = data['bpm']
+    if data.get('original_bpm') and not data['request'][5]:
+        bpm = data['original_bpm'] if cfg.original else concert.TEMPOS[data['form']]
+    events = midi.events(base64.b64decode(data['midi']))
+    chunks = sound.blocks(events, data['total'], bpm, programs, cfg, cache, stop.get,
+                          tail=kind != 'PLAY')
+    sound.encode(path, 'WAV' if kind == 'PLAY' else kind, chunks)
+    return bpm
+
+
+def validate_font(path):
+    from partita.sound import validate
+    validate(path)

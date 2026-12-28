@@ -57,6 +57,7 @@ def verify(folder, captures):
         [1, 0],
         [2, 3, 4, 5],
         [6, 7, 8, 9],
+        [13, 14, 15],
         [10, 11, 12],
     ]
     digests = {key: sha256() for key in music.SYSTEMS}

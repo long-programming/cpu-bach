@@ -92,9 +92,9 @@ class Track:
         fields["score"] = score_from(fields["score"])
         return cls(**fields)
 
-    def render(self):
+    def render(self, sound, stop):
         return audio.render(
-            self.score, self.bpm, concert.programs(self.patch, self.form)
+            self.score, self.bpm, concert.programs(self.patch, self.form), sound, stop
         )
 
 
@@ -218,7 +218,7 @@ class Library:
                 seconds += duration
 
 
-def prepare(track, bank, native, cancel, source):
+def prepare(track, bank, native, cancel, source, sound):
     if source == "generate":
         track = following(track, bank, native, cancel)
     elif isinstance(source, list):
@@ -239,7 +239,9 @@ def prepare(track, bank, native, cancel, source):
         )
     if cancel.is_set():
         raise InterruptedError
-    return track, track.render()
+    if track.mode=="arm" and track.score.original_bpm and not isinstance(source,list):
+        track.bpm=track.score.original_bpm if sound.original else concert.TEMPOS[track.form]
+    return track, track.render(sound,cancel.is_set)
 
 
 class Listening:
@@ -252,7 +254,7 @@ class Listening:
         self.last = 0
         self.hours = self.settings.value("hours", 2, type=int)
         self.saver = self.settings.value("saver", False, type=bool)
-        self.resume = self.settings.value("resume", True, type=bool)
+        self.resume = self.settings.value("resume", False, type=bool)
         self.theme = self.settings.value("appearance", -1, type=int)
         QApplication.styleHints().colorSchemeChanged.connect(self.scheme_changed)
         self.style()
@@ -332,14 +334,14 @@ class Listening:
             self.settings.sync()
 
     def restore(self):
-        if not self.resume:
-            return False
         key = self.settings.value("lastTrack", 0, type=int)
         track = self.library.get(key)
         if not track:
             return False
         if track.mode == "arm" and not (self.w.native or self.w.disc):
             return False
+        self.w.stop()
+        self.w.queue.clear()
         self.adopt(track, None)
         self.entry = key
         self.w.fraction = self.settings.value("lastPosition", 0.0, type=float)
@@ -401,6 +403,12 @@ class Listening:
         layout.addWidget(items)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         load = buttons.addButton("Load", QDialogButtonBox.ButtonRole.AcceptRole)
+        resume = buttons.addButton("Resume last", QDialogButtonBox.ButtonRole.ActionRole)
+        resume.setEnabled(bool(rows) and self.settings.contains("lastTrack"))
+        def restore_last():
+            d.reject()
+            self.restore()
+        resume.clicked.connect(restore_last)
         clear = buttons.addButton("Clear…", QDialogButtonBox.ButtonRole.ActionRole)
         load.setEnabled(bool(rows))
         clear.setEnabled(bool(rows))
@@ -445,7 +453,7 @@ class Listening:
                 form,
                 w.instrument.currentIndex(),
                 w.selected,
-                w.bpm.value() if form else 0,
+                w.bpm.value() if form and not (w.original and w.sound_settings.original) else 0,
                 w.bank[w.selected] if w.mode == "fugato" else None,
             ]
         )
@@ -488,6 +496,8 @@ class Listening:
             task, self.filling = self.filling, None
             try:
                 track = task.result()
+                if track.mode=="arm" and track.score.original_bpm and self.w.sound_settings.original:
+                    track.bpm=track.score.original_bpm
                 self.library.add("queue", track)
             except Exception as exc:
                 self.problem = str(exc)
@@ -533,7 +543,7 @@ class Listening:
                 f"Keep timer ({(self.sleep.remainingTime() + 59999) // 60000} min left)"
             )
         timer = combo("Sleep timer", timers, len(SLEEP) if active else 0)
-        resume = QCheckBox("Resume the last playback position")
+        resume = QCheckBox("Start with the last piece instead of a random seed")
         resume.setChecked(self.resume)
         form.addRow(resume)
         saver = QCheckBox("Prepare scores on external power")
@@ -634,6 +644,7 @@ class Listening:
             w.native,
             self.cancel,
             source,
+            w.sound_settings,
         )
 
     def transition(self, elapsed):

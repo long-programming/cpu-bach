@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
             tempo,seed,preset,star,queue,method;
     private Switch saver,continuous;
     private Roll roll;
+    private ImageButton cast;
     private SeekBar slider;
     private boolean dragging, updating;
     private byte[] export;
@@ -150,8 +151,24 @@ public final class MainActivity extends Activity {
         logo.setImageResource(R.drawable.partita);
         top.addView(logo,dp(34),dp(34));
         gap(top,10);
-        text(top,"Partita",27,INK,1).setTypeface(Typeface.SERIF);
+        TextView brand=text(top,"Partita",27,INK,1);
+        brand.setTypeface(Typeface.SERIF);
+        brand.setMaxLines(1);
+        brand.setAutoSizeTextTypeUniformWithConfiguration(15,27,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         button(top,"Classics",0,this::classics);
+        cast=new ImageButton(this);
+        cast.setId(R.id.cast_output);
+        cast.setBackgroundResource(android.R.drawable.list_selector_background);
+        cast.setScaleType(ImageView.ScaleType.CENTER);
+        cast.setColorFilter(GREEN);
+        showCast(null);
+        cast.setOnClickListener(v -> {
+            if (service==null) return;
+            if (service.remote!=null) service.disconnect(null);
+            else if (service.busy || service.score==null) toast("Wait for the current piece to finish composing.");
+            else Casting.choose(this,service);
+        });
+        top.addView(cast,dp(48),dp(48));
         TextView more=button(top,"⋮",0,this::more);
         more.setTextSize(27);
         more.setContentDescription("More options");
@@ -224,7 +241,9 @@ public final class MainActivity extends Activity {
         footer.setPadding(0,dp(10),0,0);
         tempo=field(footer,"TEMPO",() -> number(true));
         gap(footer,10);
-        button(footer,"Export MIDI",1,this::exportMidi).setBackground(box(accent,15));
+        button(footer,"Sound",1,this::soundMenu).setBackground(box(accent,15));
+        gap(footer,6);
+        button(footer,"Export",1,this::exportMenu).setBackground(box(accent,15));
         gap(root,5);
         continuous=toggle(root,"Continuous play","continuous");
         saver=toggle(root,"Battery saver","saver");
@@ -254,6 +273,15 @@ public final class MainActivity extends Activity {
             if (service.playing) handler.postDelayed(this,150);
         }
     };
+    private void showCast(RemoteOutput output) {
+        boolean connected=output!=null;
+        int icon=connected ? R.drawable.cast_connected : R.drawable.cast;
+        String label=connected ? getString(R.string.stop_casting,output.name()) : getString(R.string.cast);
+        cast.setImageResource(icon);
+        cast.setContentDescription(label);
+        cast.setTooltipText(label);
+        cast.setSelected(connected);
+    }
     private void refresh() {
         ConcertService c=service;
         if (c==null) return;
@@ -261,6 +289,7 @@ public final class MainActivity extends Activity {
         saver.setChecked(c.prefs.getBoolean("saver",false));
         continuous.setChecked(c.prefs.getBoolean("continuous",false));
         updating=false;
+        showCast(c.remote);
         String notice=c.error;
         if (notice==null && c.remote!=null) notice="Casting to "+c.remote.name();
         status.setText(notice);
@@ -290,8 +319,8 @@ public final class MainActivity extends Activity {
             title.setText(score.optString("title"));
             int bars=score.optJSONArray("bars").length();
             subtitle.setText(getResources().getQuantityString(R.plurals.info,bars,
-                    label("instruments",score.optInt("inst")),bars,score.optInt("bpm")));
-            tempo.setText(getString(R.string.tempo,score.optInt("bpm")));
+                    label("instruments",score.optInt("inst")),bars,c.performedBpm));
+            tempo.setText(getString(R.string.tempo,c.performedBpm));
             length.setText(clock(c.length()));
             roll.setVisibility(View.VISIBLE);
             star.setText(findClassic(classicList(),s)>=0?"★":"☆");
@@ -443,7 +472,7 @@ public final class MainActivity extends Activity {
     private void number(boolean speed) {
         EditText field=new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_NUMBER);
-        field.setText(String.valueOf(speed?service.score.optInt("bpm"):service.choice.seed));
+        field.setText(String.valueOf(speed?service.performedBpm:service.choice.seed));
         field.selectAll();
         int lo=speed?36:0, hi=speed?200:65535;
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(speed?"Tempo in bpm":"Seed").setView(field)
@@ -464,25 +493,14 @@ public final class MainActivity extends Activity {
     private void more() {
         if (service==null) return;
         int remaining=service.sleepMinutes();
-        boolean resume=service.prefs.getBoolean("resume",true);
+        boolean resume=service.prefs.getBoolean("resumeOnLaunch",false);
         String[] items={"Listening history","Sleep timer · "+(remaining>0?remaining+" min":"Off"),
-                "Resume position · "+(resume?"On":"Off"),"Appearance","Battery saver settings",
+                "On launch · "+(resume?"Resume":"Random seed"),"Appearance","Battery saver settings",
                 Music.disc(this).exists()?"Remove imported 3DO music data":(Music.nativeComposer(this)?"Import original concert presets…":"Import 3DO disc…"),
                 "About Partita","Quit Partita"};
-        if (Casting.ENABLED) {
-            items=java.util.Arrays.copyOf(items,items.length+1);
-            items[8]="Quit Partita";
-            items[7]=service.remote==null?"Cast…":"Stop casting";
-        }
         new AlertDialog.Builder(this).setItems(items,(d,i) -> {
             if (service==null) return;
-            if (i==7 && Casting.ENABLED) {
-                if (service.remote!=null) service.disconnect(null);
-                else if (service.busy || service.score==null) toast("Wait for the current piece to finish composing.");
-                else Casting.choose(this,service);
-                return;
-            }
-            if (i>=7) {
+            if (i==7) {
                 service.quit();
                 finishAndRemoveTask();
                 return;
@@ -491,8 +509,8 @@ public final class MainActivity extends Activity {
             if (i==0) { history(); return; }
             if (i==1) { sleepMenu(); return; }
             if (i==2) {
-                service.prefs.edit().putBoolean("resume",!resume).apply();
-                toast(resume?"Start from the beginning on relaunch.":"Resume from the last position on relaunch.");
+                service.prefs.edit().putBoolean("resumeOnLaunch",!resume).apply();
+                toast(resume?"Choose a random seed on relaunch.":"Resume from the last position on relaunch.");
                 return;
             }
             if (i==3) { appearance(); return; }
@@ -509,7 +527,7 @@ public final class MainActivity extends Activity {
                     edit(s -> { if (!Music.nativeComposer(this)) s.mode=0; });
                 }).show();
             if (i==6) new AlertDialog.Builder(this).setTitle("Partita")
-                .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. " + (Music.nativeComposer(this) ? "Classic uses the reconstructed C composer without a disc." : "The 3DO engine runs the original music routines from your import.") + " Android supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
+                .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. " + (Music.nativeComposer(this) ? "Classic uses the reconstructed C composer without a disc." : "The 3DO engine runs the original music routines from your import.") + " FluidSynth supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
                 .setPositiveButton("Done",null).show();
         }).show();
     }
@@ -519,6 +537,166 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Cancel",null).setPositiveButton("Choose file",(d,i) ->
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE),1)).show();
+    }
+    private Spinner choices(LinearLayout layout,String title,String[] items,int selected) {
+        text(layout,title,13,MUTED,0);
+        Spinner s=new Spinner(this);
+        ArrayAdapter<String> labels=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);
+        labels.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(labels);
+        s.setSelection(selected);
+        add(layout,s,48,0);
+        return s;
+    }
+    private SeekBar range(LinearLayout layout,String name,int min,int max,int value,String suffix) {
+        TextView caption=text(layout,name+"   ·   "+value+suffix,14,INK,0);
+        SeekBar bar=new SeekBar(this);
+        bar.setContentDescription(name);
+        bar.setMax(max-min);
+        bar.setProgress(value-min);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+            public void onProgressChanged(SeekBar s,int v,boolean user) {
+                caption.setText(getString(R.string.range_value,name,min+v,suffix));
+            }
+        });
+        add(layout,bar,42,0);
+        return bar;
+    }
+    private JSONObject soundValues() {
+        try { return new JSONObject(Music.sound(this)); }
+        catch (JSONException e) { return new JSONObject(); }
+    }
+    private void applySound(JSONObject values) {
+        if (service==null || service.busy) { toast("Wait until playback is ready and try again."); return; }
+        Music.prefs(this).edit().putString("sound",values.toString()).apply();
+        service.soundChanged();
+    }
+    private void soundMenu() {
+        if (service==null || service.busy) { toast("Wait for the current piece to finish."); return; }
+        JSONObject current=soundValues();
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout page=group(null,false,20,0);
+        scroll.addView(page);
+        File custom=new File(Music.root(this),"custom.sf2");
+        String[] banks=custom.isFile()?new String[]{"Partita · built-in",
+                Music.prefs(this).getString("bankName","Imported SF2")}:new String[]{"Partita · built-in"};
+        Spinner font=choices(page,"SoundFont",banks,custom.isFile() && !current.optString("font").isEmpty()?1:0);
+        Spinner room=choices(page,"Acoustics",new String[]{"Dry","Chamber","Concert hall","Cathedral"},current.optInt("room",1));
+        SeekBar wet=range(page,"Reverb",0,100,current.optInt("wet",28),"%");
+        Spinner tuning=choices(page,"Temperament",new String[]{"Equal temperament","Werckmeister III","Quarter-comma meantone"},current.optInt("tuning"));
+        SeekBar hz=range(page,"Concert A",380,480,current.optInt("hz",440)," Hz");
+        Spinner source=choices(page,"C.P.U. Bach tempo",new String[]{"Original opening pulse","Partita form defaults"},
+                current.optBoolean("original",true)?0:1);
+        SeekBar speed=range(page,"Playback speed",50,125,current.optInt("speed",100),"%");
+        text(page,"Voice mixer",18,INK,0);
+        int[] stereo={-18,14,-8,10};
+        SeekBar[] volume=new SeekBar[4],pan=new SeekBar[4];
+        JSONArray levels=current.optJSONArray("levels"),balance=current.optJSONArray("pan");
+        for (int i=0;i<4;i++) {
+            volume[i]=range(page,"Voice "+(i+1)+" volume",0,100,levels==null?100:levels.optInt(i,100),"%");
+            pan[i]=range(page,"Pan · left to right",-100,100,balance==null?stereo[i]:balance.optInt(i), "");
+            pan[i].setContentDescription("Voice "+(i+1)+" pan");
+        }
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Sound and tempo").setView(scroll)
+            .setNegativeButton("Cancel",null).setNeutralButton("Import SF2…",(d,k) ->
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3))
+            .setPositiveButton("Apply",(d,k) -> {
+                try {
+                    JSONArray v=new JSONArray(),p=new JSONArray();
+                    for (int i=0;i<4;i++) { v.put(volume[i].getProgress()); p.put(pan[i].getProgress()-100); }
+                    applySound(new JSONObject().put("font",font.getSelectedItemPosition()==1?custom.getPath():"")
+                        .put("tuning",tuning.getSelectedItemPosition()).put("room",room.getSelectedItemPosition())
+                        .put("hz",hz.getProgress()+380).put("wet",wet.getProgress()).put("levels",v).put("pan",p)
+                        .put("original",source.getSelectedItemPosition()==0).put("speed",speed.getProgress()+50));
+                } catch (JSONException e) { toast("Invalid sound settings."); }
+            }).create();
+        button(page,"Restore C.P.U. Bach Classic",0,() -> {
+            dialog.dismiss();
+            if (!Music.classicAvailable(this)) { importPrompt(); return; }
+            edit(s -> {
+                Music.prefs(this).edit().remove("sound").apply();
+                s.mode=1; s.form=2; s.instrument=1; s.preset=0; s.tempo=0;
+            });
+        });
+        button(page,"Reset to defaults",0,() -> { dialog.dismiss(); applySound(new JSONObject()); });
+        dialog.show();
+    }
+    private void importFont(android.net.Uri uri) {
+        toast("Checking SoundFont…");
+        new Thread(() -> {
+            File dest=new File(Music.root(this),"custom.sf2");
+            File tmp=new File(Music.root(this),"importing.sf2");
+            try {
+                String name="Imported SF2";
+                try (android.database.Cursor c=getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                    if (c!=null && c.moveToFirst()) name=c.getString(0);
+                }
+                try (InputStream in=getContentResolver().openInputStream(uri);
+                     OutputStream out=new FileOutputStream(tmp)) {
+                    byte[] buf=new byte[65536];
+                    int n,total=0;
+                    while ((n=in.read(buf))!=-1) {
+                        total+=n;
+                        if (total>128*1024*1024) throw new IOException("Too large");
+                        out.write(buf,0,n);
+                    }
+                }
+                Music.bridge(this).callAttr("validate_font",tmp.getPath());
+                java.nio.file.Files.move(tmp.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                Music.prefs(this).edit().putString("bankName",name).apply();
+                JSONObject values=soundValues().put("font",dest.getPath());
+                runOnUiThread(() -> {
+                    // Returning from the system picker can recreate the playback
+                    // service. Keep the choice until its first render completes.
+                    Music.prefs(this).edit().putString("sound",values.toString())
+                            .putBoolean("fontPending",true).apply();
+                    startImport();
+                    toast("SoundFont imported.");
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Choose a valid SF2 file up to 128 MiB."));
+            } finally { tmp.delete(); }
+        },"SoundFont import").start();
+    }
+    private JSONObject exportScore;
+    private String exportKind, exportSound;
+    private void exportMenu() {
+        if (service.busy || service.midi==null) return;
+        String[] kinds={"MIDI","WAV","FLAC","MP3"};
+        new AlertDialog.Builder(this).setTitle("Export piece").setItems(kinds,(dialog,i) -> {
+            if (!ready() || service.busy) return;
+            if (i==0) { exportMidi(); return; }
+            exportKind=kinds[i];
+            exportScore=service.score;
+            exportSound=Music.sound(this);
+            String extension=exportKind.toLowerCase(Locale.ROOT);
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .setType(i==3?"audio/mpeg":"audio/"+extension).addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_TITLE,"Partita-"+service.choice.seed+"."+extension),4);
+        }).show();
+    }
+    private void writeAudio(android.net.Uri target) {
+        JSONObject score=exportScore;
+        String kind=exportKind,sound=exportSound;
+        exportScore=null;
+        if (score==null) { toast("Select Export again."); return; }
+        toast("Rendering "+kind+"…");
+        new Thread(() -> {
+            File tmp=null;
+            try {
+                tmp=File.createTempFile("export-", ".audio",getCacheDir());
+                Music.perform(this,score,tmp,kind,sound,new java.util.concurrent.atomic.AtomicBoolean());
+                try (OutputStream out=getContentResolver().openOutputStream(target,"wt")) {
+                    java.nio.file.Files.copy(tmp.toPath(),out);
+                }
+                runOnUiThread(() -> toast(kind+" saved"));
+            } catch (Exception e) { runOnUiThread(() -> toast("Could not save "+kind+".")); }
+            finally { if (tmp!=null) tmp.delete(); }
+        },"Partita export").start();
     }
     private void exportMidi() {
         if (service.busy || service.midi==null) return;
@@ -533,11 +711,13 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
         if (result!=RESULT_OK || data==null || data.getData()==null) return;
+        if (req==3) importFont(data.getData());
+        if (req==4) writeAudio(data.getData());
         if (req==1) { pending=data.getData(); startImport(); }
         if (req==2) {
             byte[] bytes=export;
             export=null;
-            if (bytes==null) { toast("Select Export MIDI again."); return; }
+            if (bytes==null) { toast("Select Export again."); return; }
             new Thread(() -> {
                 try (OutputStream out=getContentResolver().openOutputStream(data.getData())) {
                     out.write(bytes);
@@ -548,7 +728,13 @@ public final class MainActivity extends Activity {
     }
     private android.net.Uri pending;
     private void startImport() {
-        if (pending!=null && service!=null && !service.busy) {
+        if (service==null || service.busy) return;
+        if (service.prefs.getBoolean("fontPending",false)) {
+            service.prefs.edit().remove("fontPending").apply();
+            service.soundChanged();
+            return;
+        }
+        if (pending!=null) {
             android.net.Uri uri=pending;
             pending=null;
             service.importDisc(uri);

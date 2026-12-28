@@ -5,8 +5,8 @@ import json
 import struct
 import subprocess
 import sys
-import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -82,6 +82,20 @@ def compare(other, seed, form, home=None):
     return digest.digest()
 
 
+def compare_case(case, *, arm, lib):
+    if arm:
+        # Match a fresh invocation for each movement. Reusing a VM also
+        # reuses register, stack and translated code state from other cases.
+        def other(seed, form, home):
+            return Arm64(lib)(seed, form, home)
+    else:
+
+        def other(seed, form, home):
+            return classic.workspace(lib, seed, form, home)
+
+    return compare(other, *case)
+
+
 def verify(apk, folder, jobs, arm):
     report = json.loads((ROOT / "research/standalone-substitution.json").read_text())[
         "arm"
@@ -89,26 +103,13 @@ def verify(apk, folder, jobs, arm):
     abi = "arm64-v8a" if arm else "x86_64"
     with ZipFile(apk) as z:
         lib = Path(z.extract(f"lib/{abi}/libclassic.so", folder))
-    if arm:
-        # Unicorn instances own writable RAM and must stay on one thread.
-        state = threading.local()
-
-        def other(seed, form, home):
-            if not hasattr(state, "machine"):
-                state.machine = Arm64(lib)
-            return state.machine(seed, form, home)
-    else:
-
-        def other(seed, form, home):
-            return classic.workspace(lib, seed, form, home)
-
+    executor = ProcessPoolExecutor if arm else ThreadPoolExecutor
+    check = partial(compare_case, arm=arm, lib=lib)
     seeds = report["seeds"]
     cases = [(s, f) for s in seeds for f in range(16)]
     digest = sha256()
-    with ThreadPoolExecutor(jobs) as pool:
-        for i, result in enumerate(
-            pool.map(lambda case: compare(other, *case), cases), 1
-        ):
+    with executor(jobs) as pool:
+        for i, result in enumerate(pool.map(check, cases), 1):
             if i % 64 == 0:
                 print(abi, i, len(cases), flush=True)
             digest.update(result)

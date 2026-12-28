@@ -2,78 +2,17 @@
 import ctypes as c
 import os
 from pathlib import Path
-import wave
-
-from .music import PPQ
-
-RATE = 32000
-FRAME = 4  # stereo signed 16 bit
-SOUNDFONT = '/usr/share/sounds/sf2/default-GM.sf2'
+from .sound import FRAME, RATE, Sound, bind, blocks, encode
 
 
-def bind(lib, name, result, *params):
-    f = getattr(lib, name)
-    f.argtypes = params
-    f.restype = result
-    return f
-
-
-def render(score, bpm, program):
-    font = Path(os.environ.get('PARTITA_SF2', SOUNDFONT))
-    if not font.is_file():
-        raise RuntimeError(f'No SoundFont at {font}. Set PARTITA_SF2 to a GM .sf2 file.')
-    lib = c.CDLL('libfluidsynth.so.3')
-    ptr, num, string = c.c_void_p, c.c_int, c.c_char_p
-    settings = bind(lib, 'new_fluid_settings', ptr)()
-    synth = None
-    try:
-        number = bind(lib, 'fluid_settings_setnum', num, ptr, string, c.c_double)
-        setting = bind(lib, 'fluid_settings_setint', num, ptr, string, num)
-        number(settings, b'synth.sample-rate', RATE)
-        number(settings, b'synth.gain', 0.56)
-        setting(settings, b'synth.chorus.active', 0)
-        setting(settings, b'synth.polyphony', 48)
-        synth = bind(lib, 'new_fluid_synth', ptr, ptr)(settings)
-        load = bind(lib, 'fluid_synth_sfload', num, ptr, string, num)
-        if not synth or load(synth, os.fsencode(font), 1) < 0:
-            raise RuntimeError(f'Cannot load {font}')
-        change = bind(lib, 'fluid_synth_program_change', num, ptr, num, num)
-        on = bind(lib, 'fluid_synth_noteon', num, ptr, num, num, num)
-        off = bind(lib, 'fluid_synth_noteoff', num, ptr, num, num)
-        write = bind(lib, 'fluid_synth_write_s16', num, ptr, num, ptr, num, num, ptr, num, num)
-        for v in {n.voice for n in score.notes}:
-            change(synth, v, program[v%4])
-        frames = RATE * 60 / (PPQ * bpm)
-        total = round(score.total*frames) + RATE
-        pcm = c.create_string_buffer(total*FRAME)
-        pos = 0
-
-        def advance(target):
-            nonlocal pos
-            if target > pos:
-                p = c.byref(pcm, pos*FRAME)
-                if write(synth, target-pos, p, 0, 2, p, 1, 2) != 0:
-                    raise RuntimeError('Audio synthesis failed')
-                pos = target
-
-        for tick, active, v, pitch, velocity in score.messages():
-            advance(round(tick*frames))
-            if active:
-                on(synth, v, pitch, velocity)
-            else:
-                off(synth, v, pitch)
-        advance(total)
-        return pcm.raw
-    finally:
-        if synth:
-            bind(lib, 'delete_fluid_synth', None, ptr)(synth)
-        bind(lib, 'delete_fluid_settings', None, ptr)(settings)
+def render(score,bpm,program,settings=None,stop=lambda:False):
+    settings = settings or Sound(font=os.environ.get('PARTITA_SF2',''))
+    folder = Path(os.environ.get('XDG_CACHE_HOME',Path.home()/'.cache'))/'partita'
+    return b''.join(blocks(score.messages(),score.total,bpm,program,settings,folder,stop))
 
 
 def save_wave(path, pcm):
-    with wave.open(str(path), 'wb') as f:
-        f.setparams((2, 2, RATE, 0, 'NONE', ''))
-        f.writeframes(pcm)
+    encode(path,'WAV',[pcm])
 
 
 class Spec(c.Structure):

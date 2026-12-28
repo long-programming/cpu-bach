@@ -1,6 +1,6 @@
 # Partita for Android
 
-Partita 0.3.0 runs on 64-bit ARM and x86 devices with Android 8.0 or later. [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.3.0)
+The published Partita 0.3.0 runs on 64-bit ARM and x86 devices with Android 8.0 or later. [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.3.0)
 
 | Edition | Download | Verification |
 |---|---|---|
@@ -11,36 +11,38 @@ Both public editions start in Studio and support importing your own US 3DO disc.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
-## First listen
+## First listen with 0.4
 
-Choose one APK above and open it on your phone. Install over your existing public version to keep saved selections. Start **Partita** and press **Play**. A new installation opens with the Studio fugue at seed 42. Tap the gold composer name to switch engines.
+The current source builds one APK with local playback and optional Google Cast. The downloads above are the previous 0.3 release. Use **Sound** to select an SF2 bank, acoustics, tuning, concert pitch, tempo and voice balance. See [sound and tempo](../README.md#sound-and-tempo-in-04) for details. **Restore C.P.U. Bach Classic** keeps the current seed and returns to the Classic harpsichord fugue. A build without the standalone C library requires a verified US disc import to use the original algorithm.
 
-Locally built Classic editions start in **C.P.U. Bach · Classic** with the seed-42 harpsichord fugue. Upgrading to a Classic build replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before.
+Install over your existing public version to keep saved selections. Start **Partita** and press **Play**. A new session normally chooses a random seed. Select **⋮ → On launch** to resume instead. Tap the gold composer name to switch engines.
 
-* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical games and seven new composers.
+Locally built Classic editions start in **C.P.U. Bach · Classic** with a harpsichord fugue. Upgrading to a Classic build replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before.
+
+* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical games and ten additional composers.
 * **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
-* Builds without Classic instead offer **C.P.U. Bach · 3DO**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
+* Builds without Classic instead offer **C.P.U. Bach · Classic (3DO)**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
 * **C. P. E. Bach, Kirnberger and the waltz attributed to Mozart** use the same historical transcriptions as the desktop version. See [sources and notices](../research/sources.md).
 
 For Studio, Classic or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in Classic or 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The phone supplies its own MIDI sounds. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
 
-Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. Classic can open previous 3DO selections. Weighted choices depend on the installed preset weights. **Export MIDI** saves a playable file through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
+Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. Classic can open previous 3DO selections. Weighted choices depend on the installed preset weights. **Export** saves MIDI, WAV, FLAC or MP3 through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
 
-### Composer menu in 0.3
+### Composer menu
 
-Tap the gold name to choose **Bach and Studio**, **Historical**, **Mathematical** or **Experimental**. Tap a heading to expand it and a name to compose. The [seven new systems](../README.md#choosing-a-composer) include a short explanation below playback. C.P.U. Bach is the default when available. Existing selections resume on relaunch.
+Tap the gold name to choose **Bach and Studio**, **Historical**, **Mathematical**, **Counterpoint** or **Experimental**. Tap a heading to expand it and a name to compose. The [additional systems](../README.md#choosing-a-composer) include a short explanation below playback. C.P.U. Bach is the default when available. The composer choice is remembered across launches.
 
-## Listening and quitting in 0.3
+## Listening and quitting
 
-Use **⋮** for **Listening history**, **Sleep timer**, **Resume position**, **Appearance** and **Battery saver settings**. History stores up to 100 played scores including the MIDI and piano roll on this device. Clearing it keeps your Classics. The timer pauses after 15, 30, 60 or 90 minutes. Resume starts paused at the saved position. A forced interruption can lose a few seconds. **System default** follows light and dark mode. Light, Dark and OLED black override it.
+Use **⋮** for **Listening history**, **Sleep timer**, **On launch**, **Appearance** and **Battery saver settings**. History stores up to 100 played scores including the MIDI and piano roll on this device. Clearing it keeps your Classics. The timer pauses after 15, 30, 60 or 90 minutes. Resume starts paused at the saved position. A forced interruption can lose a few seconds. **System default** follows light and dark mode. Light, Dark and OLED black override it.
 
 Home, switching apps and locking the screen keep music playing. Swipe Partita away from Recents or tap **⋮ → Quit Partita** to stop playback, disconnect Cast and stop preparing music until you reopen the app. The notification's Stop action ends playback. A normal pause leaves the media session available for a few minutes. Continuous play prepares the next local MIDI player early. Transitions depend on device support.
 
-## Optional Google Cast edition
+## Google Cast
 
-The offline APK needs no network permission. The Cast edition uses the same package and signing key. Installing one over the other replaces the app and keeps its data. The Cast edition adds network access and Google Play services. Connect the phone and one receiver to the same trusted Wi-Fi network, then select **⋮ → Cast…**. Selecting a device starts the current piece on that receiver. Use the usual transport controls or **⋮ → Stop casting** to return to the phone paused.
+Local playback works offline. Casting needs Google Play services and network access. Connect the phone and one receiver to the same trusted Wi-Fi network, then select the Cast icon just left of **⋮**. Selecting a device starts the current piece on that receiver. Use the usual transport controls or tap the filled Cast icon to return to the phone paused.
 
-The phone synthesizes the score into a mono WAV stream on demand for the [default media receiver](https://developers.google.com/cast/docs/web_receiver). Timbres differ from local MIDI. The phone must stay on the network. Only the selected receiver address can request the current stream at its temporary, random HTTP URL. Audio is unencrypted on the local network. Network isolation, VPNs and speaker groups may prevent playback. Cast loads one piece at a time and transitions can have gaps. The receiver path still needs testing on hardware.
+The phone serves the same rendered stereo WAV used for local playback for the [default media receiver](https://developers.google.com/cast/docs/web_receiver). The phone must stay on the network. Only the selected receiver address can request the current stream at its temporary, random HTTP URL. Audio is unencrypted on the local network. Network isolation, VPNs and speaker groups may prevent playback. Cast loads one piece at a time and transitions can have gaps. The new stereo path needs a hardware check.
 
 ## Battery saver
 
@@ -53,9 +55,17 @@ Manual setting changes, imports and loading a Classic can still trigger composit
 
 ## Local data and implementation
 
-The APK contains no disc image, original program, preset dump or BIOS. Neither edition needs general storage access. Only the optional Cast edition requests network access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
+The APK contains no disc image, original program, preset dump or BIOS. The app uses the system file picker without general storage access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
 
 [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html) runs the shared Python engines. In Classic, the [shared binding](../partita/classic.py) calls a freestanding C library with a separate 1 MiB workspace and cancellation flag per movement. In the legacy build a [bounded interpreter](src/main/c/notes.c) executes a big-endian ARM instruction subset inside a private 1 MiB memory image. It has no guest file, OS or device services. The [phone wrapper](src/main/python/phonearm.py) limits instructions and elapsed time per movement. The desktop and phone share [score decoding](../research/score.py). As on KDE, this reproduces isolated composition calls. The original concert controller, hardware timbres and console graphics are outside this implementation.
+
+## Audio libraries
+
+The [audio staging script](sound-libs.py) verifies SHA-256 digests of all three downloads. It requires curl, Clang, LLD and llvm-strip. The first build populates the Gradle user cache. Subsequent builds can use `--offline`.
+
+* [FluidSynth 2.6.4](https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.4) and [libsndfile](https://github.com/libsndfile/libsndfile) are LGPL libraries. The Android archive supplies Oboe, FLAC, Ogg, Opus and Vorbis support libraries.
+* [LAME 3.100](https://lame.sourceforge.io/) is LGPL. The script links a separate shared object from the pinned prefab static archive with 16 KiB alignment.
+* The C++ runtime comes from the fbjni 0.7.0 archive. It is LLVM libc++ under Apache 2.0 with LLVM exceptions. Keep the corresponding upstream notices, license texts and required source materials with any distribution.
 
 ## Build and check
 
@@ -70,7 +80,7 @@ adb install -r build/outputs/apk/debug/Partita-debug.apk
 adb shell am start -n org.longprogramming.partita.debug/org.longprogramming.partita.MainActivity
 ```
 
-For the optional build use `gradle -Pcast assembleDebug lintDebug`. Run `./checks/cast-stream` with JDK 17 to verify WAV decoding, seeking and HTTP lifecycle on the host. For device checks, use a disposable debug installation. The instrumentation changes playback and history.
+Run `./checks/cast-stream` with JDK 17 to verify WAV decoding, seeking and HTTP lifecycle on the host. For device checks, use a disposable debug installation. The instrumentation changes playback and history.
 
 ```sh
 gradle assembleDebug assembleDebugAndroidTest
@@ -79,7 +89,7 @@ adb install -r build/outputs/apk/androidTest/debug/Partita-debug-androidTest.apk
 adb shell am instrument -w org.longprogramming.partita.debug.test/org.longprogramming.partita.ListeningCheck
 ```
 
-For a public build, use a clean checkout without `local/standalone/composer.c`. Run `gradle assembleRelease` for offline playback or `gradle -Pcast assembleRelease` for Cast. Both commands write to the same output path, so copy the APK before switching editions. Confirm the APK excludes `libclassic.so` and sign it with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
+For a public build, use a clean checkout without `local/standalone/composer.c`. Run `gradle assembleRelease`. Confirm the APK excludes `libclassic.so` and sign it with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
 
 ### Classic verification
 

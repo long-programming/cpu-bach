@@ -2,6 +2,7 @@
 
 from random import Random
 
+from . import counterpoint
 from .music import Note, Score
 from .planner import MINOR, NAMES, key_name
 
@@ -360,6 +361,9 @@ GENERATORS = {
     "stochastic": stochastic,
     "tintinnabuli": tintinnabuli,
     "serial": serial,
+    "canon": counterpoint.canon,
+    "counterpoint": counterpoint.write,
+    "fugue": counterpoint.fugue,
 }
 
 

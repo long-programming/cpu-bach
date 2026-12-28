@@ -20,17 +20,24 @@ public final class CastStreamCheck {
         } finally { c.disconnect(); }
     }
     public static void main(String[] args) throws Exception {
-        int[][] notes={{0,24,60},{0,22,67},{25,18,72}};
+        File file=File.createTempFile("audio", ".wav");
+        file.deleteOnExit();
+        byte[] fixture=new byte[176400];
+        new java.util.Random(42).nextBytes(fixture);
+        AudioFormat format=new AudioFormat(44100,16,2,true,false);
+        try (AudioInputStream input=new AudioInputStream(new ByteArrayInputStream(fixture),format,44100)) {
+            AudioSystem.write(input,AudioFileFormat.Type.WAVE,file);
+        }
         String url;
-        CastWave wave=new CastWave(notes,48,1000,1);
+        CastWave wave=new CastWave(file);
         try (CastStream stream=new CastStream(InetAddress.getByName("127.0.0.1"),wave)) {
             url=stream.url;
             byte[] data=request(url,"GET",null,200);
-            if (data.length!=wave.size || data.length!=88244) throw new AssertionError("Wrong length");
+            if (data.length!=wave.size || data.length!=176444) throw new AssertionError("Wrong length");
             try (AudioInputStream pcm=AudioSystem.getAudioInputStream(new ByteArrayInputStream(data))) {
                 if (pcm.getFrameLength()!=44100 || pcm.getFormat().getSampleSizeInBits()!=16)
                     throw new AssertionError("WAV header");
-                if (Arrays.equals(pcm.readAllBytes(),new byte[88200])) throw new AssertionError("Silent");
+                if (!Arrays.equals(pcm.readAllBytes(),fixture)) throw new AssertionError("Changed samples");
             }
             if (request(url,"HEAD",null,200).length!=0) throw new AssertionError("HEAD body");
             request(url,"OPTIONS",null,204);

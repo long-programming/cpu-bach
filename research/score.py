@@ -7,6 +7,14 @@ from partita.music import Note, Score, PPQ
 from partita.planner import key_name
 
 
+def opening_bpm(pulse, width):
+    """Nominal opening tempo. The US player scales the grid period at 0x40658."""
+    if pulse < 30:
+        pulse *= 5
+    period = pulse - pulse // 5
+    return round(60 * 240 / (period * width)) if period > 0 else 0
+
+
 def decode(read, seed, kind):
     def word(address):
         return int.from_bytes(read(address, 4), 'big')
@@ -52,6 +60,7 @@ def decode(read, seed, kind):
                 symbols.append(symbol)
         labels.append(label + '   ·   ' + '   '.join(symbols))
     score = Score('fugato', seed, result, labels, [(0, key_name(key))], key_name(key))
+    score.original_bpm = opening_bpm(word(0x5246c), width)
     meta = dict(type=kind, seed=seed, key=key, width=width, length=length,
                 section_count=word(0x52e3c), draws_since_reset=word(0x57adc),
                 sections=[struct.unpack('>13i', read(0x66a30+52*i, 52))
