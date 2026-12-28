@@ -10,6 +10,7 @@ android {
         applicationId 'org.longprogramming.partita'
         minSdk 26
         targetSdk 35
+        testInstrumentationRunner "org.longprogramming.partita.ListeningCheck"
         versionCode 4
         versionName '0.3.0'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
@@ -57,3 +58,15 @@ tasks.register('buildInterpreter', Exec) {
     commandLine './build-native'
 }
 preBuild.dependsOn 'buildInterpreter'
+
+// Keep the offline edition free of network permissions and Play services.
+def withCast = providers.gradleProperty('cast').isPresent()
+android.sourceSets.main.java.srcDir(withCast ? 'src/cast/java' : 'src/offline/java')
+if (withCast) {
+    android.sourceSets.debug.manifest.srcFile("src/cast/AndroidManifest.xml")
+    android.sourceSets.release.manifest.srcFile("src/cast/AndroidManifest.xml")
+    dependencies {
+        implementation 'com.google.android.gms:play-services-cast-framework:22.2.0'
+        implementation "androidx.appcompat:appcompat:1.7.0"
+    }
+}

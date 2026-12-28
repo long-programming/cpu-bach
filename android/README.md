@@ -25,18 +25,30 @@ Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove
 
 Tap the gold name to choose **Bach and Studio**, **Historical**, **Mathematical** or **Experimental**. Tap a heading to expand it and a name to compose. The [seven new systems](../README.md#choosing-a-composer) include a short explanation below playback. C.P.U. Bach is the default when available. Existing selections resume on relaunch.
 
+## Listening and quitting in 0.3
+
+Use **⋮** for **Listening history**, **Sleep timer**, **Resume position**, **Appearance** and **Battery saver settings**. History stores up to 100 played scores including the MIDI and piano roll on this device. Clearing it keeps your Classics. The timer pauses after 15, 30, 60 or 90 minutes. Resume starts paused at the saved position. A forced interruption can lose a few seconds. **System default** follows light and dark mode. Light, Dark and OLED black override it.
+
+Home, switching apps and locking the screen keep music playing. Swipe Partita away from Recents or tap **⋮ → Quit Partita** to stop playback, disconnect Cast and stop preparing music until you reopen the app. The notification's Stop action ends playback. A normal pause leaves the media session available for a few minutes. Continuous play prepares the next local MIDI player early. Transitions depend on device support.
+
+## Optional Google Cast edition
+
+The offline APK needs no network permission. The Cast edition uses the same package and signing key. Installing one over the other replaces the app and keeps its data. The Cast edition adds network access and Google Play services. Connect the phone and one receiver to the same trusted Wi-Fi network, then select **⋮ → Cast…**. Selecting a device starts the current piece on that receiver. Use the usual transport controls or **⋮ → Stop casting** to return to the phone paused.
+
+The phone synthesizes the score into a mono WAV stream on demand for the [default media receiver](https://developers.google.com/cast/docs/web_receiver). Timbres differ from local MIDI. The phone must stay on the network. Only the selected receiver address can request the current stream at its temporary, random HTTP URL. Audio is unencrypted on the local network. Network isolation, VPNs and speaker groups may prevent playback. Cast loads one piece at a time and transitions can have gaps. The receiver path still needs testing on hardware.
+
 ## Battery saver
 
 1. Select the composer and settings you want to hear. Switch on **Battery saver** and connect the charger. Turn on **Continuous play** for hands-free listening.
 2. Android schedules a charging job when storage permits. The counter below the switch shows how much music is ready. Allow time for Android to start the job. Long 3DO searches can take several seconds per score.
-3. The job stores compressed MIDI, note and display data until the queue reaches about two hours or 240 pieces. It rechecks power between pieces and cancels an in-progress search when Android stops the job. Played scores remain available until replaced on charge.
+3. The job stores compressed MIDI, note and display data until the queue reaches the selected 2, 4, 8 or 12 hours or the cap of 120 pieces per selected hour. It rechecks power between pieces and cancels an in-progress search when Android stops the job. Played scores remain available until replaced on charge.
 4. On battery, **New piece** and continuous playback cycle through the queue without running the composer. An empty queue repeats the current piece. Tap the queue description to refresh the collection, which discards the old queue.
 
 Manual setting changes, imports and loading a Classic can still trigger composition on battery. Changing the engine, form, concert, instrument or tempo replaces the active queue when saver is enabled. Disabling saver stops the job and restores fresh generation for each new piece. The app keeps the last score for relaunch. Actual energy use depends on the phone, synthesizer and audio output.
 
 ## Local data and implementation
 
-The APK contains no disc image, original program, preset dump or BIOS. It requests no network access or general storage access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
+The APK contains no disc image, original program, preset dump or BIOS. Neither edition needs general storage access. Only the optional Cast edition requests network access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
 
 [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html) runs the shared Python engines. In Classic, the [shared binding](../partita/classic.py) calls a freestanding C library with a separate 1 MiB workspace and cancellation flag per movement. In the legacy build a [bounded interpreter](src/main/c/notes.c) executes a big-endian ARM instruction subset inside a private 1 MiB memory image. It has no guest file, OS or device services. The [phone wrapper](src/main/python/phonearm.py) limits instructions and elapsed time per movement. The desktop and phone share [score decoding](../research/score.py). As on KDE, this reproduces isolated composition calls. The original concert controller, hardware timbres and console graphics are outside this implementation.
 
@@ -51,6 +63,15 @@ cd android
 gradle assembleDebug lintDebug
 adb install -r build/outputs/apk/debug/Partita-debug.apk
 adb shell am start -n org.longprogramming.partita.debug/org.longprogramming.partita.MainActivity
+```
+
+For the optional build use `gradle -Pcast assembleDebug lintDebug`. Run `./checks/cast-stream` with JDK 17 to verify WAV decoding, seeking and HTTP lifecycle on the host. For device checks, use a disposable debug installation. The instrumentation changes playback and history.
+
+```sh
+gradle assembleDebug assembleDebugAndroidTest
+adb install -r build/outputs/apk/debug/Partita-debug.apk
+adb install -r build/outputs/apk/androidTest/debug/Partita-debug-androidTest.apk
+adb shell am instrument -w org.longprogramming.partita.debug.test/org.longprogramming.partita.ListeningCheck
 ```
 
 For a distributable build use `gradle assembleRelease` and sign the resulting unsigned APK with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.

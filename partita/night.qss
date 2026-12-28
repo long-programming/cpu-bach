@@ -1,0 +1,13 @@
+QWidget { color:#e2f1eb; }
+QWidget#root, QDialog, QMessageBox { background:#10201e; }
+QWidget#rail { background:#133d37; }
+QLabel#title, QLabel#brand { color:#fff5dd; }
+QLabel#muted, QLabel#category, QLabel#readout { color:#b0d6ca; }
+QPushButton, QComboBox, QSpinBox, QListWidget, QComboBox QAbstractItemView, QMenu, QToolTip {
+    background:#203b36; color:#e2f1eb; border-color:#42635a; }
+QPushButton:hover, QComboBox:hover, QSpinBox:hover { background:#28564b; }
+QPushButton#primary { background:#28785e; color:white; }
+QPushButton#family, QPushButton#engine, QPushButton#classic { background:transparent; }
+QPushButton#engine:checked { background:#28564b; color:#ffdd9a; }
+QFrame#divider, QSlider::groove:horizontal { background:#37544b; }
+QSlider::sub-page:horizontal, QSlider::handle:horizontal { background:#89d4bd; }

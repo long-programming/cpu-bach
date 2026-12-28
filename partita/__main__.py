@@ -13,6 +13,7 @@ from . import audio, midi
 from .concert import (BANK, PRESETS, FORMS, INSTRUMENTS, MENU, TEMPOS, arrange, concert_choice,
                       defaults, programs)
 from .desktop import Desktop, SERVICE
+from .listening import Listening
 from .music import GROUPS, LABELS, MODES, PPQ, compose, Score, Note, title as score_title
 from .options import Mixer
 from .views import Stage, VIEWS
@@ -67,7 +68,6 @@ class Window(QWidget):
         self.setWindowTitle('Partita  ·  Algorithmic music')
         self.setWindowIcon(QIcon(str(HERE/'partita.svg')))
         self.resize(1160, 744)
-        self.setStyleSheet((HERE/'theme.qss').read_text().replace('@assets',str(HERE)))
         self.settings = QSettings('long-programming','Partita')
         self.index = 0
         self.home = None
@@ -136,6 +136,9 @@ class Window(QWidget):
                     b.setToolTip(MODES[mode][5])
                 rows.addWidget(b)
         left.addStretch()
+        self.preferences=button('Listening settings',lambda: self.listening.settings_dialog(),'classic')
+        left.addWidget(self.preferences)
+        left.addWidget(button('Listening history',lambda: self.listening.history(),'classic'))
         left.addWidget(button('Classics  ·  Saved pieces', self.classics, 'classic'))
         main = QVBoxLayout()
         main.setContentsMargins(33,26,33,26)
@@ -235,7 +238,15 @@ class Window(QWidget):
         QShortcut(QKeySequence('Space'), self, activated=self.toggle)
         QShortcut(QKeySequence('Ctrl+N'), self, activated=self.new)
         QShortcut(QKeySequence('Ctrl+S'), self, activated=self.save)
-        self.switch('arm' if self.native or self.disc else 'fugato')
+        self.listening=Listening(self)
+        self.auto.setChecked(self.settings.value('continuous',False,type=bool))
+        self.auto.toggled.connect(self.continuous)
+        if not self.listening.restore():
+            self.switch('arm' if self.native or self.disc else 'fugato')
+
+    def continuous(self, enabled):
+        self.settings.setValue('continuous',enabled)
+        self.listening.replan()
 
     @property
     def selected(self):
@@ -280,6 +291,7 @@ class Window(QWidget):
             self.use_preset()
 
     def generate(self, tempo=False, previous=-1, home=None):
+        self.listening.entry=None
         self.home = home
         self.queue.clear()
         self.cancel()
@@ -402,11 +414,20 @@ class Window(QWidget):
 
     def retime(self):
         self.stop()
+        self.listening.entry=None
         self.pcm = None
         self.refresh()
 
     def new(self, checked=False, resume=False):
         play = resume or self.player is not None
+        if self.listening.saver and not self.job:
+            cached=self.listening.cached(advance=True)
+            if cached:
+                self.stop()
+                self.queue.clear()
+                self.listening.adopt(cached,None)
+                if play:self.toggle()
+                return
         self.assign(self.seed, (self.seed.value()+1+secrets.randbelow(65535))%65536)
         self.index = (self.index+1) % 48
         self.generate(tempo=self.mode=='fugato' and not self.forms.currentIndex(), previous=self.form)
@@ -442,6 +463,7 @@ class Window(QWidget):
         playing = self.player is not None
         self.stop()
         self.fraction = fraction
+        self.listening.checkpoint(True)
         self.refresh()
         if playing:
             self.toggle()
@@ -464,17 +486,23 @@ class Window(QWidget):
         try:
             pcm = self.sound()
             self.player = audio.Player()
+            if self.auto.isChecked() or self.queue:
+                pcm=pcm[:-audio.RATE*audio.FRAME]
+            self.boundary=len(pcm)/(audio.RATE*audio.FRAME)
             self.player.play(pcm, self.fraction*self.seconds)
         except (OSError, RuntimeError) as exc:
             self.stop()
             QMessageBox.warning(self, 'Unable to play', str(exc))
             return
+        self.listening.started()
         self.play.setText('Ⅱ   Pause')
         self.timer.start()
 
     def stop(self):
         self.timer.stop()
+        self.listening.discard()
         if self.player:
+            self.listening.checkpoint(True)
             self.player.close()
             self.player = None
         self.play.setText('▶   Play')
@@ -484,7 +512,10 @@ class Window(QWidget):
             return
         elapsed = self.player.elapsed()
         self.fraction = min(1, elapsed/self.seconds)
-        if elapsed >= len(self.pcm)/(audio.RATE*audio.FRAME):
+        self.listening.checkpoint()
+        if self.listening.transition(elapsed):
+            return
+        if elapsed >= self.boundary:
             self.stop()
             if self.queue:
                 self.load_saved(self.queue, play=True)
@@ -494,6 +525,10 @@ class Window(QWidget):
                 return
         if self.isVisible():
             self.refresh()
+
+    def closeEvent(self,event):
+        self.shutdown()
+        super().closeEvent(event)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -590,6 +625,7 @@ class Window(QWidget):
                 self.toggle()
 
     def shutdown(self):
+        self.listening.close()
         self.queue.clear()
         self.cancel()
         self.stop()

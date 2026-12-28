@@ -3,6 +3,7 @@ package org.longprogramming.partita;
 import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
@@ -15,8 +16,8 @@ import java.util.function.IntConsumer;
 import org.json.*;
 
 public final class MainActivity extends Activity {
-    private static final int INK=0xff163e37, GOLD=0xffffd38d, MUTED=0xff57706a, LIGHT=0xfff9f8ef,
-            PAPER=0xfffffef9, GREEN=0xff20634f;
+    private int INK=0xff163e37, GOLD=0xffffd38d, MUTED=0xff57706a, LIGHT=0xfff9f8ef,
+            PAPER=0xfffffef9, GREEN=0xff20634f, accent=0xffe0ece5,theme,appearanceMode;
     private ConcertService service;
     private LinearLayout root, options;
     private TextView engine,title,subtitle,decision,play,elapsed,length,status,form,instrument,
@@ -45,7 +46,7 @@ public final class MainActivity extends Activity {
         bindService(new Intent(this,ConcertService.class),connection,BIND_AUTO_CREATE);
     }
     @Override protected void onStop() {
-        if (service!=null) service.listener=null;
+        if (service!=null) { service.savePosition(); service.listener=null; }
         Music.progress=null;
         service=null;
         handler.removeCallbacks(pulse);
@@ -110,6 +111,7 @@ public final class MainActivity extends Activity {
         sw.setOnCheckedChangeListener((v,on) -> {
             if (updating || service==null) return;
             service.prefs.edit().putBoolean(key,on).apply();
+            service.planNext();
             if (key.equals("saver")) {
                 FillJob.schedule(this,service.choice);
                 queueInfo();
@@ -119,6 +121,17 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onCreate(Bundle state) {
+        appearanceMode=Music.prefs(this).getInt("theme",-1);
+        int night=getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        theme=appearanceMode<0 ? (night==Configuration.UI_MODE_NIGHT_YES?1:0) : appearanceMode;
+        if (theme!=0) {
+            setTheme(theme==2?R.style.PartitaBlack:R.style.PartitaDark);
+            INK=0xffedf8f0;
+            MUTED=0xffa0beb5;
+            GREEN=0xffa0e6cb;
+            PAPER=theme==2?0xff101010:0xff20342f;
+            accent=0xff234b41;
+        }
         super.onCreate(state);
         ScrollView scroll=new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -144,7 +157,7 @@ public final class MainActivity extends Activity {
         more.setContentDescription("More options");
         gap(root,10);
         LinearLayout card=group(root,false,18,0);
-        card.setBackground(box(INK,23));
+        card.setBackground(box(theme==2?Color.BLACK:0xff163e37,23));
         card.setPadding(dp(18),dp(5),dp(18),dp(16));
         LinearLayout line=group(card,true,0,0);
         engine=button(line,"Studio variations   ▾",1,this::engines);
@@ -187,10 +200,10 @@ public final class MainActivity extends Activity {
             if (service.error!=null && service.length()==0) service.select(service.choice);
             else if (service.playing) service.pause(); else service.play();
         });
-        play.setBackground(box(GREEN,32)); play.setTextColor(LIGHT); play.setMinHeight(dp(55));
+        play.setBackground(box(0xff20634f,32)); play.setTextColor(LIGHT); play.setMinHeight(dp(55));
         play.setTextSize(18);
         button(transport,"New piece",1,() -> { if (!service.busy) service.next(service.playing); });
-        status=text(root,"",14,0xff963e29,0);
+        status=text(root,"",14,theme==0?0xff963e29:0xffffb5a1,0);
         method=text(root,"",14,MUTED,0);
         method.setPadding(dp(10),0,dp(10),dp(5));
         method.setVisibility(View.GONE);
@@ -211,7 +224,7 @@ public final class MainActivity extends Activity {
         footer.setPadding(0,dp(10),0,0);
         tempo=field(footer,"TEMPO",() -> number(true));
         gap(footer,10);
-        button(footer,"Export MIDI",1,this::exportMidi).setBackground(box(0xffe0ece5,15));
+        button(footer,"Export MIDI",1,this::exportMidi).setBackground(box(accent,15));
         gap(root,5);
         continuous=toggle(root,"Continuous play","continuous");
         saver=toggle(root,"Battery saver","saver");
@@ -248,8 +261,10 @@ public final class MainActivity extends Activity {
         saver.setChecked(c.prefs.getBoolean("saver",false));
         continuous.setChecked(c.prefs.getBoolean("continuous",false));
         updating=false;
-        status.setText(c.error);
-        status.setVisibility(c.error==null?View.GONE:View.VISIBLE);
+        String notice=c.error;
+        if (notice==null && c.remote!=null) notice="Casting to "+c.remote.name();
+        status.setText(notice);
+        status.setVisibility(notice==null?View.GONE:View.VISIBLE);
         Selection s=c.choice;
         engine.setText(getString(R.string.composer,modeLabel(s.mode)));
         play.setEnabled(!c.busy);
@@ -297,22 +312,67 @@ public final class MainActivity extends Activity {
         }
         JSONArray a=Music.queue(this);
         String detail=Music.full(this)?"Ready":Music.charging(this)?"Charging queue":"Waiting for charge";
-        String msg=service.prefs.getString("issue",detail);
+        String msg=service.prefs.getString("issue",detail)+" · "+Music.hours(this)+" h";
         queue.setText(getResources().getQuantityString(R.plurals.queue_info,a.length(),msg,a.length(),Music.duration(a)/60000,
                 a.length()==0?"On battery this piece will repeat. Tap for details.":
                         "New piece uses saved scores on battery. Tap for details."));
     }
     private void queueMenu() {
-        new AlertDialog.Builder(this).setTitle("Battery saver")
-                .setMessage("Partita prepares up to two hours or 240 scores for the current settings while charging. Android decides when to start.\n\nOn battery, New piece and continuous play cycle through the queue, or repeat this piece if empty. Changing settings or loading a Classic can still compose immediately and changing the concert setup replaces the queue.")
-                .setPositiveButton("Done",null)
-                .setNeutralButton("Refresh queue",(d,i) -> {
-                    if (!ready()) return;
-                    Music.reset(this);
-                    saver.setChecked(true);
-                    FillJob.schedule(this,service.choice);
-                    queueInfo();
-                }).show();
+        int[] choices={2,4,8,12};
+        int current=0;
+        for (int i=0;i<choices.length;i++) if (choices[i]==Music.hours(this)) current=i;
+        new AlertDialog.Builder(this).setTitle("Music to prepare on charge")
+            .setSingleChoiceItems(new String[]{"2 hours","4 hours","8 hours","12 hours"},current,(d,i) -> {
+                d.dismiss();
+                if (!ready()) return;
+                service.prefs.edit().putInt("hours",choices[i]).apply();
+                Music.trim(this);
+                saver.setChecked(true);
+                FillJob.schedule(this,service.choice);
+                queueInfo();
+                service.planNext();
+            }).setNeutralButton("Refresh queue",(d,i) -> {
+                if (!ready()) return;
+                Music.reset(this);
+                saver.setChecked(true);
+                FillJob.schedule(this,service.choice);
+                service.planNext();
+                queueInfo();
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void history() {
+        JSONArray heard=Music.history(this);
+        if (heard.length()==0) { toast("Played pieces will appear here."); return; }
+        String[] names=new String[heard.length()];
+        for (int i=0;i<names.length;i++) {
+            JSONObject item=heard.optJSONObject(i);
+            names[i]=item.optString("title")+" · #"+item.optInt("seed")+"\n"+item.optString("composer")+" · "+
+                android.text.format.DateUtils.formatDateTime(this,item.optLong("time"),
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        }
+        new AlertDialog.Builder(this).setTitle("Listening history").setItems(names,(d,i) -> {
+            if (ready()) service.replay(heard.optJSONObject(i).optString("key"));
+        }).setNegativeButton("Close",null).setNeutralButton("Clear…",(dialog,k) ->
+            new AlertDialog.Builder(this).setMessage("Clear listening history? Your Classics will stay saved.")
+            .setPositiveButton("Clear",(d,i) -> Music.clearHistory(this))
+            .setNegativeButton("Cancel",null).show()).show();
+    }
+    private void sleepMenu() {
+        int[] mins={0,15,30,60,90};
+        new AlertDialog.Builder(this).setTitle("Sleep timer")
+            .setItems(new String[]{"Off","15 minutes","30 minutes","60 minutes","90 minutes"},(d,i) -> {
+                if (service==null) return;
+                service.sleepAfter(mins[i]*60000L);
+                toast(i==0?"Sleep timer off":"Playback will pause in "+mins[i]+" minutes.");
+            }).show();
+    }
+    private void appearance() {
+        new AlertDialog.Builder(this).setTitle("Appearance")
+            .setSingleChoiceItems(new String[]{"System default","Light","Dark","OLED black"},appearanceMode+1,(d,i) -> {
+                d.dismiss();
+                Music.prefs(this).edit().putInt("theme",i-1).apply();
+                if (appearanceMode!=i-1) recreate();
+            }).show();
     }
     private String label(String key,int index) { return service.catalog.optJSONArray(key).optString(index); }
     private interface Edit { void apply(Selection selection); }
@@ -374,7 +434,7 @@ public final class MainActivity extends Activity {
                 });
                 item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
                 item.setPadding(dp(26),0,dp(6),0);
-                if (current) item.setBackground(box(0xffe0ece5,12));
+                if (current) item.setBackground(box(accent,12));
             }
         }
         expand.accept(active);
@@ -402,13 +462,44 @@ public final class MainActivity extends Activity {
         });
     }
     private void more() {
-        String[] items={Music.disc(this).exists()?"Remove imported 3DO music data":(Music.nativeComposer(this)?"Import original concert presets…":"Import 3DO disc…"),
-                "Battery saver settings","About Partita"};
+        if (service==null) return;
+        int remaining=service.sleepMinutes();
+        boolean resume=service.prefs.getBoolean("resume",true);
+        String[] items={"Listening history","Sleep timer · "+(remaining>0?remaining+" min":"Off"),
+                "Resume position · "+(resume?"On":"Off"),"Appearance","Battery saver settings",
+                Music.disc(this).exists()?"Remove imported 3DO music data":(Music.nativeComposer(this)?"Import original concert presets…":"Import 3DO disc…"),
+                "About Partita","Quit Partita"};
+        if (Casting.ENABLED) {
+            items=java.util.Arrays.copyOf(items,items.length+1);
+            items[8]="Quit Partita";
+            items[7]=service.remote==null?"Cast…":"Stop casting";
+        }
         new AlertDialog.Builder(this).setItems(items,(d,i) -> {
+            if (service==null) return;
+            if (i==7 && Casting.ENABLED) {
+                if (service.remote!=null) service.disconnect(null);
+                else if (service.busy || service.score==null) toast("Wait for the current piece to finish composing.");
+                else Casting.choose(this,service);
+                return;
+            }
+            if (i>=7) {
+                service.quit();
+                finishAndRemoveTask();
+                return;
+            }
             if (!ready()) return;
-            if (i==0 && service.busy) { toast("Wait for the current piece to finish composing."); return; }
-            if (i==0 && !Music.disc(this).exists()) importPrompt();
-            else if (i==0) new AlertDialog.Builder(this).setTitle("Remove 3DO data?")
+            if (i==0) { history(); return; }
+            if (i==1) { sleepMenu(); return; }
+            if (i==2) {
+                service.prefs.edit().putBoolean("resume",!resume).apply();
+                toast(resume?"Start from the beginning on relaunch.":"Resume from the last position on relaunch.");
+                return;
+            }
+            if (i==3) { appearance(); return; }
+            if (i==4) { queueMenu(); return; }
+            if (i==5 && service.busy) { toast("Wait for the current piece to finish composing."); return; }
+            if (i==5 && !Music.disc(this).exists()) importPrompt();
+            else if (i==5) new AlertDialog.Builder(this).setTitle("Remove 3DO data?")
                 .setMessage("Removes the imported data and playback queue. Saved seeds remain in Classics. Weighted selections may change.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(a,n) -> {
                     if (service==null || service.busy) return;
@@ -417,8 +508,7 @@ public final class MainActivity extends Activity {
                     Music.file(this,"current").delete();
                     edit(s -> { if (!Music.nativeComposer(this)) s.mode=0; });
                 }).show();
-            if (i==1) queueMenu();
-            if (i==2) new AlertDialog.Builder(this).setTitle("Partita")
+            if (i==6) new AlertDialog.Builder(this).setTitle("Partita")
                 .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. " + (Music.nativeComposer(this) ? "Classic uses the reconstructed C composer without a disc." : "The 3DO engine runs the original music routines from your import.") + " Android supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
                 .setPositiveButton("Done",null).show();
         }).show();

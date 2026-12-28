@@ -108,13 +108,24 @@ class Player:
         self._pause(self.device, 1)
         self._clear(self.device)
         self.total = len(pcm)
+        self.following = 0
         chunk = pcm[round(seconds*RATE)*FRAME:]
         if self._queue(self.device, chunk, len(chunk)):
             raise RuntimeError(self.error().decode())
         self._pause(self.device, 0)
 
+    def append(self, pcm):
+        # SDL owns a copy. Keep the playhead relative to the current score
+        # until its last frame leaves the same continuous audio queue.
+        if self._queue(self.device, pcm, len(pcm)):
+            raise RuntimeError(self.error().decode())
+        self.following = len(pcm)
+
+    def advance(self):
+        self.total,self.following = self.following,0
+
     def elapsed(self):
-        return (self.total-self._size(self.device))/(RATE*FRAME)
+        return (self.total+self.following-self._size(self.device))/(RATE*FRAME)
 
     def close(self):
         if self.device:

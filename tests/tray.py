@@ -24,6 +24,8 @@ def main():
             desktop = Desktop(w)
             assert desktop.start() and desktop.tray.isVisible()
             assert not app.quitOnLastWindowClosed()
+            while w.job:
+                wait(50)
             w.toggle()
             w.queue = [['minuet',45,2,1,112,0,'Next']]
             player = w.player

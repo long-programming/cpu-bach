@@ -125,12 +125,210 @@ public final class ConcertService extends Service {
         changed();
     }
     private void changed() { if (listener!=null) listener.run(); }
-    int position() { return busy || player==null ? 0 : Math.max(0,player.getCurrentPosition()); }
-    int length() { return busy || player==null ? 0 : player.getDuration(); }
+    RemoteOutput remote;
+    void connect(RemoteOutput output) {
+        if (remote!=null || busy || player==null || worker.isShutdown()) { output.close(); return; }
+        if (playing) pause();
+        error=null;
+        remote=output;
+        play();
+    }
+    void disconnect(String reason) {
+        if (remote==null) return;
+        int at=position();
+        if (playing) pause();
+        RemoteOutput old=remote;
+        remote=null;
+        old.close();
+        error=reason;
+        if (!busy && player!=null) seek(at);
+        state();
+    }
+    void remoteEnded() {
+        if (remote==null || busy) return;
+        if (prefs.getBoolean("continuous",false)) next(true);
+        else { pause(); seek(0); }
+    }
+    int position() {
+        if (busy || player==null) return 0;
+        int at=remote==null?-1:remote.position();
+        return at>=0?at:Math.max(0,player.getCurrentPosition());
+    }
+    int length() {
+        if (busy || player==null) return 0;
+        return remote!=null ? score.optInt("ms") : player.getDuration();
+    }
     void seek(int ms) {
         if (busy || player==null) return;
-        player.seekTo(Math.max(0,Math.min(ms,length())));
+        int at=Math.max(0,Math.min(ms,length()));
+        if (remote!=null) { remote.seek(at); savePosition(); state(); }
+        else player.seekTo(at);
     }
+    private AtomicBoolean preload = new AtomicBoolean();
+    private MediaPlayer following;
+    private JSONObject nextScore;
+    private byte[] nextMidi;
+    private boolean fromQueue;
+    private int resumeAt;
+    private long sleepAt;
+    private final Runnable sleep = () -> {
+        sleepAt=0;
+        pause();
+    };
+    private final Runnable checkpoint = new Runnable() {
+        @Override public void run() {
+            if (playing) {
+                savePosition();
+                main.postDelayed(this,2500);
+            }
+        }
+    };
+
+    void sleepAfter(long delayMs) {
+        main.removeCallbacks(sleep);
+        sleepAt=delayMs==0 ? 0 : SystemClock.elapsedRealtime()+delayMs;
+        if (delayMs!=0) main.postDelayed(sleep,delayMs);
+        changed();
+    }
+    int sleepMinutes() {
+        return (int)Math.max(0,(sleepAt-SystemClock.elapsedRealtime()+59999)/60000);
+    }
+    void savePosition() {
+        if (player!=null && !busy && score!=null && resumeAt==0) {
+            prefs.edit().putInt("position",Math.min(position(),length())).apply();
+        }
+    }
+    void replay(String key) {
+        if (!busy) load(choice,playing,false,false,key);
+    }
+    private void started() {
+        main.removeCallbacks(checkpoint);
+        main.postDelayed(checkpoint,2500);
+        JSONObject heard=score;
+        String name=choice.mode==1 && Music.nativeComposer(this) ? "C.P.U. Bach · Classic"
+                : catalog.optJSONArray("modes").optString(choice.mode);
+        worker.execute(() -> {
+            try { Music.remember(this,heard,name); }
+            catch (Exception e) { Log.w("Partita","History unavailable",e); }
+        });
+        planNext();
+    }
+    private void discardNext() {
+        preload.set(true);
+        if (following!=null) {
+            if (player!=null) {
+                try { player.setNextMediaPlayer(null); } catch (RuntimeException ignored) {}
+            }
+            following.release();
+            following=null;
+        }
+        nextScore=null;
+        nextMidi=null;
+    }
+    void planNext() {
+        discardNext();
+        if (remote!=null || !playing || busy || !prefs.getBoolean("continuous",false)) return;
+        AtomicBoolean cancel=preload=new AtomicBoolean();
+        Selection base=new Selection(choice.array());
+        JSONObject current=score;
+        boolean saver=prefs.getBoolean("saver",false);
+        worker.execute(() -> {
+            try {
+                if (cancel.get()) return;
+                JSONObject cached=saver ? Music.cachedNext(this,base,false) : null;
+                JSONObject next=cached;
+                if (next==null) {
+                    next=saver && !Music.charging(this) ? current :
+                        Music.render(this,base.next(current.getInt("form")),cancel);
+                }
+                if (cancel.get()) return;
+                byte[] bytes=Base64.decode(next.getString("midi"),Base64.DEFAULT);
+                // The player has its own descriptor after setDataSource returns.
+                File tmp=File.createTempFile("following-", ".mid",getCacheDir());
+                try (FileOutputStream out=new FileOutputStream(tmp)) { out.write(bytes); }
+                JSONObject prepared=next;
+                main.post(() -> {
+                    try {
+                        if (cancel.get()) return;
+                        MediaPlayer mp=following=new MediaPlayer();
+                        mp.setAudioAttributes(attrs);
+                        mp.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+                        mp.setDataSource(tmp.getPath());
+                        mp.setOnErrorListener((bad,a,b) -> {
+                            if (bad==following) discardNext();
+                            return true;
+                        });
+                        mp.setOnPreparedListener(ready -> {
+                            if (cancel.get() || ready!=following) return;
+                            nextScore=prepared;
+                            nextMidi=bytes;
+                            fromQueue=cached!=null;
+                            // Some device MIDI backends only support an explicit handoff.
+                            try { player.setNextMediaPlayer(ready); }
+                            catch (RuntimeException unsupported) {
+                                Log.i("Partita","Using prepared-player handoff");
+                            }
+                        });
+                        mp.prepareAsync();
+                    } catch (Exception error) {
+                        discardNext();
+                        Log.w("Partita","Could not prepare next score",error);
+                    } finally { tmp.delete(); }
+                });
+            } catch (Exception error) {
+                if (!cancel.get()) Log.w("Partita","Could not preload",error);
+            }
+        });
+    }
+    private void metadata() {
+        session.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE,score.optString("title"))
+                .putString(MediaMetadata.METADATA_KEY_ARTIST,"Partita   ·   Seed "+choice.seed)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION,player.getDuration()).build());
+    }
+    private void monitor(MediaPlayer mp) {
+        mp.setOnSeekCompleteListener(p -> { if (p==player) { resumeAt=0; savePosition(); state(); } });
+        mp.setOnCompletionListener(done -> {
+            if (done!=player) return;
+            playing=false;
+            if (!prefs.getBoolean("continuous",false)) { seek(0); pause(); return; }
+            if (nextScore==null) { next(true); return; }
+            MediaPlayer ready=following;
+            try {
+                if (!ready.isPlaying()) ready.start();
+            } catch (RuntimeException unavailable) {
+                discardNext();
+                next(true);
+                return;
+            }
+            player=ready;
+            following=null;
+            done.release();
+            if (fromQueue) Music.advanceQueue(this,choice);
+            score=nextScore;
+            midi=nextMidi;
+            nextScore=null;
+            nextMidi=null;
+            choice=new Selection(score.optJSONArray("request"));
+            prefs.edit().putString("choice",choice.array().toString()).putInt("position",0).apply();
+            JSONObject now=score;
+            worker.execute(() -> {
+                try { Music.write(this,"current",now); }
+                catch (IOException e) { Log.w("Partita","Score cache unavailable",e); }
+            });
+            playing=true;
+            player.setOnErrorListener((bad,a,b) -> {
+                if (bad==player) failed(new IOException(a+"/"+b),"Unable to play MIDI.");
+                return true;
+            });
+            monitor(player);
+            metadata();
+            state();
+            FillJob.schedule(this,choice);
+            started();
+        });
+    }
+
     void play() {
         main.removeCallbacks(retire);
         if (busy) { if (!importing) autoplay=true; return; }
@@ -142,13 +340,18 @@ public final class ConcertService extends Service {
                 foreground=true;
                 state();
             }
-            if (audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                pause(); return;
+            if (remote!=null) {
+                remote.play(score,position()>=length()?0:position());
+            } else {
+                if (audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    pause(); return;
+                }
+                if (position()>=length()) player.seekTo(0);
+                player.start();
             }
-            if (position()>=length()) player.seekTo(0);
-            player.start();
             playing=true;
             session.setActive(true);
+            started();
             state();
         } catch (RuntimeException e) {
             Log.e("Partita","Playback",e);
@@ -160,7 +363,13 @@ public final class ConcertService extends Service {
     private void pause(boolean temporary) {
         autoplay=false;
         resumeFocus=temporary;
-        if (playing) player.pause();
+        if (playing) {
+            if (remote!=null) remote.pause();
+            else player.pause();
+            savePosition();
+        }
+        main.removeCallbacks(checkpoint);
+        discardNext();
         playing=false;
         if (!temporary) audio.abandonAudioFocusRequest(focus);
         state();
@@ -172,7 +381,18 @@ public final class ConcertService extends Service {
             main.postDelayed(retire, 5 * 60_000L);
         }
     }
+    @Override public void onTaskRemoved(Intent task) {
+        quit();
+        super.onTaskRemoved(task);
+    }
+    void quit() {
+        token.set(true);
+        main.removeCallbacks(sleep);
+        finishPlayback();
+        FillJob.cancel(this);
+    }
     private void finishPlayback() {
+        if (remote!=null) disconnect(error);
         pause();
         main.removeCallbacks(retire);
         session.setActive(false);
@@ -183,7 +403,11 @@ public final class ConcertService extends Service {
     void select(Selection selection) { load(selection,playing,false,false); }
 
     private void load(Selection input, boolean playAfter, boolean advance, boolean restore) {
+        load(input,playAfter,advance,restore,null);
+    }
+    private void load(Selection input, boolean playAfter, boolean advance, boolean restore, String historyKey) {
         if (importing || (busy && advance)) return;
+        resumeAt=restore && prefs.getBoolean("resume",true) ? prefs.getInt("position",0) : 0;
         token.set(true);
         AtomicBoolean stop = token = new AtomicBoolean();
         JSONObject old = score;
@@ -205,7 +429,7 @@ public final class ConcertService extends Service {
             try {
                 JSONObject menu = catalog==null ?
                         new JSONObject(Music.bridge(this).callAttr("catalogue").toString()) : catalog;
-                JSONObject result=null;
+                JSONObject result=historyKey==null ? null : Music.read(this,historyKey);
                 if (restore && Music.file(this,"current").exists()) {
                     try {
                         JSONObject cached=Music.read(this,"current");
@@ -216,7 +440,7 @@ public final class ConcertService extends Service {
                     }
                 }
                 if (advance && saver) {
-                    result=Music.cachedNext(this,request);
+                    result=Music.cachedNext(this,request,true);
                     if (result==null && !Music.charging(this) && old!=null) result=old;
                 }
                 if (result==null) {
@@ -235,7 +459,7 @@ public final class ConcertService extends Service {
                     score=ready;
                     midi=bytes;
                     choice=new Selection(ready.optJSONArray("request"));
-                    SharedPreferences.Editor edit=prefs.edit().putString("choice",choice.array().toString());
+                    SharedPreferences.Editor edit=prefs.edit().putString("choice",choice.array().toString()).putInt("position",resumeAt);
                     if (Music.classicAvailable(this)) edit.putBoolean("classicDefaultApplied",true);
                     edit.apply();
                     FillJob.schedule(this,choice);
@@ -260,26 +484,23 @@ public final class ConcertService extends Service {
             });
             player.setOnPreparedListener(mp -> {
                 busy=false;
-                session.setMetadata(new MediaMetadata.Builder()
-                    .putString(MediaMetadata.METADATA_KEY_TITLE,score.optString("title"))
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST,"Partita   ·   Seed "+choice.seed)
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION,mp.getDuration()).build());
+                metadata();
+                if (resumeAt>0 && resumeAt<mp.getDuration()) mp.seekTo(resumeAt);
+                else resumeAt=0;
                 boolean start=autoplay;
                 autoplay=false;
                 if (start) play();
                 else state();
                 if (transition.isHeld()) transition.release();
             });
-            player.setOnSeekCompleteListener(mp -> state());
-            player.setOnCompletionListener(mp -> {
-                playing=false;
-                if (prefs.getBoolean("continuous",false)) next(true);
-                else { seek(0); pause(); }
-            });
+            monitor(player);
             player.prepareAsync();
         } catch (Exception e) { failed(e,"Unable to open the generated MIDI file."); }
     }
     private void releasePlayer() {
+        if (remote!=null) remote.unload();
+        main.removeCallbacks(checkpoint);
+        discardNext();
         if (player!=null) { player.release(); player=null; }
         playing=false;
     }
@@ -336,6 +557,9 @@ public final class ConcertService extends Service {
         });
     }
     @Override public void onDestroy() {
+        savePosition();
+        if (remote!=null) { remote.close(); remote=null; }
+        main.removeCallbacks(sleep);
         token.set(true);
         main.removeCallbacks(retire);
         if (transition.isHeld()) transition.release();

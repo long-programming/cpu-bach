@@ -20,6 +20,7 @@ class Stage(QWidget):
         self.setMinimumSize(420, 210)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip('Click to seek to any point in the piece')
+        self.dark = 0
         self.score = None
         self.view = self.position = 0
         self.cache = None
@@ -63,7 +64,7 @@ class Stage(QWidget):
                 ratio = self.devicePixelRatioF()
                 self.cache = QPixmap(round(w*ratio), round(h*ratio))
                 self.cache.setDevicePixelRatio(ratio)
-                self.cache.fill(QColor('#fffcf5'))
+                self.cache.fill(QColor(('#fffcf5','#152c29','#000000')[self.dark]))
                 q = QPainter(self.cache)
                 self.roll(q, w, h)
                 q.end()
@@ -97,14 +98,14 @@ class Stage(QWidget):
         for pitch in range(low, high+1):
             y = 36 + (high-pitch)*dy
             if pitch%12 == 0:
-                p.setPen(QColor('#dcded4'))
+                p.setPen(QColor('#31504a' if self.dark else '#dcded4'))
                 p.drawLine(36, round(y+dy/2), w-16, round(y+dy/2))
-                p.setPen(QColor('#627873'))
+                p.setPen(QColor('#b5cdc6' if self.dark else '#627873'))
                 p.drawText(QRectF(5,y-8+dy/2,30,16), CENTER, f'C{pitch//12-1}')
         for i in range(len(s.decisions)+1):
             x = 40+i*s.bar*dx
             strong = any(i == a for a, _ in s.sections)
-            p.setPen(QColor('#b7c7bb' if strong else '#e9e7dd'))
+            p.setPen(QColor(('#57756e' if strong else '#29433f') if self.dark else ('#b7c7bb' if strong else '#e9e7dd')))
             p.drawLine(round(x), 29, round(x), h-10)
             if i < len(s.decisions) and (strong or s.bar*dx >= 29 or i % (4 if s.bar*dx >= 7 else 8) == 0):
                 p.setPen(QColor('#4b6761' if strong else '#828b84'))
@@ -112,7 +113,7 @@ class Stage(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(NO)
         for n in s.notes:
-            p.setBrush(QColor(COLORS[n.voice%4]))
+            p.setBrush(QColor((('#91d9c3','#ffb58d','#b2bdf3','#ffda80') if self.dark else COLORS)[n.voice%4]))
             p.drawRoundedRect(QRectF(40+n.start*dx, 36+(high-n.pitch)*dy,
                                      max(1.8,n.duration*dx-1), max(3, dy*.92)), 1.3, 1.3)
 

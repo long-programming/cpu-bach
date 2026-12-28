@@ -71,6 +71,18 @@ Both apps show one group at a time. Choose a group in the KDE sidebar or tap the
 
 The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 896 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
 
+## Listening in 0.3
+
+On KDE open **Listening settings** in the sidebar. On Android open **⋮**. Both players start with **System default** and follow changes between light and dark. Select **Light**, **Dark** or **OLED black** to keep one appearance.
+
+* **Listening history** keeps up to 100 recently played scores locally. Open one to hear those notes again, even after changing the concert weights. Clearing history leaves Classics intact.
+* **Resume** restores the last piece and position without starting playback on launch. Both players save when pausing and periodically during playback. An abrupt shutdown can lose the last few seconds.
+* **Sleep timer** pauses playback after 15, 30, 60 or 90 minutes. Choose **Off** to cancel it.
+* **Continuous play** prepares a score ahead. KDE queues the audio on the same device. Android prepares a second MIDI player. Some devices need a manual handoff between the players, so small gaps are possible.
+* **Battery saver** prepares 2, 4, 8 or 12 hours of scores on external power, up to 120 pieces per selected hour. On battery the player cycles through saved music, repeating the current piece if the queue is empty. KDE prepares music while Partita is open or in the tray. Choose **Replace the current queue** for a fresh set.
+
+Check the Linux player in isolation with `/usr/bin/python3 -m tests.listening` and `/usr/bin/python3 -m tests.tray`. See the [Android guide](android/README.md) for background behavior and the optional Cast build.
+
 ### KDE system tray
 
 Closing the window hides Partita in the system tray. Music, continuous play and composition keep running. Click the tray icon or launch Partita again to return to the same piece. To stop playback and exit, right-click the icon and select **Quit**. If Plasma groups the icon under hidden items, expand the tray to find it.
