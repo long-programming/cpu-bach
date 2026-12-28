@@ -10,4 +10,8 @@ if [ -f local/standalone/composer.c ]; then
         fi
     done
 fi
-exec /usr/bin/python3 -m partita "$@"
+python=/usr/bin/python3
+if [ -x local/cast-python/bin/python ]; then
+    python="$PWD/local/cast-python/bin/python"
+fi
+exec "$python" -m partita "$@"

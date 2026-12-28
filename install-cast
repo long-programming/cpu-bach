@@ -1,0 +1,16 @@
+#!/bin/sh
+# Keep the optional Cast dependencies separate from the research environment.
+set -eu
+cd "$(dirname "$(readlink -f "$0")")"
+envdir=local/cast-python
+if command -v uv >/dev/null; then
+    if [ ! -x "$envdir/bin/python" ]; then
+        uv venv --system-site-packages --python /usr/bin/python3 "$envdir"
+    fi
+    uv pip install --python "$envdir/bin/python" 'PyChromecast==14.1.1'
+else
+    /usr/bin/python3 -m venv --system-site-packages "$envdir"
+    "$envdir/bin/python" -m pip install 'PyChromecast==14.1.1'
+fi
+"$envdir/bin/python" -c 'import pychromecast, PyQt6.QtWidgets'
+echo 'Cast is ready. Quit Partita from the tray and reopen it.'

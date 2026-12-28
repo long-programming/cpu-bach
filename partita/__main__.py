@@ -91,6 +91,7 @@ class Window(QWidget):
         self.native = (HERE.parent / 'local/standalone/libclassic.so').is_file()
         self.disc = BANK.with_name('disc-path').is_file()
         self.player = self.pcm = None
+        self.output = None
         self.fraction = 0
         self.timer = QTimer(self)
         self.timer.setInterval(100)
@@ -166,6 +167,10 @@ class Window(QWidget):
             menu.addAction(kind+'…', lambda k=kind: self.export(k))
         export.setMenu(menu)
         heading.addWidget(export)
+        self.cast_button = button('Cast', self.cast_dialog)
+        self.cast_button.setToolTip('Play on a Google Cast device')
+        self.cast_button.setIcon(QIcon(str(HERE/'cast.svg')))
+        heading.addWidget(self.cast_button)
         self.about = label('')
         self.about.setWordWrap(True)
         main.addWidget(self.about)
@@ -413,7 +418,7 @@ class Window(QWidget):
         self.refresh()
 
     def busy(self, waiting):
-        for widget in (self.play, self.export_button, self.favorite, self.seekbar):
+        for widget in (self.play, self.export_button, self.cast_button, self.favorite, self.seekbar):
             widget.setEnabled(not waiting)
         self.waiting.setVisible(waiting)
         self.stage.setVisible(not waiting)
@@ -540,6 +545,33 @@ class Window(QWidget):
         self.assign(self.instrument, 2)  # Harpsichord
         self.switch('arm')
 
+    def cast_dialog(self):
+        from .cast import Output
+        from .cast_dialog import choose
+        if self.output:
+            self.disconnect_cast()
+            return
+        device = choose(self)
+        if device and not self.job:
+            if self.player:
+                self.toggle()
+            self.output = Output(device)
+            self.cast_button.setText('Stop casting')
+            self.cast_button.setIcon(QIcon(str(HERE/'cast-on.svg')))
+            self.cast_button.setToolTip(f'Casting to {self.output.name}')
+            self.toggle()
+            if not self.player:
+                self.disconnect_cast()
+
+    def disconnect_cast(self):
+        if self.player:
+            self.toggle()
+        self.output.close()
+        self.output = None
+        self.cast_button.setText('Cast')
+        self.cast_button.setIcon(QIcon(str(HERE/'cast.svg')))
+        self.cast_button.setToolTip('Play on a Google Cast device')
+
     def sound_dialog(self):
         from .sound_dialog import edit_sound
         updated=edit_sound(self,self.sound_settings)
@@ -573,7 +605,11 @@ class Window(QWidget):
             self.fraction = 0
         try:
             pcm = self.sound()
-            self.player = audio.Player()
+            if self.output:
+                from .cast import Player
+                self.player = Player(self.output, self.title.text())
+            else:
+                self.player = audio.Player()
             if self.auto.isChecked() or self.queue:
                 pcm=pcm[:-audio.RATE*audio.FRAME]
             self.boundary=len(pcm)/(audio.RATE*audio.FRAME)
@@ -600,6 +636,11 @@ class Window(QWidget):
             return
         elapsed = self.player.elapsed()
         self.fraction = min(1, elapsed/self.seconds)
+        if self.output and self.player.error:
+            error = self.player.error
+            self.disconnect_cast()
+            QMessageBox.warning(self, 'Casting stopped', f'{error}\nPress Play to continue locally.')
+            return
         self.listening.checkpoint()
         if self.listening.transition(elapsed):
             return
@@ -720,6 +761,8 @@ class Window(QWidget):
         self.queue.clear()
         self.cancel()
         self.stop()
+        if self.output:
+            self.disconnect_cast()
         self.settings.sync()
 
 

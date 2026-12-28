@@ -669,6 +669,8 @@ class Listening:
             w.queue.pop(0)
         elif self.source == "cached":
             self.cached(advance=True)
+        if w.output:
+            w.player.title = track.name
         w.player.advance()
         self.adopt(track, pcm)
         w.boundary = (
