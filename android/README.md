@@ -1,6 +1,6 @@
 # Partita for Android
 
-Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.2.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.2.1) starts in Studio and supports the 3DO disc import. The 0.2.1 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
+Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.2.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.2.1) starts in Studio and supports the 3DO disc import. The 0.3 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
 
 The public APK was tested on an Android 15 x86-64 emulator with a fresh profile and an upgrade from 0.1. The upgrade retained a saved favorite. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
 
@@ -20,6 +20,10 @@ Locally built Classic editions start in **C.P.U. Bach · Classic** with the seed
 For Studio, Classic or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in Classic or 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The phone supplies its own MIDI sounds. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
 
 Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. Classic can open previous 3DO selections. Weighted choices depend on the installed preset weights. **Export MIDI** saves a playable file through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
+
+### Composer menu in 0.3
+
+Tap the gold name to choose **Bach and Studio**, **Historical**, **Mathematical** or **Experimental**. Tap a heading to expand it and a name to compose. The [seven new systems](../README.md#choosing-a-composer) include a short explanation below playback. C.P.U. Bach is the default when available. Existing selections resume on relaunch.
 
 ## Battery saver
 

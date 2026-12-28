@@ -9,11 +9,17 @@ from partita import classic, concert, midi, music
 from research.disc import executable, unpack
 from phonearm import generate
 
-MODES = ('studio', 'arm', 'einfall', 'minuet', 'trio', 'waltz')
+# Stable IDs stored by Selection. Grouping and display order are independent.
+MODES = ('studio', 'arm', 'einfall', 'minuet', 'trio', 'waltz',
+         'markov', 'cellular', 'euclidean', 'fractal', 'stochastic', 'tintinnabuli', 'serial')
 
 
 def catalogue():
-    return json.dumps(dict(forms=concert.FORMS, instruments=concert.INSTRUMENTS,
+    keys = ('fugato', *MODES[1:])
+    groups = [(name, [keys.index(mode) for mode in modes]) for name, modes in music.GROUPS]
+    return json.dumps(dict(modes=[music.LABELS[m] for m in keys], groups=groups,
+                           descriptions=[music.SYSTEMS[m][5] if m in music.SYSTEMS else '' for m in keys],
+                           forms=concert.FORMS, instruments=concert.INSTRUMENTS,
                            presets=concert.PRESETS))
 
 
@@ -78,7 +84,7 @@ def render(root, library, request, stop):
     score = score_for(mode, seed, form, home, root, library, stop.get)
     audio = midi.encode(score, bpm, concert.programs(inst, form))
     return json.dumps(dict(request=json.loads(request), form=form, inst=inst, bpm=bpm,
-                           title=f'{name} in {score.tonic}', bars=score.decisions,
+                           title=music.title(name, score), bars=score.decisions,
                            total=score.total, ms=round(score.total*60000/(music.PPQ*bpm)),
                            notes=[[n.start,n.duration,n.pitch,n.voice] for n in score.notes],
                            midi=base64.b64encode(audio).decode('ascii')), separators=(',', ':'))

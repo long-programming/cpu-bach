@@ -14,7 +14,7 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 **[Download Partita for Android 0.2.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
 
-The public APK and a fresh checkout start in Studio. The **0.2.1 source** also supports [local Classic builds](#standalone-classic-edition), which start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
+The public APK and a fresh checkout start in Studio. The **0.3 source** also supports [local Classic builds](#standalone-classic-edition), which start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
 
 ## The 167-function offline engine
 
@@ -54,6 +54,22 @@ Run `./run` or select **Partita** in KDE after installing the desktop entry. The
 **New piece** changes the seed. Choose a concert to switch the form and instrument to weighted selection. Choose either explicitly to override that lottery. **Edit weights** sets the form distribution on the left and the instruments for the selected form on the right. Changes persist. **Restore preset** reloads factory weights when imported, otherwise Partita's independent defaults. The same seed with explicit choices is easiest to compare. Weighted mode also uses concert position and, on advancing, the previous form.
 
 Use **Save to Classics** to keep the resolved selection. **Classics** loads, removes or plays saved pieces in order. Changing the generated piece cancels a saved queue. **Continuous play** generates new selections. **Export** saves a format 0 MIDI file or a stereo WAV. Shortcuts are Space for play/pause, Ctrl+N for a new piece and Ctrl+S for Classics.
+
+## Choosing a composer
+
+Both apps show one group at a time. Choose a group in the KDE sidebar or tap the gold composer name on Android. **Bach and Studio** contains C.P.U. Bach and Studio variations. **Historical** contains Einfall, Minuet, Trio and the dice waltz. The following original systems work offline without a disc.
+
+| Group | Composer | Listen for |
+|---|---|---|
+| Mathematical | Markov chains | Weighted changes of harmony and melodic direction, with a cadence every eight bars |
+| Mathematical | Cellular automata | A ring of 16 cells evolves by a binary rule. Live cells trigger notes and their neighbors choose the pitch |
+| Mathematical | Euclidean rhythms | Four evenly spaced pulse patterns rotate against each other |
+| Mathematical | Fractal variations | Recursive subdivision produces a line at three time scales, with inversion and reversal |
+| Experimental | Stochastic clouds | Xenakis-inspired bands of pitches gather and disperse as attack density changes |
+| Experimental | Tintinnabuli | A bell voice follows a scale melody on the first or second triad note above or below it |
+| Experimental | Twelve-tone serialism | Three voices exchange a row, its inversion and the two reversed forms |
+
+The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 896 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
 
 ### KDE system tray
 
@@ -102,7 +118,7 @@ uv pip install --python .venv/bin/python -r research/requirements.txt
 ./run
 ```
 
-The import writes a local path and seven concert banks under ignored `local/`. Classic needs only the saved concert banks after import. For the legacy 3DO mode, keep the disc available. Its separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with five disc-independent choices and a disabled 3DO button.
+The import writes a local path and seven concert banks under ignored `local/`. Classic needs only the saved concert banks after import. For the legacy 3DO mode, keep the disc available. Its separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with twelve disc-independent choices and a disabled 3DO button.
 
 ## Coverage of the original menus
 

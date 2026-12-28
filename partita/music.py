@@ -20,6 +20,43 @@ MODES = {
     'waltz': ('Dice waltz', 'Attributed to Mozart', '1790s', (3, 8), 78,
               'Sum two dice per bar. The middle rows occur more often. The first strain repeats with a second ending.'),
 }
+HISTORICAL = ('einfall', 'minuet', 'trio', 'waltz')
+# Append only. Android stores composer indices in selections and charging queues.
+SYSTEMS = {
+    'markov': ('Markov chains', 'Weighted transitions', 'Mathematical', (4, 4), 106,
+               'Two Markov chains choose chords and melodic steps. Strong beats gravitate to chord tones.'),
+    'cellular': ('Cellular automata', 'Binary cells', 'Mathematical', (4, 4), 90,
+                 'Each live cell plays a pulse. Its neighbors determine the pitch and the next generation.'),
+    'euclidean': ('Euclidean rhythms', 'Interlocking pulses', 'Mathematical', (4, 4), 116,
+                  'Four voices distribute different numbers of attacks evenly over sixteen steps and rotate against one another.'),
+    'fractal': ('Fractal variations', 'Recursive subdivision', 'Mathematical', (4, 4), 96,
+                'A line built by recursive midpoint displacement sounds at three resolutions, then turns upside down and backwards.'),
+    'stochastic': ('Stochastic clouds', 'Xenakis-inspired', 'Experimental', (4, 4), 82,
+                   'Four moving pitch bands expand and contract while the density of independent attacks rises and falls.'),
+    'tintinnabuli': ('Tintinnabuli', 'Triad and scale', 'Experimental', (3, 4), 62,
+                     'A bell voice follows a stepwise melody using only the first or second tonic-triad note above or below it.'),
+    'serial': ('Twelve-tone serialism', 'Row transformations', 'Experimental', (3, 4), 86,
+               'A shuffled row of twelve pitch classes passes between three voices in prime, inverted and reversed forms.'),
+}
+MODES.update(SYSTEMS)
+
+# Shared family order and labels. The desktop uses 'fugato' for Studio.
+GROUPS = (
+    ('Bach and Studio', ('arm', 'fugato')),
+    ('Historical', HISTORICAL),
+    ('Mathematical', ('markov', 'cellular', 'euclidean', 'fractal')),
+    ('Experimental', ('stochastic', 'tintinnabuli', 'serial')),
+)
+LABELS = dict(zip(('fugato', 'arm', *HISTORICAL),
+                  ('Studio variations', 'C.P.U. Bach · 3DO', 'C. P. E. Bach · Einfall',
+                   'Kirnberger · Minuet', 'Kirnberger · Trio', 'Dice waltz · attr. Mozart')))
+LABELS.update({key: info[0] for key, info in SYSTEMS.items()})
+
+
+def title(name, score):
+    return name + (' · ' if score.mode in SYSTEMS else ' in ') + score.tonic
+
+
 @dataclass(frozen=True, order=True)
 class Note:
     start: int
@@ -165,4 +202,7 @@ def fugato(seed):
 
 
 def compose(mode, seed):
+    if mode in SYSTEMS:
+        from .systems import generate
+        return generate(mode, seed)
     return fugato(seed) if mode == 'fugato' else historical(mode, seed)

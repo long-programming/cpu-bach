@@ -29,7 +29,7 @@ def main():
         app = QApplication([])
         w = Window()
         w.show()
-        if w.native:
+        if w.native or w.disc:
             assert w.original and w.nav['arm'].isChecked()
             for i in range(320):
                 if not w.job:
@@ -37,7 +37,7 @@ def main():
                 wait(100)
             assert not w.job and w.original and len(w.score.notes)==1078
             assert (w.seed.value(), w.form, w.patch, w.bpm.value()) == (42, 2, 1, 100)
-            print('Classic startup passed')
+            print('C.P.U. Bach startup passed')
             w.switch('fugato')
         else:
             assert not w.original and w.nav['fugato'].isChecked()

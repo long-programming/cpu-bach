@@ -70,7 +70,7 @@ public final class ConcertService extends Service {
         if (Build.VERSION.SDK_INT>=33) registerReceiver(noisy,f,RECEIVER_NOT_EXPORTED);
         else registerReceiver(noisy,f);
         String saved = prefs.getString("choice",null);
-        if (Music.nativeComposer(this)) {
+        if (Music.classicAvailable(this)) {
             // Older releases automatically saved the initial Studio selection.
             // Migrate only that exact default, once. Later choices always win.
             if (!prefs.getBoolean("classicDefaultApplied",false)
@@ -236,7 +236,7 @@ public final class ConcertService extends Service {
                     midi=bytes;
                     choice=new Selection(ready.optJSONArray("request"));
                     SharedPreferences.Editor edit=prefs.edit().putString("choice",choice.array().toString());
-                    if (Music.nativeComposer(this)) edit.putBoolean("classicDefaultApplied",true);
+                    if (Music.classicAvailable(this)) edit.putBoolean("classicDefaultApplied",true);
                     edit.apply();
                     FillJob.schedule(this,choice);
                     prepare(track);

@@ -13,7 +13,7 @@ from . import audio, midi
 from .concert import (BANK, PRESETS, FORMS, INSTRUMENTS, MENU, TEMPOS, arrange, concert_choice,
                       defaults, programs)
 from .desktop import Desktop, SERVICE
-from .music import MODES, PPQ, compose, Score, Note
+from .music import GROUPS, LABELS, MODES, PPQ, compose, Score, Note, title as score_title
 from .options import Mixer
 from .views import Stage, VIEWS
 
@@ -108,22 +108,33 @@ class Window(QWidget):
         left.addSpacing(33)
         self.engines = QButtonGroup(self)
         self.nav = {}
-        bach = 'C.P.U. Bach  ·  Classic' if self.native else 'C.P.U. Bach  ·  3DO'
-        for mode, text in zip(['arm', *MODES], [bach, 'Studio variations', 'C. P. E. Bach  ·  Einfall', 'Kirnberger  ·  Minuet',
-                                      'Kirnberger  ·  Trio', 'Dice waltz  ·  attr. Mozart']):
-            if mode in ('arm','einfall'):
-                left.addWidget(label('COMPOSERS' if mode=='arm' else 'HISTORICAL GAMES','over'))
-                left.addSpacing(3)
-            b = button(text, lambda checked, k=mode: self.switch(k), 'engine')
-            b.setCheckable(True)
-            self.engines.addButton(b)
-            self.nav[mode] = b
-            if mode == 'arm' and not (self.native or self.disc):
-                b.setEnabled(False)
-                b.setToolTip('Run research.import_presets with your 3DO disc to enable this engine.')
-            left.addWidget(b)
-            if mode=='fugato':
-                left.addSpacing(22)
+        self.families = {}
+        self.family_of = {}
+        self.family_buttons = QButtonGroup(self)
+        for family, modes in GROUPS:
+            header = button(family, lambda _, key=family: self.expand(key), 'family')
+            header.setCheckable(True)
+            self.family_buttons.addButton(header)
+            left.addWidget(header)
+            choices = QWidget()
+            rows = QVBoxLayout(choices)
+            rows.setContentsMargins(0,0,0,3)
+            rows.setSpacing(2)
+            left.addWidget(choices)
+            self.families[family] = header, choices
+            for mode in modes:
+                self.family_of[mode] = family
+                text = 'C.P.U. Bach · Classic' if mode == 'arm' and self.native else LABELS[mode]
+                b = button(text, lambda _, k=mode: self.switch(k), 'engine')
+                b.setCheckable(True)
+                self.engines.addButton(b)
+                self.nav[mode] = b
+                if mode == 'arm' and not (self.native or self.disc):
+                    b.setEnabled(False)
+                    b.setToolTip('Run research.import_presets with your 3DO disc to enable this engine.')
+                elif mode in MODES:
+                    b.setToolTip(MODES[mode][5])
+                rows.addWidget(b)
         left.addStretch()
         left.addWidget(button('Classics  ·  Saved pieces', self.classics, 'classic'))
         main = QVBoxLayout()
@@ -224,7 +235,7 @@ class Window(QWidget):
         QShortcut(QKeySequence('Space'), self, activated=self.toggle)
         QShortcut(QKeySequence('Ctrl+N'), self, activated=self.new)
         QShortcut(QKeySequence('Ctrl+S'), self, activated=self.save)
-        self.switch('arm' if self.native else 'fugato')
+        self.switch('arm' if self.native or self.disc else 'fugato')
 
     @property
     def selected(self):
@@ -238,7 +249,15 @@ class Window(QWidget):
             control.setValue(value)
         control.blockSignals(False)
 
+    def expand(self, selected):
+        for name, (header, choices) in self.families.items():
+            active = name == selected
+            header.setChecked(active)
+            header.setText(('▾  ' if active else '▸  ') + name)
+            choices.setVisible(active)
+
     def switch(self, mode, home=None):
+        self.expand(self.family_of[mode])
         self.nav[mode].setChecked(True)
         self.original = mode == 'arm'
         self.mode = 'fugato' if self.original else mode
@@ -302,7 +321,7 @@ class Window(QWidget):
             author, era = 'Studio variations', 'Modern'
         self.over.setText(f'{author.upper()}    /    {era}')
         if not self.original:
-            self.title.setText(f'{name} in {self.score.tonic}')
+            self.title.setText(score_title(name, self.score))
             self.about.setText(description)
             self.stats.setText(f'{INSTRUMENTS[instrument]}   ·   {len(self.score.decisions)} bars')
         else:

@@ -17,12 +17,10 @@ import org.json.*;
 public final class MainActivity extends Activity {
     private static final int INK=0xff163e37, GOLD=0xffffd38d, MUTED=0xff57706a, LIGHT=0xfff9f8ef,
             PAPER=0xfffffef9, GREEN=0xff20634f;
-    private final String[] modes={"Studio variations","C.P.U. Bach · 3DO","C. P. E. Bach · Einfall",
-            "Kirnberger · Minuet","Kirnberger · Trio","Dice waltz · attr. Mozart"};
     private ConcertService service;
     private LinearLayout root, options;
     private TextView engine,title,subtitle,decision,play,elapsed,length,status,form,instrument,
-            tempo,seed,preset,star,queue;
+            tempo,seed,preset,star,queue,method;
     private Switch saver,continuous;
     private Roll roll;
     private SeekBar slider;
@@ -122,7 +120,6 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Music.nativeComposer(this)) modes[1] = "C.P.U. Bach · Classic";
         ScrollView scroll=new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOnApplyWindowInsetsListener((v,i) -> {
@@ -194,6 +191,9 @@ public final class MainActivity extends Activity {
         play.setTextSize(18);
         button(transport,"New piece",1,() -> { if (!service.busy) service.next(service.playing); });
         status=text(root,"",14,0xff963e29,0);
+        method=text(root,"",14,MUTED,0);
+        method.setPadding(dp(10),0,dp(10),dp(5));
+        method.setVisibility(View.GONE);
         gap(root,11);
         options=group(root,true,0,0);
         form=field(options,"FORM",() -> choose("forms","Form",service.choice.form,true,
@@ -251,13 +251,16 @@ public final class MainActivity extends Activity {
         status.setText(c.error);
         status.setVisibility(c.error==null?View.GONE:View.VISIBLE);
         Selection s=c.choice;
-        engine.setText(getString(R.string.composer,modes[s.mode]));
+        engine.setText(getString(R.string.composer,modeLabel(s.mode)));
         play.setEnabled(!c.busy);
         play.setText(c.busy?"Wait…":c.error!=null && c.length()==0?"Retry":c.playing?"Ⅱ   Pause":"▶   Play");
         slider.setEnabled(!c.busy);
         options.setVisibility(s.mode<2?View.VISIBLE:View.GONE);
         seed.setText(String.valueOf(s.seed));
         if (c.catalog!=null) {
+            String description=label("descriptions",s.mode);
+            method.setText(description);
+            method.setVisibility(description.isEmpty()?View.GONE:View.VISIBLE);
             form.setText(s.form<0?"Weighted":label("forms",s.form));
             instrument.setText(s.instrument<0?(s.mode<2?"Weighted":"Auto"):label("instruments",s.instrument));
             preset.setText(label("presets",s.preset));
@@ -329,16 +332,53 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(name).setSingleChoiceItems(items,current+offset,
                 (d,i) -> { d.dismiss(); select.accept(i-offset); }).show();
     }
+    private String modeLabel(int id) {
+        if (id==1 && Music.nativeComposer(this)) return "C.P.U. Bach · Classic";
+        return service.catalog==null ? "Composer" : label("modes",id);
+    }
     private void engines() {
         if (!ready()) return;
-        String[] names=modes.clone();
-        if (!Music.classicAvailable(this)) names[1]+="   ·   Import…";
-        new AlertDialog.Builder(this).setTitle("Composer").setSingleChoiceItems(names,service.choice.mode,
-            (d,i) -> {
-                d.dismiss();
-                if (i==1 && !Music.classicAvailable(this)) importPrompt();
-                else edit(s -> { s.mode=i; s.tempo=0; });
-            }).show();
+        JSONArray groups=service.catalog.optJSONArray("groups");
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout list=group(null,false,12,0);
+        scroll.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Composer")
+                .setView(scroll).setNegativeButton("Cancel",null).create();
+        int selected=service.choice.mode;
+        TextView[] headers=new TextView[groups.length()];
+        LinearLayout[] rows=new LinearLayout[groups.length()];
+        IntConsumer expand=which -> {
+            for (int j=0;j<rows.length;j++) {
+                boolean open=j==which;
+                headers[j].setText(getString(R.string.family,open?"▾":"▸",groups.optJSONArray(j).optString(0)));
+                rows[j].setVisibility(open?View.VISIBLE:View.GONE);
+            }
+        };
+        int active=0;
+        for (int j=0;j<groups.length();j++) {
+            final int groupIndex=j;
+            headers[j]=button(list,"",0,() -> expand.accept(groupIndex));
+            headers[j].setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            rows[j]=group(list,false,0,0);
+            JSONArray ids=groups.optJSONArray(j).optJSONArray(1);
+            for (int k=0;k<ids.length();k++) {
+                int id=ids.optInt(k);
+                boolean current=id==selected;
+                if (current) active=j;
+                String name=modeLabel(id);
+                if (id==1 && !Music.classicAvailable(this)) name+=" · Import…";
+                TextView item=button(rows[j],name+(current?"   ✓":""),0,() -> {
+                    dialog.dismiss();
+                    if (id==1 && !Music.classicAvailable(this)) importPrompt();
+                    else edit(s -> { s.mode=id; s.tempo=0; });
+                });
+                item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                item.setPadding(dp(26),0,dp(6),0);
+                if (current) item.setBackground(box(0xffe0ece5,12));
+            }
+        }
+        expand.accept(active);
+        dialog.show();
     }
     private void number(boolean speed) {
         EditText field=new EditText(this);
@@ -442,7 +482,7 @@ public final class MainActivity extends Activity {
         if (i>=0) { entries.remove(i); toast("Removed from Classics"); }
         else {
             entries.put(new JSONArray().put(s.array()).put(service.score.optString("title")+" · #"+s.seed+
-                    "\n"+modes[s.mode]+" · "+label("instruments",service.score.optInt("inst"))));
+                    "\n"+modeLabel(s.mode)+" · "+label("instruments",service.score.optInt("inst"))));
             toast("Saved to Classics");
         }
         service.prefs.edit().putString("classics",entries.toString()).apply();

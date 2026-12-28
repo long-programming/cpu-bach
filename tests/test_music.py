@@ -47,7 +47,7 @@ class Scores(unittest.TestCase):
                         self.assertEqual(score.decisions[16:24],score.decisions[24:])
 
     def test_every_fragment(self):
-        for mode in list(music.MODES)[1:]:
+        for mode in music.HISTORICAL:
             data = music.library(mode)
             ticks = music.compose(mode,42).bar
             for fragment in data['bars']:
