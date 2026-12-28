@@ -29,6 +29,18 @@ def main():
         app = QApplication([])
         w = Window()
         w.show()
+        if w.native:
+            assert w.original and w.nav['arm'].isChecked()
+            for i in range(320):
+                if not w.job:
+                    break
+                wait(100)
+            assert not w.job and w.original and len(w.score.notes)==1078
+            assert (w.seed.value(), w.form, w.patch, w.bpm.value()) == (42, 2, 1, 100)
+            print('Classic startup passed')
+            w.switch('fugato')
+        else:
+            assert not w.original and w.nav['fugato'].isChecked()
         wait(100)
         assert not w.timer.isActive()
         measure('Idle')
@@ -55,6 +67,7 @@ def main():
         w.stop()
         if '--disc' in sys.argv or '--classic' in sys.argv:
             assert w.native if '--classic' in sys.argv else w.disc
+            w.assign(w.seed,43)  # The startup fugue may already be cached.
             w.switch('arm')
             assert w.job
             w.switch('trio')

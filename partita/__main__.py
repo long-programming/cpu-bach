@@ -224,7 +224,7 @@ class Window(QWidget):
         QShortcut(QKeySequence('Space'), self, activated=self.toggle)
         QShortcut(QKeySequence('Ctrl+N'), self, activated=self.new)
         QShortcut(QKeySequence('Ctrl+S'), self, activated=self.save)
-        self.switch('fugato')
+        self.switch('arm' if self.native else 'fugato')
 
     @property
     def selected(self):
@@ -402,6 +402,9 @@ class Window(QWidget):
         return self.score.total*60/(self.bpm.value()*PPQ)
 
     def refresh(self):
+        # The first Classic score may still be composing when the window opens.
+        if self.job:
+            return
         self.stage.display(self.score, self.view.currentIndex(), self.fraction)
         bar = min(len(self.score.decisions)-1, int(self.fraction*len(self.score.decisions)))
         for widget, text in [(self.detail, f'Bar {bar+1}    /    {self.score.decisions[bar]}'),

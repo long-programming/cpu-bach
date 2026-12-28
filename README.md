@@ -40,7 +40,7 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 Partita lets you compare historical games that assemble prepared measures, modern arrangements built with the [recovered key planner](partita/planner.py), and the original 3DO program searching for notes. The [harmony models](research/harmony.py) show how the program evaluates individual pitches and melodic patterns.
 
-Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
+Run `./run` or select **Partita** in KDE after installing the desktop entry. The standalone edition opens in **C.P.U. Bach · Classic** with Fugue, harpsichord and seed 42. Builds without Classic start in Studio variations. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
 * Select **C.P.U. Bach · Classic** in the standalone edition. It uses the same C engine and score decoder as Android.
 * In builds without Classic, select **C.P.U. Bach · 3DO** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.

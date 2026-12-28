@@ -69,8 +69,18 @@ public final class ConcertService extends Service {
         IntentFilter f = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT>=33) registerReceiver(noisy,f,RECEIVER_NOT_EXPORTED);
         else registerReceiver(noisy,f);
-        try { choice = new Selection(new JSONArray(prefs.getString("choice",choice.array().toString()))); }
-        catch (JSONException ignored) {}
+        String saved = prefs.getString("choice",null);
+        if (Music.nativeComposer(this)) {
+            // Older releases automatically saved the initial Studio selection.
+            // Migrate only that exact default, once. Later choices always win.
+            if (!prefs.getBoolean("classicDefaultApplied",false)
+                    && choice.array().toString().equals(saved)) saved=null;
+            choice.mode=1;
+        }
+        if (saved!=null) {
+            try { choice = new Selection(new JSONArray(saved)); }
+            catch (JSONException ignored) {}
+        }
         if (choice.mode==1 && !Music.classicAvailable(this)) choice.mode=0;
         load(choice,false,false,true);
     }
@@ -225,7 +235,9 @@ public final class ConcertService extends Service {
                     score=ready;
                     midi=bytes;
                     choice=new Selection(ready.optJSONArray("request"));
-                    prefs.edit().putString("choice",choice.array().toString()).apply();
+                    SharedPreferences.Editor edit=prefs.edit().putString("choice",choice.array().toString());
+                    if (Music.nativeComposer(this)) edit.putBoolean("classicDefaultApplied",true);
+                    edit.apply();
                     FillJob.schedule(this,choice);
                     prepare(track);
                 });

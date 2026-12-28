@@ -1,12 +1,12 @@
 # Partita for Android
 
-Partita 0.2 is an offline player for 64-bit ARM and x86 Android devices running Android 8.0 or later. The first build was tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
+Partita 0.2.1 is an offline player for 64-bit ARM and x86 Android devices running Android 8.0 or later. The first build was tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
 ## First listen
 
-Open the signed APK on your phone to install. Start **Partita** and press **Play**. The first piece is a Studio fugue at seed 42. Tap the gold composer name to switch engines.
+Open the signed APK on your phone to install. Start **Partita** and press **Play**. The standalone edition starts in **C.P.U. Bach · Classic** with the seed-42 harpsichord fugue. Upgrading replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before. Builds without Classic start in Studio. Tap the gold composer name to switch engines.
 
 * **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical musical games.
 * **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
