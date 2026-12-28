@@ -16,3 +16,13 @@ launchme
 build/
 dist/
 local/
+
+# Local composer outputs, Android packages and signing material
+composer.c
+tables.dat
+libclassic.so
+*.apk
+*.idsig
+*.p12
+*.keystore
+*.jks

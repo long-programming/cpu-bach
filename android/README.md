@@ -1,6 +1,8 @@
 # Partita for Android
 
-Partita 0.2.1 is an offline player for 64-bit ARM and x86 Android devices running Android 8.0 or later. The first build was tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
+Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.1) starts in Studio and supports the 3DO disc import. The 0.2.1 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
+
+Fresh installation and upgrade from 0.2 were tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 

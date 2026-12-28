@@ -1,6 +1,6 @@
 # Standalone C.P.U. Bach composition engine
 
-The supplied `composer.c` is a complete C11 translation unit for the offline composer. Compile it directly. No disc, table file, Python interpreter, emulator or build generator is required to compile or run it.
+The locally generated `composer.c` is a complete C11 translation unit for the offline composer. The [build instructions](../README.md#standalone-classic-edition) explain how to create it from a recognized US disc. Compile it directly. No disc, table file, Python interpreter, emulator or build generator is required to compile or run it.
 
 ```sh
 cc -std=c11 -O2 composer.c -o compose
@@ -37,9 +37,11 @@ Both ARM passes use the existing offline service stubs and normalize the selecte
 
 ## Project reproducibility
 
-The following commands apply in the development checkout. They are unnecessary for using the supplied source. The historical C file from commit `cb77e65` is the input to the assembly step. The original disc remains a reference for rerunning the ARM tests or regenerating the earlier decompilation.
+Use the [disc setup](../README.md#enable-the-original-3do-composer) and the pinned Python environment in the development checkout. The assembly step takes the locally generated `local/clean/composer.c` from the [C11 edition](clean.md). The original disc remains a reference for rerunning the ARM tests or regenerating the earlier decompilation.
 
 ```sh
+python3 -m research.decompile
+python3 -m research.clean_c
 python3 -m research.standalone
 .venv/bin/python -m research.verify_standalone --jobs 4
 .venv/bin/python -m research.verify_standalone --substitute --jobs 4

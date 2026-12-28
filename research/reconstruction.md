@@ -39,7 +39,7 @@ For individual calls the original low-level worker supplies an entry state. The 
 
 ## Reproduce locally
 
-From the repository root, use the configured US disc and pinned Python environment described in the project README. The generated C, runtime tables and source guide stay in the ignored local directory. Existing Partita players are unchanged.
+From the repository root, use the configured US disc and pinned Python environment described in the project README. The generated C, runtime tables and source guide stay in the ignored local directory. Classic uses the later [standalone edition](standalone.md).
 
 ```sh
 python3 -m research.decompile
@@ -59,4 +59,4 @@ The guide checks the generated C fingerprint against all three recorded evidence
 
 The selector stops at `0x0f54c`. The main composer, concerto, sonata and dance-suite checks stop at `0x0fc14`, the first completed movement. The paired Prelude and Fugue choice makes two isolated calls with the same home key. Later wrapper branches appear in the listing but their continuous execution has yet to be checked. Six external calls are stubbed for preferences, diagnostics, player startup, instrument configuration, audio services and dance-title copying. The harmony callback is restricted to the observed target.
 
-The tests establish agreement on the recorded inputs. Branch coverage, rare instruction meanings, live timing, multi-movement state and a standalone implementation free of the original tables remain open. Keep the generated source, guide and extracted data private.
+The tests establish agreement on the recorded inputs. Branch coverage, rare instruction meanings, live timing and continuous multi-movement state remain open. The [standalone edition](standalone.md) reconstructs the tables in C. Keep the generated source, guide and extracted data private.

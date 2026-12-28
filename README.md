@@ -12,11 +12,15 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
-**[⬇ Download Partita for Android](https://github.com/long-programming/cpu-bach/releases/latest/download/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)
+**[Download Partita for Android 0.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [Setup guide](android/README.md)
 
-## [The 167-function offline engine](research/reconstruction.md)
+The public APK and a fresh checkout start in Studio. The **0.2.1 source** also supports [local Classic builds](#standalone-classic-edition), which start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
 
-The annotated C build has a searchable local guide and direct ARM comparisons for every entry. It matches the 2,176-movement reference corpus and 85 additional whole-workspace comparisons. The guide distinguishes 39 handwritten routines from 128 structured translations and explains the first-movement boundary.
+## The 167-function offline engine
+
+The [C11 reconstruction](research/clean.md) covers all 167 functions, including the 128 rewrites that replaced register operations and jumps. The [standalone edition](research/standalone.md) builds its initial tables in C and runs without the disc. The [earlier reconstruction](research/reconstruction.md) documents the original calling convention and the first-movement boundary.
+
+[Verification results](android/classic-validation.json) cover 408 movements across 24 seeds and all 16 form choices. Both Android libraries matched the Linux workspace and the archived ARM digest. At seed 42 the Android emulator and KDE produced identical MIDI for all 16 choices. These checks cover composition and MIDI encoding. Playback sound depends on the synthesizer.
 
 ## Fugue in G major · Seed 42
 
@@ -71,7 +75,16 @@ Rerun the launcher installer if the checkout moves. It writes `org.longprogrammi
 
 ### Standalone Classic edition
 
-Keep the private, verified [single-file composer](research/standalone.md) at `local/standalone/composer.c`. The launcher builds `libclassic.so` with Clang on first use or when the source changes. The C library has an independent workspace per movement. KDE runs it in a cancellable background process. The disc, executable, external table file, emulator and Python virtual environment are unnecessary for this edition.
+To generate the [single-file composer](research/standalone.md) locally, first [configure your US disc](#enable-the-original-3do-composer). From the repository root, run the following commands with Python 3.11 or later and Clang installed.
+
+```sh
+python3 -m research.decompile
+python3 -m research.clean_c
+python3 -m research.standalone
+./run
+```
+
+These steps create `local/standalone/composer.c` and intermediate files under the ignored `local/` directory. The launcher builds `libclassic.so` with Clang on first use or when the source changes. The C library has an independent workspace per movement. KDE runs it in a cancellable background process. Once built, Classic runs without the disc, original executable, external table file, emulator or Python virtual environment.
 
 The previous 3DO option and Classic share a saved composer ID. Existing imported weights and KDE weight edits still apply. For weighted comparisons across devices, match the concert by name, weights, seed, position and previous form. Explicit form and instrument choices avoid the weight settings. The two platforms share the MIDI encoder. Their synthesizers can sound different.
 
