@@ -12,11 +12,11 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
-**[Download Partita for Android 0.4.0](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
+**[Download Partita for Android 0.4.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.1/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
 
-**In the current source build** · Mathematical counterpoint, Partita Chamber and automatic instrument extraction from a user-supplied disc are available when building from this branch. The linked 0.4.0 APK predates these additions.
+**New in 0.4.1** · Choose **Counterpoint → Mathematical counterpoint** for a four-part invention. Open **Sound → Instrument bank** to try Partita Chamber. Import your own US disc to add the original C.P.U. Bach instruments. If you already imported it in 0.4.0, choose **⋮ → Imported 3DO data → Import again** once.
 
-One APK includes offline playback and Google Cast. Install over either 0.3.0 edition to keep your saved pieces. Tap the Cast icon beside **⋮** to choose a receiver. [What's new in 0.4.0](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.0)
+One APK includes offline playback and Google Cast. Install over 0.4.0 or either 0.3.0 edition to keep your saved pieces. Tap the Cast icon beside **⋮** to choose a receiver. [What's new in 0.4.1](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.1)
 
 The public APK starts in Studio on a fresh installation. To enable **C.P.U. Bach · Classic (3DO)**, import your own supported US disc. [Local standalone builds](#standalone-classic-edition) start in Classic without a disc. The generated C composer and standalone binaries stay private.
 

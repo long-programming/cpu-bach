@@ -1,10 +1,10 @@
 # Partita for Android
 
-[**Download Partita for Android 0.4.0**](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk.sha256) · [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.0)
+[**Download Partita for Android 0.4.1**](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.1/Partita-Android.apk) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.1/Partita-Android.apk.sha256) · [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.1)
 
-**In the current source build** · Mathematical counterpoint, Partita Chamber and automatic instrument extraction from a user-supplied disc are available when building from this branch. The linked 0.4.0 APK predates these additions.
+**New in 0.4.1** · Choose **Counterpoint → Mathematical counterpoint** for a four-part invention. Open **Sound → Instrument bank** to try Partita Chamber. Import your own US disc to add the original C.P.U. Bach instruments. If you already imported it in 0.4.0, choose **⋮ → Imported 3DO data → Import again** once.
 
-One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It plays offline and includes optional Google Cast. Install over either 0.3.0 edition to keep your data. A fresh public installation opens in Studio. Import your own US 3DO disc to enable **C.P.U. Bach · Classic (3DO)**. The [local standalone build](../README.md#standalone-classic-edition) stays private.
+One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It plays offline and includes optional Google Cast. Install over 0.4.0 or either 0.3.0 edition to keep your data. A fresh public installation opens in Studio. Import your own US 3DO disc to enable **C.P.U. Bach · Classic (3DO)**. The [local standalone build](../README.md#standalone-classic-edition) stays private.
 
 <p align="center">
   <img src="../examples/Partita-Android.png" width="310" alt="Partita 0.4.0 playing the mathematical fugue with the Cast button beside the menu">
