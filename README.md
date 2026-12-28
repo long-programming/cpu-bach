@@ -30,7 +30,7 @@ The [C11 reconstruction](research/clean.md) covers all 167 functions, including 
 
 The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · Classic** (or **3DO** on the disc build), select **Fugue** explicitly and set the seed to **42**.
 
-![Partita showing the four voices of the seed-42 fugue](examples/Partita.png)
+![Partita on KDE playing the four voices of the seed-42 fugue, with Cast beside Export](examples/Partita.png)
 
 ## Android
 
@@ -38,7 +38,10 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 <p align="center">
   <a href="examples/Partita-Android.png">
-    <img src="examples/Partita-Android.png" width="320" alt="Partita for Android playing the seed-42 fugue in G major, with continuous play and Battery saver enabled">
+    <img src="examples/Partita-Android.png" width="310" alt="Android 0.4.0 playing the mathematical fugue at seed 42 with Cast in the top bar">
+  </a>
+  <a href="examples/Partita-Sound.png">
+    <img src="examples/Partita-Sound.png" width="310" alt="Android sound settings including SoundFont, acoustics, tuning, speed and voice mixer">
   </a>
 </p>
 
@@ -88,7 +91,7 @@ The two four-part studies use [dynamic programming](partita/counterpoint.py) to 
 
 The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems tests.test_voice_leading tests.test_sound` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 1,280 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
 
-## Listening in 0.3
+## Listening and playback
 
 On KDE open **Listening settings** in the sidebar. On Android open **⋮**. Both players start with **System default** and follow changes between light and dark. Select **Light**, **Dark** or **OLED black** to keep one appearance.
 
@@ -100,6 +103,14 @@ On KDE open **Listening settings** in the sidebar. On Android open **⋮**. Both
 
 Check the Linux player in isolation with `/usr/bin/python3 -m tests.listening` and `/usr/bin/python3 -m tests.tray`. See the [Android guide](android/README.md) for background behavior and Cast controls.
 
+### Google Cast on KDE
+
+The desktop player supports optional [PyChromecast](https://github.com/home-assistant-libs/pychromecast) output. From the checkout run `./install-cast` once, using uv or Python 3.11+ with venv and pip. The installer uses a dedicated local environment with access to the system PyQt6 installation. Quit Partita from the tray and reopen it with the launcher or `./run`. Local playback still works without this dependency.
+
+Choose **Cast** beside **Export**, select a device, then press **Cast**. The speaker starts at the current position with the same stereo mix, instruments, tuning and room effects. Pause, resume, seek and change pieces from Partita. **Stop casting** returns to the computer paused. Press Play to continue locally.
+
+Discovery runs only when requested. Keep both devices on the same trusted IPv4 network. Partita serves one in-memory WAV through a temporary HTTP URL restricted to the chosen receiver address. Audio travels unencrypted on the LAN. Firewalls, network isolation and speaker groups can prevent playback. Starting or changing pieces can introduce a short gap.
+
 ### KDE system tray
 
 Closing the window hides Partita in the system tray. Music, continuous play and composition keep running. Click the tray icon or launch Partita again to return to the same piece. To stop playback and exit, right-click the icon and select **Quit**. If Plasma groups the icon under hidden items, expand the tray to find it.
@@ -108,7 +119,7 @@ On desktops without a system tray, closing the window exits normally. Reopening 
 
 ## KDE/Linux installation
 
-The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and the built-in bank. FLAC and MP3 export use `libsndfile.so.1` and `libmp3lame.so.0`. You can set `PARTITA_SF2` to a custom SF2 before configuring sound in the app. The application needs no network service.
+The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on little-endian Linux. Playback needs `libfluidsynth.so.3`, `libSDL2-2.0.so.0` and the built-in bank. FLAC and MP3 export use `libsndfile.so.1` and `libmp3lame.so.0`. You can set `PARTITA_SF2` to a custom SF2 before configuring sound in the app. Local playback needs no network service.
 
 ```sh
 ./run

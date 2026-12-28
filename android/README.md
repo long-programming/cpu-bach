@@ -4,7 +4,10 @@
 
 One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It plays offline and includes optional Google Cast. Install over either 0.3.0 edition to keep your data. A fresh public installation opens in Studio. Import your own US 3DO disc to enable **C.P.U. Bach · Classic (3DO)**. The [local standalone build](../README.md#standalone-classic-edition) stays private.
 
-<img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
+<p align="center">
+  <img src="../examples/Partita-Android.png" width="310" alt="Partita 0.4.0 playing the mathematical fugue with the Cast button beside the menu">
+  <img src="../examples/Partita-Sound.png" width="310" alt="SoundFont, acoustics, tuning and voice controls in Sound and tempo">
+</p>
 
 ## First listen with 0.4
 
