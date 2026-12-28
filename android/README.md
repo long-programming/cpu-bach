@@ -1,18 +1,23 @@
 # Partita for Android
 
-Partita runs offline on 64-bit ARM and x86 Android devices with Android 8.0 or later. The [public 0.2.1 release](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.2.1) starts in Studio and supports the 3DO disc import. The 0.3 source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
+Partita 0.3.0 runs on 64-bit ARM and x86 devices with Android 8.0 or later. [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.3.0)
 
-The public APK was tested on an Android 15 x86-64 emulator with a fresh profile and an upgrade from 0.1. The upgrade retained a saved favorite. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
+| Edition | Download | Verification |
+|---|---|---|
+| Standard, offline | [Partita-Android.apk](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk) | [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk.sha256) |
+| Experimental Google Cast | [Partita-Android-Cast.apk](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk) | [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk.sha256) |
+
+Both public editions start in Studio and support importing your own US 3DO disc. The source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
 ## First listen
 
-[Download the signed APK](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk) and open it on your phone. If you have 0.1, install over it to keep your selections. Start **Partita** and press **Play**. A new installation opens with the Studio fugue at seed 42. Tap the gold composer name to switch engines.
+Choose one APK above and open it on your phone. Install over your existing public version to keep saved selections. Start **Partita** and press **Play**. A new installation opens with the Studio fugue at seed 42. Tap the gold composer name to switch engines.
 
 Locally built Classic editions start in **C.P.U. Bach · Classic** with the seed-42 harpsichord fugue. Upgrading to a Classic build replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before.
 
-* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical musical games.
+* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical games and seven new composers.
 * **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
 * Builds without Classic instead offer **C.P.U. Bach · 3DO**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
 * **C. P. E. Bach, Kirnberger and the waltz attributed to Mozart** use the same historical transcriptions as the desktop version. See [sources and notices](../research/sources.md).
@@ -74,7 +79,7 @@ adb install -r build/outputs/apk/androidTest/debug/Partita-debug-androidTest.apk
 adb shell am instrument -w org.longprogramming.partita.debug.test/org.longprogramming.partita.ListeningCheck
 ```
 
-For a distributable build use `gradle assembleRelease` and sign the resulting unsigned APK with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
+For a public build, use a clean checkout without `local/standalone/composer.c`. Run `gradle assembleRelease` for offline playback or `gradle -Pcast assembleRelease` for Cast. Both commands write to the same output path, so copy the APK before switching editions. Confirm the APK excludes `libclassic.so` and sign it with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
 
 ### Classic verification
 

@@ -12,9 +12,11 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 [Markdown edition](research/algorithm.md) · [Sources and historical editions](research/sources.md)
 
-**[Download Partita for Android 0.2.1](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.2.1/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
+**[Download Partita for Android 0.3.0](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
 
-The public APK and a fresh checkout start in Studio. The **0.3 source** also supports [local Classic builds](#standalone-classic-edition), which start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
+The standard APK works offline and requests no network permission. The [optional Cast APK](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk) ([SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk.sha256)) adds experimental Google Cast support. [What's new in 0.3.0](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.3.0)
+
+Both public editions start in Studio. Try [seven new composers](#choosing-a-composer) immediately or import your own supported US disc to enable C.P.U. Bach · 3DO. [Local Classic builds](#standalone-classic-edition) start in C.P.U. Bach · Classic. The generated composer and Classic APK stay private.
 
 ## The 167-function offline engine
 
@@ -32,7 +34,7 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 ## Android
 
-[Partita for Android](android/README.md) includes Studio variations, the four historical games and a C.P.U. Bach option. The private Classic edition composes offline without a disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
+[Partita for Android](android/README.md) includes Studio variations, four historical games, seven mathematical and experimental composers, and a C.P.U. Bach option. The private Classic edition composes offline without a disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
 
 <p align="center">
   <a href="examples/Partita-Android.png">
