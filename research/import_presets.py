@@ -1,14 +1,28 @@
-"""Decode concert preferences locally. The original data stays outside Git."""
+"""Import concert settings and the instrument bank from a verified local disc."""
+
 import json
-from pathlib import Path
 import sys
-from .disc import executable, unpack
+from pathlib import Path
+
 from partita.concert import BANK
 
+from .disc import resources, save_import, unpack
 
-if __name__ == '__main__':
-    bank = unpack(executable(Path(sys.argv[1]), presets=True))
-    BANK.parent.mkdir(exist_ok=True)
-    BANK.write_text(json.dumps(bank))
-    BANK.with_name('disc-path').write_text(str(Path(sys.argv[1]).resolve()))
-    print('Imported seven local presets.')
+
+def import_disc(path, bank=BANK):
+    _, presets, font = resources(path)
+    weights = unpack(presets)
+    save_import(
+        bank.parent,
+        {
+            bank.name: json.dumps(weights).encode(),
+            "disc-path": str(path.resolve()).encode(),
+        },
+        font,
+    )
+    return weights
+
+
+if __name__ == "__main__":
+    import_disc(Path(sys.argv[1]))
+    print("Imported seven local presets and the C.P.U. Bach instrument bank.")

@@ -37,7 +37,12 @@ public final class ListeningCheck extends Instrumentation {
         }
         public void onServiceDisconnected(ComponentName name) {}
     };
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private boolean systems;
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        systems = args != null && "true".equals(args.getString("systems"));
+        start();
+    }
     @Override public void onStart() {
         Context ctx=getTargetContext();
         Bundle result=new Bundle();
@@ -46,6 +51,11 @@ public final class ListeningCheck extends Instrumentation {
         int status=Activity.RESULT_CANCELED;
         try {
             if (!ctx.getPackageName().endsWith(".debug")) throw new Exception("Use the debug build");
+            if (systems) {
+                result.putString("result", SystemCheck.capture(ctx));
+                status=Activity.RESULT_OK;
+                return;
+            }
             activity=startActivitySync(new Intent(ctx,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             bound=ctx.bindService(new Intent(ctx,ConcertService.class),link,Context.BIND_AUTO_CREATE);
             if (!bound || !connected.await(10,TimeUnit.SECONDS)) throw new Exception("Service did not bind");

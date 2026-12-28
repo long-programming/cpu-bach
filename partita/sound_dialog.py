@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .sound import ROOMS, TUNINGS, Sound, validate
+from .sound import BANKS, ROOMS, TUNINGS, Sound, bank_choices, validate
 
 
 def edit_sound(parent, current):
@@ -30,10 +30,16 @@ def edit_sound(parent, current):
     form = QFormLayout()
     layout.addLayout(form)
     fonts = QComboBox()
-    fonts.addItem("Partita · built-in", "")
-    if current.font:
-        fonts.addItem(Path(current.font).name, current.font)
-        fonts.setCurrentIndex(1)
+    fonts.setAccessibleName("Instrument bank")
+    for key, name in bank_choices():
+        fonts.addItem(name, key)
+    # Keep the last custom file available even when a bundled bank is active.
+    custom = parent.settings.value("customSoundFont", "")
+    if current.font and current.font not in BANKS:
+        custom = current.font
+    if custom and Path(custom).is_file():
+        fonts.addItem(Path(custom).name, custom)
+    fonts.setCurrentIndex(max(0, fonts.findData(current.font)))
     browse = QPushButton("Open SF2…")
 
     def choose():
@@ -47,14 +53,33 @@ def edit_sound(parent, current):
         except (ValueError, OSError) as exc:
             QMessageBox.warning(d, "Unable to load SoundFont", str(exc))
             return
-        fonts.addItem(Path(path).name, path)
-        fonts.setCurrentIndex(fonts.count() - 1)
+        index = fonts.findData(path)
+        if index < 0:
+            index = fonts.count()
+            fonts.addItem(Path(path).name, path)
+        fonts.setCurrentIndex(index)
 
     browse.clicked.connect(choose)
     bank = QHBoxLayout()
     bank.addWidget(fonts, 1)
     bank.addWidget(browse)
-    form.addRow("SoundFont", bank)
+    form.addRow("Instrument bank", bank)
+
+    def import_disc():
+        if parent.import_disc():
+            selected = fonts.currentData()
+            for key, name in bank_choices():
+                if fonts.findData(key) < 0:
+                    fonts.insertItem(1, name, key)
+            fonts.setCurrentIndex(fonts.findData(selected))
+            disc.setText("3DO instruments added")
+
+    disc = QPushButton("Import 3DO disc…")
+    disc.setToolTip(
+        "Import original instruments and concert presets from your US BIN or ZIP."
+    )
+    disc.clicked.connect(import_disc)
+    form.addRow("", disc)
 
     def pick(title, options, index):
         control = QComboBox()
@@ -135,6 +160,12 @@ def edit_sound(parent, current):
     buttons.rejected.connect(d.reject)
     layout.addWidget(buttons)
     result = d.exec()
+    if result in (2, QDialog.DialogCode.Accepted):
+        selected = fonts.currentData()
+        if selected and selected not in BANKS:
+            custom = selected
+        if custom:
+            parent.settings.setValue("customSoundFont", custom)
     if result == 2:
         parent.restore_classic()
     elif result == QDialog.DialogCode.Accepted:

@@ -2,6 +2,8 @@
 
 [**Download Partita for Android 0.4.0**](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk.sha256) · [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.0)
 
+**In the current source build** · Mathematical counterpoint, Partita Chamber and automatic instrument extraction from a user-supplied disc are available when building from this branch. The linked 0.4.0 APK predates these additions.
+
 One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It plays offline and includes optional Google Cast. Install over either 0.3.0 edition to keep your data. A fresh public installation opens in Studio. Import your own US 3DO disc to enable **C.P.U. Bach · Classic (3DO)**. The [local standalone build](../README.md#standalone-classic-edition) stays private.
 
 <p align="center">
@@ -11,14 +13,14 @@ One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It pla
 
 ## First listen with 0.4
 
-Use **Sound** to select an SF2 bank, acoustics, tuning, concert pitch, tempo and voice balance. See [sound and tempo](../README.md#sound-and-tempo-in-04) for details. **Restore C.P.U. Bach Classic** keeps the current seed and returns to the Classic harpsichord fugue. A build without the standalone C library requires a verified US disc import to use the original algorithm.
+Choose **Sound → Instrument bank** to switch between **Partita · built-in** (the default), **Partita Chamber**, **C.P.U. Bach · Original** after disc import, and your last custom SF2. Press **Apply** to save. The same panel controls acoustics, tuning, concert pitch, tempo and voice balance. See [sound and tempo](../README.md#sound-and-tempo-in-04) for details. **Restore C.P.U. Bach Classic** keeps the current seed and returns to the Classic harpsichord fugue. A build without the standalone C library requires a verified US disc import to use the original algorithm.
 
 Install over your existing public version to keep saved selections. Start **Partita** and press **Play**. A new session normally chooses a random seed. Select **⋮ → On launch** to resume instead. Tap the gold composer name to switch engines.
 
 Locally built Classic editions start in **C.P.U. Bach · Classic** with a harpsichord fugue. Upgrading to a Classic build replaces the old Studio starting selection once. Other saved selections and subsequent composer choices resume as before.
 
-* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical games and ten additional composers.
-* **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
+* **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical games and eleven additional composers.
+* **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. For original concert weights and instrument recordings, choose **⋮ → Import 3DO disc**.
 * Builds without Classic instead offer **C.P.U. Bach · Classic (3DO)**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
 * **C. P. E. Bach, Kirnberger and the waltz attributed to Mozart** use the same historical transcriptions as the desktop version. See [sources and notices](../research/sources.md).
 
@@ -53,7 +55,9 @@ Manual setting changes, imports and loading a Classic can still trigger composit
 
 ## Local data and implementation
 
-The APK contains no disc image, original program, preset dump or BIOS. The app uses the system file picker without general storage access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
+Public builds contain no original program, instrument recordings, preset dump or BIOS. The file picker provides access to the selected file only. Both editions verify the US disc and save a 1,088-byte concert bank and a local SoundFont. The 3DO interpreter build also saves the executable. The app deletes the temporary image after import. You can then move the BIN or ZIP off the phone.
+
+Imports from older releases still work. Choose **⋮ → Imported 3DO data → Import again** once to add the recordings. The instrument bank appears in **Sound** after import. Choose **Remove** in the same data menu to delete the private import and playback queue. This keeps saved pieces and custom SoundFonts.
 
 [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html) runs the shared Python engines. In Classic, the [shared binding](../partita/classic.py) calls a freestanding C library with a separate 1 MiB workspace and cancellation flag per movement. In the legacy build a [bounded interpreter](src/main/c/notes.c) executes a big-endian ARM instruction subset inside a private 1 MiB memory image. It has no guest file, OS or device services. The [phone wrapper](src/main/python/phonearm.py) limits instructions and elapsed time per movement. The desktop and phone share [score decoding](../research/score.py). As on KDE, this reproduces isolated composition calls. The original concert controller, hardware timbres and console graphics are outside this implementation.
 
@@ -67,7 +71,7 @@ The [audio staging script](sound-libs.py) verifies SHA-256 digests of all three 
 
 ## Build and check
 
-The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). The interpreter and Classic composer are freestanding. Place the verified private C source at `local/standalone/composer.c` before building to include Classic. The adapter needs Python 3.10 or later. Keep the resulting Classic APK private. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game.
+The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). The interpreter and Classic composer are freestanding. Place the verified private C source at `local/standalone/composer.c` before building to include Classic. The adapter needs Python 3.10 or later. Keep the resulting Classic APK private. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game. A private Classic build can also include your already converted `local/instruments/Partita.sf2` with `-PoriginalInstruments=true`. This is off by default. Keep any such APK private.
 
 From the repository root, with a test device selected in adb, run
 
@@ -88,6 +92,18 @@ adb shell am instrument -w org.longprogramming.partita.debug.test/org.longprogra
 ```
 
 For a public build, use a clean checkout without `local/standalone/composer.c`. Run `gradle assembleRelease`. Confirm the APK excludes `libclassic.so` and sign it with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
+
+### Composer parity
+
+To test the installed debug APK and its test APK, run these commands from the repository root with one Android test device selected. The instrumentation writes a ZIP in the debug app cache. It leaves saved scores and preferences alone.
+
+```sh
+adb shell am instrument -w -e systems true org.longprogramming.partita.debug.test/org.longprogramming.partita.ListeningCheck
+adb exec-out run-as org.longprogramming.partita.debug cat cache/systems.zip > local/systems.zip
+/usr/bin/python3 -m tests.systems_parity --captures local/systems.zip
+```
+
+Expect 128 seeds per composer, including 0, 42, 32768 and 65535. The KDE test selects each composer and compares the displayed title, tempo, instrument, bar explanations, note events and MIDI bytes. For a manual spot check, tap the gold composer name, then **Counterpoint → Mathematical counterpoint**. The player shows **Four-part invention** and the key.
 
 ### Classic verification
 

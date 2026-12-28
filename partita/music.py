@@ -43,6 +43,8 @@ SYSTEMS = {
                      'Three voices harmonize a cantus. The search avoids crossing and parallel perfect intervals and minimizes leaps.'),
     'fugue': ('Mathematical fugue', 'Subject and answer', 'Mathematical', (4, 4), 88,
               'Four entries alternate tonic and dominant. Inversion and a final return lead to a dominant–tonic cadence.'),
+    'invention': ('Four-part invention', 'Four independent lines', 'Mathematical', (4, 4), 80,
+                  'A turn passes through all four voices. The search chooses harmonies, passing notes and suspensions together.'),
 }
 MODES.update(SYSTEMS)
 
@@ -51,13 +53,14 @@ GROUPS = (
     ('Bach and Studio', ('arm', 'fugato')),
     ('Historical', HISTORICAL),
     ('Mathematical', ('markov', 'cellular', 'euclidean', 'fractal')),
-    ('Counterpoint', ('canon', 'counterpoint', 'fugue')),
+    ('Counterpoint', ('canon', 'counterpoint', 'fugue', 'invention')),
     ('Experimental', ('stochastic', 'tintinnabuli', 'serial')),
 )
 LABELS = dict(zip(('fugato', 'arm', *HISTORICAL),
                   ('Studio variations', 'C.P.U. Bach · Classic (3DO)', 'C. P. E. Bach · Einfall',
                    'Kirnberger · Minuet', 'Kirnberger · Trio', 'Dice waltz · attr. Mozart')))
 LABELS.update({key: info[0] for key, info in SYSTEMS.items()})
+LABELS["invention"] = "Mathematical counterpoint"
 
 
 def title(name, score):

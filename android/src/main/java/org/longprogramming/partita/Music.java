@@ -19,7 +19,7 @@ import org.json.*;
 final class Music {
     static int perform(Context c, JSONObject score, File output, String kind, String settings, AtomicBoolean stop) {
         return bridge(c).callAttr("performance",c.getCacheDir().getPath(),score.toString(),settings,
-                output.getPath(),kind,stop).toInt();
+                output.getPath(),kind,stop,root(c).getPath()).toInt();
     }
     static String sound(Context c) {
         return prefs(c).getString("sound","{}");

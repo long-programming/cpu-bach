@@ -14,6 +14,8 @@ For seed 42, G–B–A–G [wins by three points](https://long-programming.githu
 
 **[Download Partita for Android 0.4.0](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk)** · Android 8.0+ (64-bit) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk.sha256) · [Setup guide](android/README.md)
 
+**In the current source build** · Mathematical counterpoint, Partita Chamber and automatic instrument extraction from a user-supplied disc are available when building from this branch. The linked 0.4.0 APK predates these additions.
+
 One APK includes offline playback and Google Cast. Install over either 0.3.0 edition to keep your saved pieces. Tap the Cast icon beside **⋮** to choose a receiver. [What's new in 0.4.0](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.0)
 
 The public APK starts in Studio on a fresh installation. To enable **C.P.U. Bach · Classic (3DO)**, import your own supported US disc. [Local standalone builds](#standalone-classic-edition) start in Classic without a disc. The generated C composer and standalone binaries stay private.
@@ -34,7 +36,7 @@ The original 3DO routines generated 1,078 note attacks. Partita rendered the sco
 
 ## Android
 
-[Partita for Android](android/README.md) includes Studio variations, four historical games, ten additional composers, and a C.P.U. Bach option. The private Classic edition composes offline without a disc. Listen with the screen off, save a favorite to Classics or export MIDI, WAV, FLAC or MP3. **Battery saver** prepares scores while charging and reuses them on battery.
+[Partita for Android](android/README.md) includes Studio variations, four historical games, eleven additional composers, and a C.P.U. Bach option. The private Classic edition composes offline without a disc. Listen with the screen off, save a favorite to Classics or export MIDI, WAV, FLAC or MP3. **Battery saver** prepares scores while charging and reuses them on battery.
 
 <p align="center">
   <a href="examples/Partita-Android.png">
@@ -64,7 +66,13 @@ Use **Save to Classics** to keep the resolved selection. **Classics** loads, rem
 
 Use **Sound and tempo** on KDE or **Sound** on Android. **Restore C.P.U. Bach Classic** returns to the Concert preset, Fugue, harpsichord, the original opening pulse and the built-in bank at 100% speed. It keeps the seed, saved pieces and any concert weight edits. The **Classics** list holds favorites from every composer.
 
-* Choose a trusted SF2 bank with **Open SF2** or **Import SF2**. Android copies one bank up to 128 MiB into private storage. The built-in instruments cover missing General MIDI programs. The separate Partita Chamber bank uses individual CC0 instrument samples from [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2). Try Organ with Cathedral and 55% reverb.
+**Instrument bank** remembers your choice across launches. Switching banks leaves the notes and exported MIDI unchanged.
+
+* **Partita · built-in** is the default. Its instruments are synthesized locally.
+* **[Partita Chamber](partita/fonts/README.md)** includes 151 CC0 samples from VSCO 2 Community Edition. Try Strings or Organ with Cathedral acoustics and 55% reverb.
+* **C.P.U. Bach · Original** uses recordings from your own supported US disc. On KDE choose **Sound and tempo → Import 3DO disc**. On Android choose **⋮ → Import 3DO disc**. If you imported a disc in an older build, import it once more to extract the instruments. Then select the bank under **Instrument bank**. Importing leaves the current sound selected. The bank works with every composer. The modern synthesizer and mixer can sound different from the console.
+* **Open SF2** on KDE and **Import SF2** on Android let you add a custom bank. The last custom choice remains available alongside the named banks. Keep the file in place on KDE. Android stores a private copy up to 128 MiB. The built-in instruments cover missing General MIDI programs.
+
 * Choose Dry, Chamber, Concert hall or Cathedral. Adjust the level and stereo position of the four parts. Channels five through eight share those four mixer strips in order.
 * Choose equal temperament, Werckmeister III or quarter-comma meantone and set concert A from 380 to 480 Hz. Meantone favors pure major thirds near C. The wide closing fifth lies between G♯ and E♭.
 * For Classic, the US playback routine at `0x40658` converts the opening pulse to a timer period. With the [nominal 240 Hz clock](https://3dodev.com/documentation/development/opera/pf25/ppgfldr/mgsfldr/mprfldr/getaudiotime), the player rounds 14,400 divided by the period and the number of subdivisions per beat. The tempo stays constant through the selection, including both sections of Prelude & fugue. Run `.venv/bin/python -m research.verify_tempo` with the verified US disc and Classic library to compare 64 opening timers. This checks integer timing up to playback entry and the period conversion. Console timing and tempo changes during a performance remain unverified.
@@ -83,13 +91,18 @@ Both apps show one group at a time. Choose a group in the KDE sidebar or tap the
 | Counterpoint | Canon at the octave | A second voice echoes the leader one bar later and an octave lower |
 | Counterpoint | Four-part counterpoint | An optimized harmonization of a fixed upper melody |
 | Counterpoint | Mathematical fugue | Four staggered entries, diatonic answers, inversion, return and a closing cadence |
+| Counterpoint | Mathematical counterpoint | A four-part invention with a shared turn, inversion, passing notes and prepared suspensions |
 | Experimental | Stochastic clouds | Xenakis-inspired bands of pitches gather and disperse as attack density changes |
 | Experimental | Tintinnabuli | A bell voice follows a scale melody on the first or second triad note above or below it |
 | Experimental | Twelve-tone serialism | Three voices exchange a row, its inversion and the two reversed forms |
 
-The two four-part studies use [dynamic programming](partita/counterpoint.py) to minimize a voice-leading cost over a finite set of major-key triads. Each step excludes crossings and parallel perfect fifths and octaves. Costs favor stepwise motion and discourage outer voices moving in the same direction. The comparison in the readout uses the same initial voicing and chooses the cheapest legal continuation at each beat that can still reach the cadence. The optimum applies to this particular melody, search space and cost function. The fugue is a compact first-species study.
+Four-part counterpoint and Mathematical fugue use [dynamic programming](partita/counterpoint.py) to minimize a voice-leading cost over a finite set of major-key triads. Each step excludes crossings and parallel perfect fifths and octaves. Costs favor stepwise motion and discourage outer voices moving in the same direction. The comparison in the readout uses the same initial voicing and chooses the cheapest legal continuation at each beat that can still reach the cadence. The optimum applies to this particular melody, search space and cost function. The fugue is a compact first-species study.
 
-The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems tests.test_voice_leading tests.test_sound` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 1,280 comparisons between KDE and the Android bridge. For the running debug app, save decompressed copies of `no_backup/current.gz` as JSON files, at least one per system. Pass the directory to `tests.systems_parity --captures`.
+**Mathematical counterpoint** creates a 32-bar **Four-part invention**. Try seed **42** with Strings at 80 bpm. The soprano introduces a five-note turn. Each voice takes it once per section. Listen for the inverted turn in bar 9, the shorter notes in bar 17 and the return in bar 25. On a suspension one voice holds a note while the harmony changes, then resolves down a step.
+
+The [invention engine](partita/invention.py) chooses all four lines together. It searches over complete major-key triads in root position or first inversion. Each edge includes the intervening notes. The search rejects crossings and parallel fifths or octaves, requires the subject in its assigned part, and minimizes an integer cost for movement and deviations from the seed's preferred harmony and voice. The final readout gives the minimum for this particular set of choices. The composer needs no disc, solver package or network service.
+
+The bar readout describes the current process. Match the system, seed, instrument and tempo to reproduce a piece on another device. Run `python3 -m unittest tests.test_systems tests.test_voice_leading tests.test_invention tests.test_sound` for musical invariants and `/usr/bin/python3 -m tests.systems_parity` for 1,408 comparisons between KDE and the Android bridge. For comparisons with the [installed Android app](android/README.md#composer-parity), capture the same cases on a test device. The comparison covers the score and MIDI. Different synthesizer builds can produce different audio samples.
 
 ## Listening and playback
 
@@ -144,7 +157,7 @@ These steps create `local/standalone/composer.c` and intermediate files under th
 
 The previous 3DO option and Classic share a saved composer ID. Existing imported weights and KDE weight edits still apply. For weighted comparisons across devices, match the concert by name, weights, seed, position and previous form. Explicit form and instrument choices avoid the weight settings. The two platforms share the MIDI encoder. Both use the same FluidSynth rendering code. Library versions and hardware can change PCM samples.
 
-Run `/usr/bin/python3 -m tests.desktop --classic` after the first build to exercise playback and cancellation. See [Android checks](android/README.md#classic-verification) for cross-platform tests. Keep the private source and binaries local.
+Run `/usr/bin/python3 -m tests.banks` to exercise bank selection and persistence in a temporary profile. Run `/usr/bin/python3 -m tests.desktop --classic` after the first build to exercise playback and cancellation. See [Android checks](android/README.md#classic-verification) for cross-platform tests. Keep the private source and binaries local.
 
 ### Enable the original 3DO composer
 
@@ -158,7 +171,7 @@ uv pip install --python .venv/bin/python -r research/requirements.txt
 ./run
 ```
 
-The import writes a local path and seven concert banks under ignored `local/`. Classic needs only the saved concert banks after import. For the legacy 3DO mode, keep the disc available. Its separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with twelve disc-independent choices and a disabled 3DO button.
+The import writes a local path, seven concert banks and `instruments/Partita.sf2` under ignored `local/`. It verifies the executable, presets and 17 instrument packs before converting the 113 AIFF entries. The resulting SoundFont contains 104 distinct recordings. The standalone composer and the instrument bank work offline without the disc. For the legacy 3DO mode, keep the disc available. Its separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts in Studio. The original disc composer needs the worker environment above.
 
 ## Coverage of the original menus
 
@@ -275,4 +288,4 @@ For the differential checks, instrumented profiles and JSON trace command see [r
 
 ## License
 
-The original project code and documentation are available under the [MIT License](LICENSE). The historical musical-game transcriptions retain their separate [CC0 and MIT terms and attribution](research/sources.md). This project's license does not grant rights to the original C.P.U. Bach program, disc contents, third-party dependencies, or musical output generated by the original routines (including the example MIDI and recording). Those examples are provided for research and demonstration; no separate redistribution permission is asserted.
+The original project code and documentation are available under the [MIT License](LICENSE). The [Partita Chamber samples](partita/fonts/README.md) use CC0. The historical musical-game transcriptions retain their separate [CC0 and MIT terms and attribution](research/sources.md). This project's license does not grant rights to the original C.P.U. Bach program, disc contents, third-party dependencies, or musical output generated by the original routines (including the example MIDI and recording). Those examples are provided for research and demonstration; no separate redistribution permission is asserted.

@@ -1,13 +1,13 @@
 """Shared FluidSynth renderer. All times come from Partita's integer-tick score."""
 
 import ctypes as c
-from dataclasses import asdict, dataclass
 import json
-from math import log2
 import os
-from pathlib import Path
 import tempfile
 import wave
+from dataclasses import asdict, dataclass
+from math import log2
+from pathlib import Path
 
 from .bank import builtin
 from .music import PPQ
@@ -19,6 +19,56 @@ TUNINGS = ("Equal temperament", "Werckmeister III", "Quarter-comma meantone")
 # Room size, high frequency damping and stereo width.
 ROOM = ((0.0, 0.0, 0.0), (0.28, 0.56, 0.54), (0.62, 0.42, 0.76), (0.89, 0.24, 0.96))
 ANDROID = hasattr(__import__("sys"), "getandroidapilevel")
+
+
+# Chaquopy extracts the partita package to app-private storage. Desktop
+# installations read original recordings only from the private local folder.
+PACKAGE = Path(__file__).resolve().parent
+FONTS = PACKAGE / "fonts"
+PRIVATE = FONTS if ANDROID else PACKAGE.parent / "local/instruments"
+ORIGINAL = "bank:3do"
+CHAMBER = "bank:chamber"
+BANKS = {
+    ORIGINAL: ("C.P.U. Bach · Original", PRIVATE / "Partita.sf2"),
+    CHAMBER: ("Partita Chamber", FONTS / "Partita-Chamber.sf2"),
+}
+
+
+def bank_choices(root=None):
+    """Stable preference keys shared by KDE and Android, independent of paths."""
+    choices = [("", "Partita · built-in")]
+    for key, (name, _) in BANKS.items():
+        if font_path(key, root):
+            choices.append((key, name))
+    return choices
+
+
+def font_path(font, root=None):
+    """Resolve a packaged key or a legacy/custom path, tolerating an absent bank."""
+    if not font:
+        return None
+    if font == ORIGINAL and root is not None:
+        imported = Path(root) / "instruments/Partita.sf2"
+        if imported.is_file():
+            return imported
+    path = BANKS[font][1] if font in BANKS else Path(font)
+    return path if path.is_file() else None
+
+
+def bank_programs(font, programs):
+    """Map Partita's GM ensembles to the original bank's multi-sampled patches.
+
+    This affects the synth only. Scores, exported MIDI and custom banks keep GM
+    numbers. The 3DO bank uses section recordings for the lower strings and
+    the woodwind ensemble.
+    """
+    if font == ORIGINAL:
+        if tuple(programs) == (40, 41, 42, 43):
+            return (49,) * 4  # strings
+        if tuple(programs) == (73, 68, 71, 70):
+            return (71,) * 4  # woodwinds
+        return tuple(49 if p in (41, 42, 43) else p for p in programs)
+    return programs
 
 
 @dataclass(frozen=True)
@@ -122,7 +172,17 @@ def validate(path):
         bind(lib, "delete_fluid_settings", None, P)(settings)
 
 
-def blocks(events, total, bpm, programs, sound, folder, stop=lambda: False, tail=True):
+def blocks(
+    events,
+    total,
+    bpm,
+    programs,
+    sound,
+    folder,
+    stop=lambda: False,
+    tail=True,
+    root=None,
+):
     lib = library("fluidsynth", "3")
     settings = bind(lib, "new_fluid_settings", P)()
     synth = None
@@ -142,7 +202,12 @@ def blocks(events, total, bpm, programs, sound, folder, stop=lambda: False, tail
             return bind(lib, "fluid_synth_" + name, I, P, *types)
 
         load = fn("sfload", S, I)
-        for file in [bank_file(folder)] + ([sound.font] if sound.font else []):
+        files = [bank_file(folder)]
+        selected = font_path(sound.font, root)
+        if selected:
+            files.append(selected)
+            programs = bank_programs(sound.font, programs)
+        for file in files:
             if load(synth, os.fsencode(file), 0) < 0:
                 raise RuntimeError(f"Cannot load SoundFont {file}")
         if sound.room and sound.wet:

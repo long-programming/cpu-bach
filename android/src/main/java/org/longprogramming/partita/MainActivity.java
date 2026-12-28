@@ -496,7 +496,7 @@ public final class MainActivity extends Activity {
         boolean resume=service.prefs.getBoolean("resumeOnLaunch",false);
         String[] items={"Listening history","Sleep timer · "+(remaining>0?remaining+" min":"Off"),
                 "On launch · "+(resume?"Resume":"Random seed"),"Appearance","Battery saver settings",
-                Music.disc(this).exists()?"Remove imported 3DO music data":(Music.nativeComposer(this)?"Import original concert presets…":"Import 3DO disc…"),
+                Music.disc(this).exists()?"Imported 3DO data…":"Import 3DO disc…",
                 "About Partita","Quit Partita"};
         new AlertDialog.Builder(this).setItems(items,(d,i) -> {
             if (service==null) return;
@@ -517,14 +517,24 @@ public final class MainActivity extends Activity {
             if (i==4) { queueMenu(); return; }
             if (i==5 && service.busy) { toast("Wait for the current piece to finish composing."); return; }
             if (i==5 && !Music.disc(this).exists()) importPrompt();
-            else if (i==5) new AlertDialog.Builder(this).setTitle("Remove 3DO data?")
-                .setMessage("Removes the imported data and playback queue. Saved seeds remain in Classics. Weighted selections may change.")
+            else if (i==5) new AlertDialog.Builder(this).setTitle("Imported 3DO data")
+                .setMessage("Import again to add original instruments from your disc. Removing the import also clears the playback queue. Saved pieces remain in Classics.")
+                .setNeutralButton("Import again…",(a,n) -> importPrompt())
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(a,n) -> {
                     if (service==null || service.busy) return;
-                    if (!Music.disc(this).delete()) { toast("Could not remove the import."); return; }
+                    File instruments=new File(Music.root(this),"instruments/Partita.sf2");
+                    if ((instruments.exists() && !instruments.delete()) || !Music.disc(this).delete()) {
+                        toast("Could not remove the import.");
+                        return;
+                    }
+                    JSONObject sound=soundValues();
+                    if ("bank:3do".equals(sound.optString("font"))) {
+                        sound.remove("font");
+                        Music.prefs(this).edit().putString("sound",sound.toString()).apply();
+                    }
                     Music.reset(this);
                     Music.file(this,"current").delete();
-                    edit(s -> { if (!Music.nativeComposer(this)) s.mode=0; });
+                    edit(s -> { service.catalog=null; if (!Music.nativeComposer(this)) s.mode=0; });
                 }).show();
             if (i==6) new AlertDialog.Builder(this).setTitle("Partita")
                 .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. " + (Music.nativeComposer(this) ? "Classic uses the reconstructed C composer without a disc." : "The 3DO engine runs the original music routines from your import.") + " FluidSynth supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
@@ -533,7 +543,9 @@ public final class MainActivity extends Activity {
     }
     private void importPrompt() {
         new AlertDialog.Builder(this).setTitle("C.P.U. Bach · 3DO")
-            .setMessage(Music.nativeComposer(this) ? "Classic works without a disc. To use the original concert weights, choose a US disc BIN or ZIP. Only the concert presets are kept." : "Select your own US disc image (MODE1/2352 BIN or ZIP). Partita keeps only the verified program and concert presets in private storage on this device. No BIOS is needed.")
+            .setMessage("Choose your US disc (MODE1/2352 BIN or ZIP). Partita saves the concert presets and instruments privately on this device. "
+                    + (Music.nativeComposer(this) ? "Classic runs without the disc. " : "The verified program is also saved for Classic. ")
+                    + "Select C.P.U. Bach · Original in Sound to use the recordings.")
             .setNegativeButton("Cancel",null).setPositiveButton("Choose file",(d,i) ->
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE),1)).show();
@@ -574,15 +586,26 @@ public final class MainActivity extends Activity {
         service.soundChanged();
     }
     private void soundMenu() {
-        if (service==null || service.busy) { toast("Wait for the current piece to finish."); return; }
+        if (!ready() || service.busy) { toast("Wait for the current piece to finish."); return; }
         JSONObject current=soundValues();
         ScrollView scroll=new ScrollView(this);
         LinearLayout page=group(null,false,20,0);
         scroll.addView(page);
         File custom=new File(Music.root(this),"custom.sf2");
-        String[] banks=custom.isFile()?new String[]{"Partita · built-in",
-                Music.prefs(this).getString("bankName","Imported SF2")}:new String[]{"Partita · built-in"};
-        Spinner font=choices(page,"SoundFont",banks,custom.isFile() && !current.optString("font").isEmpty()?1:0);
+        JSONArray banks=service.catalog.optJSONArray("banks");
+        int count=banks.length();
+        String[] labels=new String[count+(custom.isFile()?1:0)];
+        String[] keys=new String[labels.length];
+        for (int i=0;i<count;i++) {
+            keys[i]=banks.optJSONArray(i).optString(0);
+            labels[i]=banks.optJSONArray(i).optString(1);
+        }
+        if (labels.length>count) {
+            keys[count]=custom.getPath();
+            labels[count]=Music.prefs(this).getString("bankName","Imported SF2");
+        }
+        int selected=java.util.Arrays.asList(keys).indexOf(current.optString("font"));
+        Spinner font=choices(page,"Instrument bank",labels,Math.max(0,selected));
         Spinner room=choices(page,"Acoustics",new String[]{"Dry","Chamber","Concert hall","Cathedral"},current.optInt("room",1));
         SeekBar wet=range(page,"Reverb",0,100,current.optInt("wet",28),"%");
         Spinner tuning=choices(page,"Temperament",new String[]{"Equal temperament","Werckmeister III","Quarter-comma meantone"},current.optInt("tuning"));
@@ -607,7 +630,7 @@ public final class MainActivity extends Activity {
                 try {
                     JSONArray v=new JSONArray(),p=new JSONArray();
                     for (int i=0;i<4;i++) { v.put(volume[i].getProgress()); p.put(pan[i].getProgress()-100); }
-                    applySound(new JSONObject().put("font",font.getSelectedItemPosition()==1?custom.getPath():"")
+                    applySound(new JSONObject().put("font",keys[font.getSelectedItemPosition()])
                         .put("tuning",tuning.getSelectedItemPosition()).put("room",room.getSelectedItemPosition())
                         .put("hz",hz.getProgress()+380).put("wet",wet.getProgress()).put("levels",v).put("pan",p)
                         .put("original",source.getSelectedItemPosition()==0).put("speed",speed.getProgress()+50));
