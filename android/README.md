@@ -1,19 +1,14 @@
 # Partita for Android
 
-The published Partita 0.3.0 runs on 64-bit ARM and x86 devices with Android 8.0 or later. [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.3.0)
+[**Download Partita for Android 0.4.0**](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk) · [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.4.0/Partita-Android.apk.sha256) · [Release notes](https://github.com/long-programming/cpu-bach/releases/tag/android-v0.4.0)
 
-| Edition | Download | Verification |
-|---|---|---|
-| Standard, offline | [Partita-Android.apk](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk) | [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android.apk.sha256) |
-| Experimental Google Cast | [Partita-Android-Cast.apk](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk) | [SHA-256](https://github.com/long-programming/cpu-bach/releases/download/android-v0.3.0/Partita-Android-Cast.apk.sha256) |
-
-Both public editions start in Studio and support importing your own US 3DO disc. The source also supports [building Classic locally](../README.md#standalone-classic-edition). The generated Classic APK stays private.
+One APK supports 64-bit ARM and x86 devices running Android 8.0 or later. It plays offline and includes optional Google Cast. Install over either 0.3.0 edition to keep your data. A fresh public installation opens in Studio. Import your own US 3DO disc to enable **C.P.U. Bach · Classic (3DO)**. The [local standalone build](../README.md#standalone-classic-edition) stays private.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
 ## First listen with 0.4
 
-The current source builds one APK with local playback and optional Google Cast. The downloads above are the previous 0.3 release. Use **Sound** to select an SF2 bank, acoustics, tuning, concert pitch, tempo and voice balance. See [sound and tempo](../README.md#sound-and-tempo-in-04) for details. **Restore C.P.U. Bach Classic** keeps the current seed and returns to the Classic harpsichord fugue. A build without the standalone C library requires a verified US disc import to use the original algorithm.
+Use **Sound** to select an SF2 bank, acoustics, tuning, concert pitch, tempo and voice balance. See [sound and tempo](../README.md#sound-and-tempo-in-04) for details. **Restore C.P.U. Bach Classic** keeps the current seed and returns to the Classic harpsichord fugue. A build without the standalone C library requires a verified US disc import to use the original algorithm.
 
 Install over your existing public version to keep saved selections. Start **Partita** and press **Play**. A new session normally chooses a random seed. Select **⋮ → On launch** to resume instead. Tap the gold composer name to switch engines.
 
@@ -24,7 +19,7 @@ Locally built Classic editions start in **C.P.U. Bach · Classic** with a harpsi
 * Builds without Classic instead offer **C.P.U. Bach · Classic (3DO)**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
 * **C. P. E. Bach, Kirnberger and the waltz attributed to Mozart** use the same historical transcriptions as the desktop version. See [sources and notices](../research/sources.md).
 
-For Studio, Classic or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in Classic or 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The phone supplies its own MIDI sounds. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
+For Studio, Classic or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in Classic or 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The app renders audio with FluidSynth and the selected SoundFont. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
 
 Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. Classic can open previous 3DO selections. Weighted choices depend on the installed preset weights. **Export** saves MIDI, WAV, FLAC or MP3 through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
 
@@ -65,11 +60,11 @@ The [audio staging script](sound-libs.py) verifies SHA-256 digests of all three 
 
 * [FluidSynth 2.6.4](https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.4) and [libsndfile](https://github.com/libsndfile/libsndfile) are LGPL libraries. The Android archive supplies Oboe, FLAC, Ogg, Opus and Vorbis support libraries.
 * [LAME 3.100](https://lame.sourceforge.io/) is LGPL. The script links a separate shared object from the pinned prefab static archive with 16 KiB alignment.
-* The C++ runtime comes from the fbjni 0.7.0 archive. It is LLVM libc++ under Apache 2.0 with LLVM exceptions. Keep the corresponding upstream notices, license texts and required source materials with any distribution.
+* The C++ runtime comes from the fbjni 0.7.0 archive. It is LLVM libc++ under Apache 2.0 with LLVM exceptions. See [audio library notices, license texts and sources](src/main/assets/audio-licenses/README.md).
 
 ## Build and check
 
-The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). Both native libraries are freestanding. Place the verified private C source at `local/standalone/composer.c` before building to include Classic. The adapter needs Python 3.10 or later. Keep the resulting Classic APK private. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game.
+The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). The interpreter and Classic composer are freestanding. Place the verified private C source at `local/standalone/composer.c` before building to include Classic. The adapter needs Python 3.10 or later. Keep the resulting Classic APK private. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game.
 
 From the repository root, with a test device selected in adb, run
 
