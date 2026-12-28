@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def snapshot(path, seed, form, home):
     return result
 
 
-def case(pair):
+def case(pair, dest=DEST):
     seed, form = pair
     hashes = []
     state = sha256()
@@ -35,7 +36,7 @@ def case(pair):
     home = -1
     for selection in [0, 2] if form == 0 else [form]:
         expected = snapshot(LOCAL, seed, selection, home)
-        actual = snapshot(DEST, seed, selection, home)
+        actual = snapshot(dest, seed, selection, home)
         if expected != actual:
             indices = [i for i, (x, y) in enumerate(zip(expected, actual)) if x != y]
             mismatch.append(
@@ -48,7 +49,7 @@ def case(pair):
     return hashes, state.digest(), mismatch
 
 
-def sweep(jobs):
+def sweep(jobs, dest=DEST):
     ref = json.loads(Path(__file__).with_name("validation.json").read_text())
     pairs = [(s, f) for s in ref["seeds"] for f in ref["forms"]]
     grids, workspace = sha256(), sha256()
@@ -56,7 +57,7 @@ def sweep(jobs):
     n = 0
     with ThreadPoolExecutor(jobs) as pool:
         for i, ((s, f), (hashes, digest, mismatch)) in enumerate(
-            zip(pairs, pool.map(case, pairs)), 1
+            zip(pairs, pool.map(partial(case, dest=dest), pairs)), 1
         ):
             n += len(hashes)
             grids.update(f"{s} {f} {' '.join(hashes)}\n".encode())
@@ -78,7 +79,7 @@ def sweep(jobs):
         "matches_reference": grids.hexdigest() == ref["grid_digest"],
         "state_digest": workspace.hexdigest(),
         "differences": differences,
-        "source_sha256": sha256((DEST / "composer.c").read_bytes()).hexdigest(),
+        "source_sha256": sha256((dest / "composer.c").read_bytes()).hexdigest(),
     }
 
 

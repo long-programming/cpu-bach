@@ -1,0 +1,167 @@
+00ce4 0=initialValue
+00cf4 0=initialValue
+00d04 0=pairedForm
+0194c
+02534
+0419c 0=span 1=upperInstruction 2=middleInstruction 3=lowerInstruction 4=bassInstruction
+04338 0=startUnit 1=span
+04910 16=initialVote
+0c448
+0dff0 0=voice 1=startUnit 2=span 3=targetChord 4=phraseFlags 5=voiceCount
+0e114 0=voice 1=startUnit 2=span 3=targetChord 4=phraseFlags 5=sourceUnit 6=targetKey
+0e170 0=voice 1=startUnit 2=span 3=targetChord 4=phraseFlags 5=sourceUnit 6=targetKey
+0f54c 0=homeOverride 16=initialVote
+0fc74
+10794 0=routeIndex
+11044 0=key 1=instruction 2=isContinuation
+11d3c
+11da4 0=preludeVariant 16=initialVote
+12618 0=key 1=goal 2=span 3=upperInstruction 4=middleInstruction 5=bassInstruction
+127b8 0=key 1=goal 2=span 3=upperInstruction 4=innerInstruction 5=tenorInstruction 6=bassInstruction
+1296c
+129c0
+12d94 0=sectionIndex 16=initialVote
+13b2c
+13e18
+14210 0=voice 1=startUnit 2=result
+143d0 0=voice 1=startUnit
+14e6c
+150fc 0=sourceVoice 1=destinationVoice 2=sourceStart 3=destinationStart 4=span 5=interval 6=targetKey
+15820 0=sourceStart 1=destinationStart 2=span 3=interval 4=targetKey 5=copyFlags
+159dc 0=homeKey 1=routeLength
+15bf4
+167fc 0=voice 1=startUnit 2=span 3=referencePitch
+169e4 0=key 1=instruction
+16e94
+17b54
+18118 0=alternateVariant
+18f28 0=unit
+18fe4 16=initialVote
+19b38 0=routeStart 1=routeSteps
+1a08c 0=pitchClass 1=referencePitch
+1a1a8
+1ab8c 0=unit
+1addc
+1adf0 16=initialVote
+1aef4
+1b704 0=voice 1=unit 2=displacement
+1b8e8
+1bbc0 16=initialVote
+1bd84 16=initialVote
+1cdcc
+1d888 16=initialVote
+1df38 0=voice 1=unit 2=pitch
+1dfd8
+1e550
+1e61c 0=startUnit 1=span 2=targetChord 3=voiceCount 4=flags 5=registerPlan
+1f72c 0=firstVoice 1=voiceCount
+1fb34 0=voice 1=unit 2=score
+20860 0=referencePitch 1=unit
+209f8 0=startUnit 1=key 2=flags
+20ad0 0=startUnit
+20f24 0=startUnit 1=span 2=flags
+211a0 0=chord
+213b0 0=startUnit 1=span 2=flags
+214d4 0=depth 1=score 2=terminalMode
+21fe8 0=pitch 1=part
+2208c 0=chord 1=key
+22124 0=firstChord 1=secondChord
+22360 0=initialValue
+22408 0=pitch 1=chord
+2247c 0=startUnit 1=span
+225b0 0=startUnit 1=span 2=targetChord 16=initialVote
+233e4 0=pathGrade
+234fc 0=startUnit 1=unit 2=pathGrade 3=enabled
+23d28 0=voice 1=unit
+23d9c 0=voice 1=unit
+23ea8 0=voice 1=unit
+23f84 0=sourceVoice 1=sourceStart 2=length 3=destinationVoice
+24284
+242f8 0=voice 1=source 2=direction 3=offset
+243a4 0=span 1=startUnit
+24660 0=pitch 1=key
+246c8 0=answerVoice 1=destinationStart 2=span 3=sourceVoice 4=sourceStart 5=length
+24730 0=answerVoice 1=destinationStart 2=sourceVoice 3=sourceStart 4=length 6=targetChord
+247dc 0=sourceVoice 1=destinationStart 2=targetChord 3=answerVoice 4=sourceStart 5=length
+249a0 0=sourceVoice 1=answerVoice 2=instructionFlags 3=startUnit 4=length 5=targetChord
+24d24 0=startUnit 1=targetChord 2=span
+24ee0 0=startUnit 1=targetChord 2=span 3=sourceVoice
+251dc 0=startUnit 1=targetChord 2=span 3=sourceVoice 4=sourceStart 5=length 6=sourceSpan
+254e4 0=startUnit 1=targetChord 2=span
+25908 0=startUnit 1=targetChord 2=span
+25ba4 0=sourceVoice 1=destinationStart 2=span 3=answerVoice 4=sourceStart 5=length 6=targetChord
+25d9c 0=startUnit 1=targetChord 2=span 3=sourceVoice 4=sourceStart 5=length
+25f74 0=startUnit 1=targetChord 2=span 3=sourceVoice 4=sourceStart 5=length 6=answerVoice
+26a54 0=initialValue
+26aa8
+26c7c 0=initialValue 16=initialVote
+26cc8 0=initialValue
+26d6c 16=initialVote
+27078
+270b4 0=initialValue
+27688 0=targetPitch 1=startingPitch 2=voice 3=startUnit 4=flags
+27de0 0=voice 1=unit 2=allowThird
+27ea0 0=rhythmMask
+27f24 0=voice 1=startUnit
+28f0c 0=tick
+293e0 0=voice 1=windowStart 2=tick 3=phase 4=pitchBuffer 5=motionBuffer 6=history
+2b938 0=tick 1=voice
+2bcdc 0=voice 1=startTick 2=tick
+2bd78 0=voice 1=startTick 2=tick 3=pitch
+2c04c 0=chordRole 1=chord 2=tick 3=startTick
+2c204 0=pitch 1=tick
+2c440
+2c4a4 0=voice 1=tick 2=firstGrade 3=secondGrade
+2c5bc 0=insertionIndex
+2c628 0=voice
+31828 0=initialValue 6=selection 7=previousForm
+32e84 0=formType 1=pieceSelector
+36124
+3618c 0=voice 1=startUnit 2=lengthUnits
+361e4 0=voice 1=startUnit 2=lengthUnits
+3622c 0=voice 1=startUnit 2=lengthUnits
+3663c 0=voice 1=startUnit 2=lengthUnits 3=candidateSlot 4=blockSize
+3691c 0=pitch 1=tick
+36b68 0=chord 1=key
+36c44 0=pitch 1=stepCount
+36d3c 0=pitch
+36e34 0=pitch 1=chord
+36f94 0=chord 1=referenceKey
+36fd8 0=chord 1=referenceKey
+3701c 0=chord 1=contextCode
+37128 0=voice 1=startUnit 2=endUnit 3=adjustBoundary 4=flags
+375a8 1=startUnit 2=lengthUnits 16=initialVote
+37ccc 0=startUnit 1=backupSlot
+37d0c 0=startUnit 1=backupSlot
+37ea0 0=sourceUnit 1=destinationUnit 2=lastOffset 3=firstOffset
+381a4 0=preserveContinuation 1=endUnit
+3ffc8
+40184 0=treeDepth
+4036c 0=nodeIndex 1=level 2=lastNode
+40a1c
+42a90
+43cc8
+43d3c 0=samplingBias
+43ed8 0=startUnit 1=targetChord 3=initialVote
+44258 0=startUnit 1=targetChord
+44768 0=startUnit 1=targetChord
+44b18 0=startUnit
+455bc 0=chord 1=referenceKey
+45644 16=initialVote
+458dc 0=movementSelector
+492ec 16=initialVote
+494a4 0=danceSelector 16=initialVote
+494c4 0=danceSelector
+494dc
+494f8 16=initialVote
+4a11c 0=key 1=chord
+4a22c 0=key 1=sectionMode
+4ad6c 0=bound
+4add8 0=seed
+4adf0
+4ae94 0=value 1=lowerBound 2=upperBound
+4aec8 0=value
+4aef4 0=value
+4c9b8
+4dc54 0=voice 1=startUnit 2=lengthUnits
+4df40 0=voice 1=startUnit 2=targetChord 3=lengthUnits 16=initialVote

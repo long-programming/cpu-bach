@@ -1,5 +1,7 @@
 # C.P.U. Bach offline composition engine
 
+> For the current register-free C edition and direct checks, see [the C11 guide](clean.md). This document describes the earlier build.
+
 The US worker contains 167 translated entries. Each now has a descriptive name, a control-flow summary, a confidence assessment and a direct comparison with the original ARM executable. All 16 menu selections work in the reconstructed native C build.
 
 The implementation combines **39 handwritten routines** with **128 structured translations**. The latter keep the original register convention, checked big-endian memory accesses and jumps where control flow crosses a block boundary. The generator recovers loops, folds temporary expressions, factors out shared stack operations and associates each routine with its original address. The generated file has 843 jumps, down from 4,335. The C worker runs without an emulator. It still needs 40,644 bytes of initialized tables from the owner's US disc.

@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from functools import lru_cache
+from functools import lru_cache, partial
 from hashlib import sha256
 from pathlib import Path
 
@@ -21,7 +21,7 @@ def executable():
     return original.executable(Path(original.DISC.read_text().strip()))
 
 
-def check(case):
+def check(case, dest=DEST):
     seed, form = case
     digest = sha256()
     home = -1
@@ -37,7 +37,7 @@ def check(case):
         # working form changed. Capture it at the same menu boundary on ARM.
         arm.mem_write(0x52474, kind)
         reference = bytes(arm.mem_read(START, END - START))
-        actual = snapshot(DEST, seed, selection, home)[START - 0x52000 :]
+        actual = snapshot(dest, seed, selection, home)[START - 0x52000 :]
         if actual != reference:
             bad = [i for i, (a, b) in enumerate(zip(reference, actual)) if a != b]
             differences.append([seed, selection, home, len(bad), hex(START + bad[0])])
@@ -46,12 +46,14 @@ def check(case):
     return digest.digest(), differences
 
 
-def sweep(jobs, seeds):
+def sweep(jobs, seeds, dest=DEST):
     pairs = [(s, f) for s in seeds for f in range(16)]
     digest = sha256()
     failed = []
     with ProcessPoolExecutor(jobs) as pool:
-        for i, (state, errors) in enumerate(pool.map(check, pairs), 1):
+        for i, (state, errors) in enumerate(
+            pool.map(partial(check, dest=dest), pairs), 1
+        ):
             digest.update(state)
             failed.extend(errors)
             if i % 16 == 0:
@@ -69,7 +71,7 @@ def sweep(jobs, seeds):
         "movements": len(pairs) + len(seeds),
         "bytes_per_movement": END - START,
         "state_digest": digest.hexdigest(),
-        "source_sha256": sha256((DEST / "composer.c").read_bytes()).hexdigest(),
+        "source_sha256": sha256((dest / "composer.c").read_bytes()).hexdigest(),
         "differences": failed,
     }
 
