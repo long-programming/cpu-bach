@@ -770,6 +770,6 @@ if __name__ == '__main__':
     app = QApplication(sys.argv)
     app.setApplicationName('Partita')
     app.setDesktopFileName(SERVICE)
-    desktop = Desktop(Window())
+    desktop = Desktop(Window)
     if desktop.start():
         sys.exit(app.exec())

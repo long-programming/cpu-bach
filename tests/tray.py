@@ -1,7 +1,7 @@
 """Exercise tray behavior without registering an icon in the user's desktop."""
 import os
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
@@ -14,15 +14,20 @@ def main():
     with TemporaryDirectory() as folder, patch.object(Desktop, '_forward_launch', return_value=False):
         os.environ.update(XDG_CONFIG_HOME=folder, SDL_AUDIODRIVER='dummy', QT_QPA_PLATFORM='offscreen')
         app = QApplication([])
+        with patch.object(Desktop, '_forward_launch', return_value=True):
+            factory = Mock()
+            duplicate = Desktop(factory)
+            assert not duplicate.start() and duplicate.window is None
+            factory.assert_not_called()
         with patch.object(QSystemTrayIcon, 'isSystemTrayAvailable', return_value=False):
-            normal = Desktop(Window())
+            normal = Desktop(Window)
             assert normal.start() and normal.tray is None
             assert normal.window.close() and app.quitOnLastWindowClosed()
 
         with patch.object(QSystemTrayIcon, 'isSystemTrayAvailable', return_value=True):
-            w = Window()
-            desktop = Desktop(w)
+            desktop = Desktop(Window)
             assert desktop.start() and desktop.tray.isVisible()
+            w = desktop.window
             assert not app.quitOnLastWindowClosed()
             while w.job:
                 wait(50)

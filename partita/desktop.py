@@ -7,9 +7,10 @@ OBJECT = '/Partita'
 
 
 class Desktop(QObject):
-    def __init__(self, window):
-        super().__init__(window)
-        self.window = window
+    def __init__(self, create_window):
+        super().__init__()
+        self.create_window = create_window
+        self.window = None
         self.tray = None
         self.quitting = False
 
@@ -17,6 +18,10 @@ class Desktop(QObject):
         """Return False when the launcher has reopened the existing window."""
         if self._forward_launch():
             return False
+        # Window construction opens the library, chooses a seed and starts
+        # the composer. Only the process that owns the window should do this.
+        self.window = self.create_window()
+        self.setParent(self.window)
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(self.window.windowIcon(), self)
             self.tray.setToolTip('Partita')
@@ -50,6 +55,8 @@ class Desktop(QObject):
 
     @pyqtSlot(name='Show')
     def restore(self):
+        if self.window is None:
+            return  # The first launch is still constructing the visible window.
         self.window.setWindowState(self.window.windowState() & ~Qt.WindowState.WindowMinimized)
         self.window.show()
         target = QApplication.activeModalWidget() or self.window
