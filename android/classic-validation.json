@@ -1,0 +1,60 @@
+{
+  "version": "0.2",
+  "date": "2026-12-28",
+  "composer_sha256": "7afbeb9e623245b0fed2d5f98e649177480cd92c1b300315934bc7fd59ca5529",
+  "linux_library_sha256": "bdc299f33c359dddd26903afaad4635b5932b5fccad3e0ffb9358ad7c97ce304",
+  "signed_apk_sha256": "3dadf50452f016336dac5f4acf296b1896a3e33bbd0fcad0ce6fe60bb4f93c7e",
+  "android_library_sha256": {
+    "arm64-v8a": "4e274166d2e05f86fe068ab09208da7154274f7628f7be40514afb5a200eb18b",
+    "x86_64": "cee17b192897e96a9198462fcffebb63f129098d737b4264b6b7fcc2eabf10f3"
+  },
+  "workspace": {
+    "test": "android/verify_classic.py",
+    "reference": "research/standalone-substitution.json",
+    "range": "[0x522f8, 0x73000)",
+    "seeds": 24,
+    "forms": 16,
+    "movements_per_abi": 408,
+    "mismatches": 0,
+    "digest": "ebc030c7f7b0ac569551154e474bbb8d87d71b80e86583fadc4b4712ef5e8bc9",
+    "execution": "Linux x86-64, APK x86-64 on host, APK arm64-v8a under Unicorn"
+  },
+  "arm_spot_check": {
+    "reference": "research.original.produce, US executable under Unicorn",
+    "inputs": "Seed 42, all 16 forms, plus (63,2,34) and (0,10,7) as seed, form, home",
+    "matched_scores_and_traces": 18
+  },
+  "phone": {
+    "test": "tests/classic_parity.py --captures",
+    "system": "Android 15 x86-64 emulator, debug app, no import, Qt offscreen",
+    "seed": 42,
+    "instrument": "Harpsichord",
+    "tempo": "form default",
+    "forms": 16,
+    "mismatches": 0,
+    "midi_sha256_by_form": [
+      "1c8b60d280acc56a67862d86a6cdd9f2ca0daafa0c1fdc07696dcd286babbf07",
+      "3522caf26691e5b6313fdf84d3ffb3123a19aa3df3179ee8ea621ba426dfc6b1",
+      "de1f5a3b97e35fec5f336a593c4b68777aaf8838df1f60155fc92dc5c2237f8d",
+      "795a88b7d684558748e0ef13d9f79c3375e169ae5b706163ae6f99e9a90fb7f1",
+      "45d68dc128b981417bf0484e2a9b1b0bf25e004786cb021f126dd9aacbe2bf36",
+      "581c40b868e0b4abccb14ef157c51e3033074e295776244c1f4680678344c864",
+      "682984632c23313f4bf68e75679baf1859e94741f281737b17164bab7b1331f8",
+      "b4fb139b41a2d2aa1f47d81f9f196cfc7bfb1d97467174bfb78ff1812879997d",
+      "b4ca7ec14a5aed14f2fd13ce4add4f5912ed7dd9e30d03d54951e52f0813fd19",
+      "39ef2aa6498d2cf15d3a9f307663d83bbb6667463e6625c5a0243d889ef1f9bd",
+      "dc01648e7ccf92d28ea2287b710367c500d77565fde33ebe9c79f8c74517a84c",
+      "294d64db3c69d1284f9e4a577329dd4c15dd7296ea47eb3e85a1636e0a7f8527",
+      "0e6310dfde55b87c340187f6247fdfd162d4c49395553ba81c1f675f9db4a6ef",
+      "8938243345bfbc69a65786a543c5227956bca6ae036c8d2953092f13e9f0fced",
+      "9958a2591f9e79693ae93a5dce983c0fa770233f2f3b3bfc11a2f4a5dae07d06",
+      "9bb0dc44016bc1e8b3c28c9a45eb3e8195d82f96a894d46d457db252ae03fe33"
+    ]
+  },
+  "bridge": {
+    "test": "tests/classic_parity.py",
+    "matched": 19,
+    "includes_weighted": true
+  },
+  "limits": "Finite corpus. Physical phones, battery use, and audio waveform equality were not tested."
+}

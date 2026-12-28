@@ -1,6 +1,6 @@
 # C.P.U. Bach research and Partita
 
-This project investigates how the 1994 C.P.U. Bach for the 3DO composes music. It also includes **Partita**, an offline generative music studio for KDE/Linux and Android. Partita offers independently written arrangements, historical musical games and an option to run the original composition routines from a user-supplied disc.
+This project investigates how the 1994 C.P.U. Bach for the 3DO composes music. It also includes **Partita**, an offline generative music studio for KDE/Linux and Android. Partita offers independently written arrangements, historical musical games and the C.P.U. Bach composer. Private Classic builds use the standalone C reconstruction. Other builds can run the original routines from a user-supplied disc.
 
 ## [Reverse-engineering report — How C.P.U. Bach composes](https://long-programming.github.io/cpu-bach/)
 
@@ -22,13 +22,13 @@ The annotated C build has a searchable local guide and direct ARM comparisons fo
 
 [Listen in your browser](https://long-programming.github.io/cpu-bach/#listen) · [Download the MIDI score](https://long-programming.github.io/cpu-bach/examples/Fugue-42.mid)
 
-The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · 3DO**, select **Fugue** explicitly and set the seed to **42**.
+The original 3DO routines generated 1,078 note attacks. Partita rendered the score at 100 bpm with the TimGM6mb harpsichord. The MP3 has 14 dB of added gain for listening. To reproduce the score, choose **C.P.U. Bach · Classic** (or **3DO** on the disc build), select **Fugue** explicitly and set the seed to **42**.
 
 ![Partita showing the four voices of the seed-42 fugue](examples/Partita.png)
 
 ## Android
 
-[Partita for Android](android/README.md) includes Studio variations, the four historical games and an optional C.P.U. Bach engine for owners of the US disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
+[Partita for Android](android/README.md) includes Studio variations, the four historical games and a C.P.U. Bach option. The private Classic edition composes offline without a disc. Listen with the screen off, save a piece to Classics or export its MIDI. **Battery saver** prepares scores while charging and reuses them on battery.
 
 <p align="center">
   <a href="examples/Partita-Android.png">
@@ -42,7 +42,8 @@ Partita lets you compare historical games that assemble prepared measures, moder
 
 Run `./run` or select **Partita** in KDE after installing the desktop entry. The quick-start selection is Studio variations, Fugue, harpsichord, seed 42. Press **Space**. Click the score to jump to a passage. The readout under the score identifies each bar's key, decision or fragment number.
 
-* Select **C.P.U. Bach · 3DO** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.
+* Select **C.P.U. Bach · Classic** in the standalone edition. It uses the same C engine and score decoder as Android.
+* In builds without Classic, select **C.P.U. Bach · 3DO** to run the local executable's composition routines. The first run takes several seconds. Changing composer cancels a pending job.
 * Choose **Studio variations** for fast, disc-independent music. The key planner and weighted selection have been independently matched against the original. The subjects, accompaniments, patterns and arrangements here are new.
 * Try **C. P. E. Bach**, **Kirnberger Minuet**, **Kirnberger Trio** and the **dice waltz attributed to Mozart**. See [the selection rules and editions](research/sources.md). Each is playable without the 3DO disc.
 
@@ -68,6 +69,14 @@ The app uses the system `/usr/bin/python3` with PyQt6 and Qt SVG support on litt
 
 Rerun the launcher installer if the checkout moves. It writes `org.longprogramming.Partita.desktop` in the user's XDG applications folder. Qt stores the saved pieces and edited weights in the user's settings for `long-programming/Partita`.
 
+### Standalone Classic edition
+
+Keep the private, verified [single-file composer](research/standalone.md) at `local/standalone/composer.c`. The launcher builds `libclassic.so` with Clang on first use or when the source changes. The C library has an independent workspace per movement. KDE runs it in a cancellable background process. The disc, executable, external table file, emulator and Python virtual environment are unnecessary for this edition.
+
+The previous 3DO option and Classic share a saved composer ID. Existing imported weights and KDE weight edits still apply. For weighted comparisons across devices, match the concert by name, weights, seed, position and previous form. Explicit form and instrument choices avoid the weight settings. The two platforms share the MIDI encoder. Their synthesizers can sound different.
+
+Run `/usr/bin/python3 -m tests.desktop --classic` after the first build to exercise playback and cancellation. See [Android checks](android/README.md#classic-verification) for cross-platform tests. Keep the private source and binaries local.
+
 ### Enable the original 3DO composer
 
 Supply your own recognized US pressing as a single BIN in MODE1/2352 format, or a ZIP containing one such BIN. The hashes and layout are in the [disc identification section](https://long-programming.github.io/cpu-bach/#s2). In the project directory, set `DISC` to the actual file path.
@@ -80,7 +89,7 @@ uv pip install --python .venv/bin/python -r research/requirements.txt
 ./run
 ```
 
-The import writes a local path and seven concert banks under ignored `local/`. Keep the disc available. The separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with five disc-independent choices and a disabled 3DO button.
+The import writes a local path and seven concert banks under ignored `local/`. Classic needs only the saved concert banks after import. For the legacy 3DO mode, keep the disc available. Its separate worker reads it on demand, verifies the executable's SHA-256 and runs only the composition path in an emulated ARM environment. It times out after 25 seconds per movement and reports failures in the GUI. No console BIOS is needed. The project excludes the original program, settings, images and samples. A clean checkout starts with five disc-independent choices and a disabled 3DO button.
 
 ## Coverage of the original menus
 
@@ -191,7 +200,7 @@ python3 -m research.decompile
 python3 -m research.native 42 2 --midi fugue.mid
 ```
 
-Open `local/composition/index.html` to browse the recovered C. The compiled worker reads `tables.dat` and runs without a disc or ARM emulator. Keep the generated files private. These are research tools. The KDE and Android engines are unchanged.
+Open `local/composition/index.html` to browse the recovered C. The compiled worker reads `tables.dat` and runs without a disc or ARM emulator. Keep the generated files private. The Classic apps use the later standalone edition with reconstructed defaults.
 
 For the differential checks, instrumented profiles and JSON trace command see [reproduction and limits](https://long-programming.github.io/cpu-bach/#s9).
 

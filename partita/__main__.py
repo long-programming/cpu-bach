@@ -82,6 +82,7 @@ class Window(QWidget):
         self.replay = False
         self.original = False
         self.cache = {}
+        self.native = (HERE.parent / 'local/standalone/libclassic.so').is_file()
         self.disc = BANK.with_name('disc-path').is_file()
         self.player = self.pcm = None
         self.fraction = 0
@@ -107,7 +108,8 @@ class Window(QWidget):
         left.addSpacing(33)
         self.engines = QButtonGroup(self)
         self.nav = {}
-        for mode, text in zip(['arm', *MODES], ['C.P.U. Bach  ·  3DO', 'Studio variations', 'C. P. E. Bach  ·  Einfall', 'Kirnberger  ·  Minuet',
+        bach = 'C.P.U. Bach  ·  Classic' if self.native else 'C.P.U. Bach  ·  3DO'
+        for mode, text in zip(['arm', *MODES], [bach, 'Studio variations', 'C. P. E. Bach  ·  Einfall', 'Kirnberger  ·  Minuet',
                                       'Kirnberger  ·  Trio', 'Dice waltz  ·  attr. Mozart']):
             if mode in ('arm','einfall'):
                 left.addWidget(label('COMPOSERS' if mode=='arm' else 'HISTORICAL GAMES','over'))
@@ -116,7 +118,7 @@ class Window(QWidget):
             b.setCheckable(True)
             self.engines.addButton(b)
             self.nav[mode] = b
-            if mode == 'arm' and not self.disc:
+            if mode == 'arm' and not (self.native or self.disc):
                 b.setEnabled(False)
                 b.setToolTip('Run research.import_presets with your 3DO disc to enable this engine.')
             left.addWidget(b)
@@ -275,7 +277,8 @@ class Window(QWidget):
                 seed, self.bank[self.selected], previous, fixed if fixed >= 0 else None, self.index)
             if self.original and fixed < 0:
                 self.home = tonic
-            self.score = arrange(seed, self.form)
+            if not self.original:
+                self.score = arrange(seed, self.form)
             name, bpm = FORMS[self.form], TEMPOS[self.form]
             if self.form != 2:
                 description = 'New arrangement using the recovered key planner. Select a concert to draw forms and instruments by weight.'
@@ -293,28 +296,33 @@ class Window(QWidget):
             self.assign(self.bpm, bpm)
         if self.original:
             author, era = 'C.P.U. Bach', '3DO  ·  1994'
-            description = 'The original ARM routines compose the notes. Partita supplies instruments, timing and dynamics.'
+            if self.native:
+                era = 'Classic  ·  1994'
         elif classic:
             author, era = 'Studio variations', 'Modern'
         self.over.setText(f'{author.upper()}    /    {era}')
-        self.title.setText(f'{name} in {self.score.tonic}')
-        self.about.setText(description)
-        self.stats.setText(f'{INSTRUMENTS[instrument]}   ·   {len(self.score.decisions)} bars')
-        if self.original:
+        if not self.original:
+            self.title.setText(f'{name} in {self.score.tonic}')
+            self.about.setText(description)
+            self.stats.setText(f'{INSTRUMENTS[instrument]}   ·   {len(self.score.decisions)} bars')
+        else:
             key = (seed, self.form, self.home)
             if key in self.cache:
                 self.finish_original(self.cache[key])
                 return
-            self.about.setText('Composing with the local 3DO executable… Switch composers to cancel.')
+            self.title.setText(name)
+            self.about.setText('Composing… Switch composers to cancel.')
             self.busy(True)
             job = self.job = QProcess(self)
             job.setWorkingDirectory(str(HERE.parent))
             job.finished.connect(lambda code, status: self.completed(job, key, code))
             job.errorOccurred.connect(lambda error: self.failed(job, job.errorString())
                                       if error == QProcess.ProcessError.FailedToStart else None)
-            job.start(str(HERE.parent/'.venv/bin/python'),
-                      ['-m', 'research.original', str(seed), str(self.form)] +
+            python, module = ((sys.executable, 'partita.classic') if self.native else
+                              (str(HERE.parent/'.venv/bin/python'), 'research.original'))
+            job.start(python, ['-m', module, str(seed), str(self.form)] +
                       ([] if self.home is None else [str(self.home)]))
+            return
         self.refresh()
 
     def busy(self, waiting):
@@ -342,7 +350,7 @@ class Window(QWidget):
             self.busy(False)
             self.replay = False
             self.switch('fugato')
-            QMessageBox.warning(self, '3DO composition incomplete',
+            QMessageBox.warning(self, 'Composition incomplete',
                                 'Returned to Studio variations.\n'+error[-400:])
 
     def completed(self, job, key, code):
@@ -365,7 +373,8 @@ class Window(QWidget):
     def finish_original(self, score):
         self.score = score
         self.title.setText(f'{FORMS[self.form]} in {score.tonic}')
-        self.about.setText('Original ARM note generation with modern playback. The roll groups four beats per bar.')
+        source = 'Reconstructed C composer' if self.native else 'Original ARM composer'
+        self.about.setText(source + ' with modern playback. The roll groups four beats per bar.')
         self.stats.setText(f'{INSTRUMENTS[self.patch]}   ·   {len(score.notes)} notes')
         self.refresh()
         if self.replay:
@@ -506,7 +515,7 @@ class Window(QWidget):
         layout.addWidget(label('Saved pieces  ·  Double-click to load' if self.saved else 'Use Save to Classics to keep a piece here.'))
         layout.addWidget(entries)
         for mode, seed, form, patch, bpm, preset, title, *_ in self.saved:
-            prefix = '3DO   ·   ' if mode == 'arm' else ''
+            prefix = ('Classic   ·   ' if self.native else '3DO   ·   ') if mode == 'arm' else ''
             entries.addItem(f'{prefix}{title}    ·    {INSTRUMENTS[patch]}    ·    {bpm} bpm    ·    #{seed}')
         entries.setCurrentRow(0)
 
@@ -542,7 +551,7 @@ class Window(QWidget):
     def load_saved(self, pieces, play=False):
         current, *rest = pieces
         mode, seed, form, patch, bpm, preset, _, *extra = current
-        if mode == 'arm' and not self.disc:
+        if mode == 'arm' and not (self.native or self.disc):
             QMessageBox.warning(self, 'Classics', 'This piece needs the original 3DO disc.')
             self.queue.clear()
             return

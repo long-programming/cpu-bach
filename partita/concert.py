@@ -21,6 +21,10 @@ TEMPOS = (98, 100, 100, 84, 110, 94, 140, 88, 112, 122, 72, 78, 118, 132, 62, 15
 def defaults():
     if BANK.exists():
         return json.loads(BANK.read_text())
+    return standard_bank()
+
+
+def standard_bank():
     # Independently designed starting points on machines without a disc.
     bank = []
     for forms, instruments in [('02ac', '0128'), ('169f', '157'), ('125a', '016'),

@@ -36,8 +36,15 @@ final class Music {
     }
     static File root(Context c) { return c.getNoBackupFilesDir(); }
     static File disc(Context c) { return new File(root(c), "music.dat"); }
+    static boolean nativeComposer(Context c) {
+        return new File(c.getApplicationInfo().nativeLibraryDir, "libclassic.so").isFile();
+    }
+    static boolean classicAvailable(Context c) {
+        return nativeComposer(c) || disc(c).length() > 1088;
+    }
     static JSONObject render(Context c, Selection s, AtomicBoolean stop) throws Exception {
-        String lib = c.getApplicationInfo().nativeLibraryDir + "/libpartita.so";
+        String lib = c.getApplicationInfo().nativeLibraryDir
+                + (nativeComposer(c) ? "/libclassic.so" : "/libpartita.so");
         String text = bridge(c).callAttr("render", root(c).getPath(), lib,
                 s.array().toString(), stop).toString();
         return new JSONObject(text);

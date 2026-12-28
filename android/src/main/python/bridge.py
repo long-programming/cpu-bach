@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import zipfile
 
-from partita import concert, midi, music
+from partita import classic, concert, midi, music
 from research.disc import executable, unpack
 from phonearm import generate
 
@@ -17,7 +17,7 @@ def catalogue():
                            presets=concert.PRESETS))
 
 
-def import_disc(root, source):
+def import_disc(root, source, presets_only=False):
     path = Path(source)
     # Only read the two individually SHA-256 checked resources from a bounded
     # image. Never unpack arbitrary archive paths into the filesystem.
@@ -26,7 +26,7 @@ def import_disc(root, source):
             member, = [m for m in z.infolist() if m.filename.lower().endswith('.bin')]
             if member.file_size > 320 * 1024**2:
                 raise ValueError('Unexpected disc size')
-    image = executable(path)
+    image = b"" if presets_only else executable(path)
     presets = executable(path, presets=True)
     target = Path(root) / 'music.dat'
     temp = target.with_suffix('.tmp')
@@ -39,8 +39,11 @@ def score_for(mode, seed, form, home, root, library, cancel):
         return concert.arrange(seed, form)
     if mode != 'arm':
         return music.compose(mode, seed)
-    image = (Path(root) / 'music.dat').read_bytes()[:-1088]
-    data = generate(image, seed, form, home, library, cancel)['score']
+    if Path(library).name == 'libclassic.so':
+        data = classic.generate(seed, form, home, library, cancel)['score']
+    else:
+        image = (Path(root) / 'music.dat').read_bytes()[:-1088]
+        data = generate(image, seed, form, home, library, cancel)['score']
     data['notes'] = [music.Note(**n) for n in data['notes']]
     return music.Score(**data)
 
@@ -50,10 +53,13 @@ def render(root, library, request, stop):
     mode = MODES[mode_id]
     home = None
     if mode_id < 2:
-        if mode == 'arm':
-            bank = unpack((Path(root) / 'music.dat').read_bytes()[-1088:])
-        else:
-            bank = concert.defaults()
+        bank = concert.standard_bank()
+        imported = Path(root) / 'music.dat'
+        if mode == 'arm' and imported.is_file():
+            # Old imports contain an executable before the preset block.
+            with imported.open('rb') as f:
+                f.seek(-1088, os.SEEK_END)
+                bank = unpack(f.read(1088))
         weighted = form < 0
         form, patch, tonic = concert.concert_choice(
             seed, bank[preset], previous, None if weighted else form, index)

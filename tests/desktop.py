@@ -53,8 +53,8 @@ def main():
         wait(1500)
         assert w.player and not w.queue and w.mode=='waltz'
         w.stop()
-        if '--disc' in sys.argv:
-            assert w.disc
+        if '--disc' in sys.argv or '--classic' in sys.argv:
+            assert w.native if '--classic' in sys.argv else w.disc
             w.switch('arm')
             assert w.job
             w.switch('trio')
@@ -65,7 +65,7 @@ def main():
                     break
                 wait(100)
             assert w.player and len(w.score.notes)==1078
-            measure('3DO score playback')
+            measure('Classic score playback' if w.native else '3DO score playback')
             w.stop()
             w.use_preset()
             assert w.home is not None

@@ -1,6 +1,6 @@
 # Partita for Android
 
-Partita 0.1 is an offline player for 64-bit ARM and x86 Android devices running Android 8.0 or later. The first build was tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
+Partita 0.2 is an offline player for 64-bit ARM and x86 Android devices running Android 8.0 or later. The first build was tested on an Android 15 x86-64 virtual phone. Real-world battery life, Bluetooth devices and individual phone MIDI synthesizers still need hardware testing.
 
 <img src="../examples/Partita-Android.png" width="310" alt="The Android player showing a four-voice fugue in G major, with continuous play and Battery saver on">
 
@@ -9,12 +9,13 @@ Partita 0.1 is an offline player for 64-bit ARM and x86 Android devices running 
 Open the signed APK on your phone to install. Start **Partita** and press **Play**. The first piece is a Studio fugue at seed 42. Tap the gold composer name to switch engines.
 
 * **Studio variations** uses the reconstructed key planner and Partita's own arrangements. It works immediately, as do the four historical musical games.
-* **C.P.U. Bach · 3DO** uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
+* **C.P.U. Bach · Classic** uses the standalone C composer. All 16 forms work immediately. To use original concert weights, choose **⋮ → Import original concert presets**.
+* Builds without Classic instead offer **C.P.U. Bach · 3DO**, which uses the original composition routines from your own recognized US disc. Select the single-track MODE1/2352 BIN or a ZIP containing one BIN. Keep the player open until import finishes. It needs temporary space for the input file, up to 320 MiB. No BIOS is needed.
 * **C. P. E. Bach, Kirnberger and the waltz attributed to Mozart** use the same historical transcriptions as the desktop version. See [sources and notices](../research/sources.md).
 
-For Studio or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The phone supplies its own MIDI sounds. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
+For Studio, Classic or 3DO, select a concert to draw from its weighted forms and instruments, or choose a specific form and instrument. All seven concerts, 16 forms and 12 instrument choices are available. Set **Fugue**, **Harpsichord**, **100 bpm** and seed **42** in Classic or 3DO mode to reproduce the [published MIDI](../examples/Fugue-42.mid). The phone supplies its own MIDI sounds. The [report recording](https://long-programming.github.io/cpu-bach/#listen) uses a desktop SoundFont.
 
-Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. These are reproducible settings, so a saved 3DO selection still needs the import. **Export MIDI** saves a playable file through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
+Tap the piano roll or scrub the timeline to seek. Tap the star to save or remove a selection in **Classics**. Classic can open previous 3DO selections. Weighted choices depend on the installed preset weights. **Export MIDI** saves a playable file through the system picker. **Continuous play** advances after each piece. Android's media session provides background playback and transport controls. The roll stops updating when the activity leaves the screen.
 
 ## Battery saver
 
@@ -27,13 +28,13 @@ Manual setting changes, imports and loading a Classic can still trigger composit
 
 ## Local data and implementation
 
-The APK contains no disc image, original program, preset dump or BIOS. It requests no network access or general storage access. After checking SHA-256 fingerprints for the executable and preset payload, the app retains those two resources in private, non-backed-up storage and deletes the temporary input. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
+The APK contains no disc image, original program, preset dump or BIOS. It requests no network access or general storage access. Classic verifies and keeps just the 1,088-byte concert bank on new imports. It can read older imports and ignores their executable. The legacy 3DO build verifies and keeps the executable and presets. Imports use private, non-backed-up storage. The temporary input is deleted. The original BIN or ZIP can then be moved off the phone. Use **⋮ → Remove imported 3DO music data** to clear the import and queue. Clearing app storage also removes Classics.
 
-[Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html) runs the shared Python engines. A [bounded interpreter](src/main/c/notes.c) executes a big-endian ARM instruction subset inside a private 1 MiB memory image. It has no guest file, OS or device services. The [phone wrapper](src/main/python/phonearm.py) limits instructions and elapsed time per movement. The desktop and phone share [score decoding](../research/score.py). As on KDE, this reproduces isolated composition calls. The original concert controller, hardware timbres and console graphics are outside this implementation.
+[Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html) runs the shared Python engines. In Classic, the [shared binding](../partita/classic.py) calls a freestanding C library with a separate 1 MiB workspace and cancellation flag per movement. In the legacy build a [bounded interpreter](src/main/c/notes.c) executes a big-endian ARM instruction subset inside a private 1 MiB memory image. It has no guest file, OS or device services. The [phone wrapper](src/main/python/phonearm.py) limits instructions and elapsed time per movement. The desktop and phone share [score decoding](../research/score.py). As on KDE, this reproduces isolated composition calls. The original concert controller, hardware timbres and console graphics are outside this implementation.
 
 ## Build and check
 
-The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). The native interpreter is freestanding and has no NDK library dependencies. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game.
+The tested Linux build uses JDK 17, Gradle 8.13, Android SDK platform 35, build tools 35.0.0, Clang and LLD 21 on PATH. Set JAVA_HOME and ANDROID_HOME. Android Gradle Plugin 8.10.1 and Chaquopy 17.2.0 are pinned in [build.gradle](build.gradle). Both native libraries are freestanding. Place the verified private C source at `local/standalone/composer.c` before building to include Classic. The adapter needs Python 3.10 or later. Keep the resulting Classic APK private. Gradle copies a fixed list of Python modules and historical data. The build does not need the original game.
 
 From the repository root, with a test device selected in adb, run
 
@@ -41,10 +42,26 @@ From the repository root, with a test device selected in adb, run
 cd android
 gradle assembleDebug lintDebug
 adb install -r build/outputs/apk/debug/Partita-debug.apk
-adb shell am start -n org.longprogramming.partita/.MainActivity
+adb shell am start -n org.longprogramming.partita.debug/org.longprogramming.partita.MainActivity
 ```
 
 For a distributable build use `gradle assembleRelease` and sign the resulting unsigned APK with your own key using `apksigner`. Keep the key private. Updates to an existing install require the same signing key.
+
+### Classic verification
+
+On x86-64 Linux, run these commands from the repository root after building the APK. The first comparison uses the KDE worker and Android bridge, including weighted choices. The next two read the libraries directly from the APK. ARM64 requires Unicorn and `readelf`.
+
+```sh
+python3 native/build.py
+/usr/bin/python3 -m tests.classic_parity
+APK=android/build/outputs/apk/debug/Partita-debug.apk
+python3 android/verify_classic.py "$APK"
+.venv/bin/python android/verify_classic.py "$APK" --arm64
+```
+
+Each ABI must match the desktop workspace across 24 seeds and 16 choices, including the paired fugues. The aggregate digest must match the 408-movement ARM reference. To test the running debug app, choose Classic, seed 42, harpsichord and each explicit form with its default tempo. Save each completed score with `adb exec-out run-as org.longprogramming.partita.debug cat no_backup/current.gz | gzip -dc > "device-$form.json"` for form indices 0–15. Run `/usr/bin/python3 -m tests.classic_parity --captures .` to compare all notes, bar labels, titles, tempos and exact MIDI bytes with the desktop.
+
+### Legacy verification
 
 For the optional differential test on x86-64 Linux, complete the [desktop disc setup](../README.md#enable-the-original-3do-composer) and run from the repository root
 

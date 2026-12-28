@@ -1,4 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$(readlink -f "$0")")"
+if [ -f local/standalone/composer.c ]; then
+    lib=local/standalone/libclassic.so
+    for input in local/standalone/composer.c native/build.py native/adapter.h; do
+        if [ ! -f "$lib" ] || [ "$input" -nt "$lib" ]; then
+            /usr/bin/python3 native/build.py
+            break
+        fi
+    done
+fi
 exec /usr/bin/python3 -m partita "$@"

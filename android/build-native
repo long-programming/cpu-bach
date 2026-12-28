@@ -10,3 +10,15 @@ for abi in arm64-v8a x86_64; do
         -Wl,-z,defs,-z,max-page-size=16384,-z,relro,-z,now \
         src/main/c/notes.c -o "build/native/$abi/libpartita.so"
 done
+
+# Keep public checkouts usable without privately generated source.
+for abi in arm64-v8a x86_64; do
+    target="build/native/$abi/libclassic.so"
+    if [ -f ../local/standalone/composer.c ]; then
+        arch=$abi
+        if [ "$abi" = arm64-v8a ]; then arch=aarch64; fi
+        python3 ../native/build.py --arch "$arch" --output "$target"
+    elif [ -f "$target" ]; then
+        rm -- "$target"
+    fi
+done

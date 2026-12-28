@@ -17,7 +17,7 @@ import org.json.*;
 public final class MainActivity extends Activity {
     private static final int INK=0xff163e37, GOLD=0xffffd38d, MUTED=0xff57706a, LIGHT=0xfff9f8ef,
             PAPER=0xfffffef9, GREEN=0xff20634f;
-    private static final String[] MODES={"Studio variations","C.P.U. Bach · 3DO","C. P. E. Bach · Einfall",
+    private final String[] modes={"Studio variations","C.P.U. Bach · 3DO","C. P. E. Bach · Einfall",
             "Kirnberger · Minuet","Kirnberger · Trio","Dice waltz · attr. Mozart"};
     private ConcertService service;
     private LinearLayout root, options;
@@ -122,6 +122,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (Music.nativeComposer(this)) modes[1] = "C.P.U. Bach · Classic";
         ScrollView scroll=new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOnApplyWindowInsetsListener((v,i) -> {
@@ -250,7 +251,7 @@ public final class MainActivity extends Activity {
         status.setText(c.error);
         status.setVisibility(c.error==null?View.GONE:View.VISIBLE);
         Selection s=c.choice;
-        engine.setText(getString(R.string.composer,MODES[s.mode]));
+        engine.setText(getString(R.string.composer,modes[s.mode]));
         play.setEnabled(!c.busy);
         play.setText(c.busy?"Wait…":c.error!=null && c.length()==0?"Retry":c.playing?"Ⅱ   Pause":"▶   Play");
         slider.setEnabled(!c.busy);
@@ -269,8 +270,9 @@ public final class MainActivity extends Activity {
         } else if (c.score!=null) {
             JSONObject score=c.score;
             title.setText(score.optString("title"));
-            subtitle.setText(getString(R.string.info,label("instruments",score.optInt("inst")),
-                    score.optJSONArray("bars").length(),score.optInt("bpm")));
+            int bars=score.optJSONArray("bars").length();
+            subtitle.setText(getResources().getQuantityString(R.plurals.info,bars,
+                    label("instruments",score.optInt("inst")),bars,score.optInt("bpm")));
             tempo.setText(getString(R.string.tempo,score.optInt("bpm")));
             length.setText(clock(c.length()));
             roll.setVisibility(View.VISIBLE);
@@ -293,7 +295,7 @@ public final class MainActivity extends Activity {
         JSONArray a=Music.queue(this);
         String detail=Music.full(this)?"Ready":Music.charging(this)?"Charging queue":"Waiting for charge";
         String msg=service.prefs.getString("issue",detail);
-        queue.setText(getString(R.string.queue_info,msg,a.length(),Music.duration(a)/60000,
+        queue.setText(getResources().getQuantityString(R.plurals.queue_info,a.length(),msg,a.length(),Music.duration(a)/60000,
                 a.length()==0?"On battery this piece will repeat. Tap for details.":
                         "New piece uses saved scores on battery. Tap for details."));
     }
@@ -329,12 +331,12 @@ public final class MainActivity extends Activity {
     }
     private void engines() {
         if (!ready()) return;
-        String[] names=MODES.clone();
-        if (!Music.disc(this).exists()) names[1]+="   ·   Import…";
+        String[] names=modes.clone();
+        if (!Music.classicAvailable(this)) names[1]+="   ·   Import…";
         new AlertDialog.Builder(this).setTitle("Composer").setSingleChoiceItems(names,service.choice.mode,
             (d,i) -> {
                 d.dismiss();
-                if (i==1 && !Music.disc(this).exists()) importPrompt();
+                if (i==1 && !Music.classicAvailable(this)) importPrompt();
                 else edit(s -> { s.mode=i; s.tempo=0; });
             }).show();
     }
@@ -360,30 +362,30 @@ public final class MainActivity extends Activity {
         });
     }
     private void more() {
-        String[] items={Music.disc(this).exists()?"Remove imported 3DO music data":"Import 3DO disc…",
+        String[] items={Music.disc(this).exists()?"Remove imported 3DO music data":(Music.nativeComposer(this)?"Import original concert presets…":"Import 3DO disc…"),
                 "Battery saver settings","About Partita"};
         new AlertDialog.Builder(this).setItems(items,(d,i) -> {
             if (!ready()) return;
             if (i==0 && service.busy) { toast("Wait for the current piece to finish composing."); return; }
             if (i==0 && !Music.disc(this).exists()) importPrompt();
             else if (i==0) new AlertDialog.Builder(this).setTitle("Remove 3DO data?")
-                .setMessage("Removes the imported program, presets and playback queue. Saved seeds remain in Classics.")
+                .setMessage("Removes the imported data and playback queue. Saved seeds remain in Classics. Weighted selections may change.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Remove",(a,n) -> {
                     if (service==null || service.busy) return;
                     if (!Music.disc(this).delete()) { toast("Could not remove the import."); return; }
                     Music.reset(this);
                     Music.file(this,"current").delete();
-                    edit(s -> s.mode=0);
+                    edit(s -> { if (!Music.nativeComposer(this)) s.mode=0; });
                 }).show();
             if (i==1) queueMenu();
             if (i==2) new AlertDialog.Builder(this).setTitle("Partita")
-                .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. The 3DO engine runs the original music routines from your import. Android supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
+                .setMessage("An offline algorithmic music player by long-programming.\n\nStudio uses a reconstructed key planner with new arrangements. " + (Music.nativeComposer(this) ? "Classic uses the reconstructed C composer without a disc." : "The 3DO engine runs the original music routines from your import.") + " Android supplies the instruments.\n\nChoose a concert for weighted forms and instruments. Tap the roll to seek, or the star to save a piece.\n\nHistorical sources and project credits\ngithub.com/long-programming/cpu-bach")
                 .setPositiveButton("Done",null).show();
         }).show();
     }
     private void importPrompt() {
         new AlertDialog.Builder(this).setTitle("C.P.U. Bach · 3DO")
-            .setMessage("Select your own US disc image (MODE1/2352 BIN or ZIP). Partita keeps only the verified program and concert presets in private storage on this device. No BIOS is needed.")
+            .setMessage(Music.nativeComposer(this) ? "Classic works without a disc. To use the original concert weights, choose a US disc BIN or ZIP. Only the concert presets are kept." : "Select your own US disc image (MODE1/2352 BIN or ZIP). Partita keeps only the verified program and concert presets in private storage on this device. No BIOS is needed.")
             .setNegativeButton("Cancel",null).setPositiveButton("Choose file",(d,i) ->
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE),1)).show();
@@ -440,7 +442,7 @@ public final class MainActivity extends Activity {
         if (i>=0) { entries.remove(i); toast("Removed from Classics"); }
         else {
             entries.put(new JSONArray().put(s.array()).put(service.score.optString("title")+" · #"+s.seed+
-                    "\n"+MODES[s.mode]+" · "+label("instruments",service.score.optInt("inst"))));
+                    "\n"+modes[s.mode]+" · "+label("instruments",service.score.optInt("inst"))));
             toast("Saved to Classics");
         }
         service.prefs.edit().putString("classics",entries.toString()).apply();
@@ -453,7 +455,7 @@ public final class MainActivity extends Activity {
         for (int i=0;i<labels.length;i++) labels[i]=entries.optJSONArray(i).optString(1);
         new AlertDialog.Builder(this).setTitle("Classics").setItems(labels,(d,i) -> {
             Selection s=new Selection(entries.optJSONArray(i).optJSONArray(0));
-            if (s.mode==1 && !Music.disc(this).exists()) importPrompt();
+            if (s.mode==1 && !Music.classicAvailable(this)) importPrompt();
             else if (ready()) service.select(s);
         }).show();
     }

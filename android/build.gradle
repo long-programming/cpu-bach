@@ -10,9 +10,12 @@ android {
         applicationId 'org.longprogramming.partita'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1'
+        versionCode 2
+        versionName '0.2'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
     }
     sourceSets.main.jniLibs.srcDir('build/native')
     packaging { jniLibs { useLegacyPackaging = true } }
@@ -35,7 +38,7 @@ chaquopy {
 
 tasks.register('copyMusic', Sync) {
     from('..') {
-        include 'partita/__init__.py', 'partita/data/*', 'partita/music.py',
+        include 'partita/__init__.py', 'partita/classic.py', 'partita/data/*', 'partita/music.py',
                 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
                 'research/__init__.py', 'research/disc.py', 'research/score.py'
     }
@@ -47,7 +50,9 @@ tasks.configureEach { t ->
     }
 }
 tasks.register('buildInterpreter', Exec) {
-    inputs.files('build-native', 'src/main/c/notes.c')
+    inputs.files('build-native', 'src/main/c/notes.c', '../native/adapter.h',
+            '../native/build.py', '../research/standalone-arm.json')
+    inputs.files(fileTree('../local/standalone') { include 'composer.c' })
     outputs.dir('build/native')
     commandLine './build-native'
 }

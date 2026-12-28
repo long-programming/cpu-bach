@@ -71,7 +71,7 @@ public final class ConcertService extends Service {
         else registerReceiver(noisy,f);
         try { choice = new Selection(new JSONArray(prefs.getString("choice",choice.array().toString()))); }
         catch (JSONException ignored) {}
-        if (choice.mode==1 && !Music.disc(this).isFile()) choice.mode=0;
+        if (choice.mode==1 && !Music.classicAvailable(this)) choice.mode=0;
         load(choice,false,false,true);
     }
     private PendingIntent open() {
@@ -304,11 +304,12 @@ public final class ConcertService extends Service {
                         out.write(b,0,n);
                     }
                 }
-                Music.bridge(this).callAttr("import_disc", Music.root(this).getPath(),file.getPath());
+                Music.bridge(this).callAttr("import_disc", Music.root(this).getPath(),file.getPath(),Music.nativeComposer(this));
                 main.post(() -> {
                     if (stop.get()) return;
                     importing=busy=false;
                     Selection s=new Selection(choice.array());
+                    Music.reset(this);
                     s.mode=1;
                     select(s);
                 });
