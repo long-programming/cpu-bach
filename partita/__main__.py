@@ -163,7 +163,7 @@ class Window(QWidget):
         heading.addWidget(self.favorite)
         self.export_button = export = button('Export')
         menu = QMenu(export)
-        for kind in ('MIDI','WAV','FLAC','MP3'):
+        for kind in ('MIDI','WAV','FLAC','MP3','MP4'):
             menu.addAction(kind+'…', lambda k=kind: self.export(k))
         export.setMenu(menu)
         heading.addWidget(export)
@@ -678,7 +678,11 @@ class Window(QWidget):
             if Path(path).exists() and QMessageBox.question(self, 'Replace file?', path) != QMessageBox.StandardButton.Yes:
                 return
         try:
-            if kind=='MIDI':
+            if kind == 'MP4':
+                from .qtvideo import save
+                save(self, path, self.score, self.title.text(), INSTRUMENTS[self.patch],
+                     self.bpm.value(), self.programs, self.sound_settings)
+            elif kind=='MIDI':
                 Path(path).write_bytes(midi.encode(self.score, self.bpm.value(), self.programs))
             else:
                 audio.encode(path,kind,[self.sound()])

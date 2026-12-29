@@ -12,6 +12,7 @@ import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 import org.json.*;
 
@@ -689,16 +690,16 @@ public final class MainActivity extends Activity {
     private String exportKind, exportSound;
     private void exportMenu() {
         if (service.busy || service.midi==null) return;
-        String[] kinds={"MIDI","WAV","FLAC","MP3"};
+        String[] kinds={"MIDI","WAV","FLAC","MP3","MP4 video"};
         new AlertDialog.Builder(this).setTitle("Export piece").setItems(kinds,(dialog,i) -> {
             if (!ready() || service.busy) return;
             if (i==0) { exportMidi(); return; }
-            exportKind=kinds[i];
+            exportKind=i==4?"MP4":kinds[i];
             exportScore=service.score;
             exportSound=Music.sound(this);
             String extension=exportKind.toLowerCase(Locale.ROOT);
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .setType(i==3?"audio/mpeg":"audio/"+extension).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(i==4?"video/mp4":i==3?"audio/mpeg":"audio/"+extension).addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_TITLE,"Partita-"+service.choice.seed+"."+extension),4);
         }).show();
     }
@@ -707,6 +708,10 @@ public final class MainActivity extends Activity {
         String kind=exportKind,sound=exportSound;
         exportScore=null;
         if (score==null) { toast("Select Export again."); return; }
+        if ("MP4".equals(kind)) {
+            writeMovie(target,score.toString(),sound);
+            return;
+        }
         toast("Rendering "+kind+"…");
         new Thread(() -> {
             File tmp=null;
@@ -720,6 +725,71 @@ public final class MainActivity extends Activity {
             } catch (Exception e) { runOnUiThread(() -> toast("Could not save "+kind+".")); }
             finally { if (tmp!=null) tmp.delete(); }
         },"Partita export").start();
+    }
+    private AlertDialog movieDialog;
+    private AtomicBoolean movieCancel;
+
+    @Override protected void onDestroy() {
+        if (movieDialog!=null) {
+            movieCancel.set(true);
+            movieDialog.dismiss();
+        }
+        super.onDestroy();
+    }
+
+    private void writeMovie(android.net.Uri target,String snapshot,String sound) {
+        AtomicBoolean cancel=new AtomicBoolean();
+        movieCancel=cancel;
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setPadding(dp(22),dp(12),dp(22),dp(12));
+        progress.setIndeterminate(true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Rendering MP4 video")
+                .setView(progress).setNegativeButton("Cancel",null).create();
+        movieDialog=dialog;
+        dialog.setCancelable(false);
+        dialog.show();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Button button=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        button.setOnClickListener(v -> {
+            button.setEnabled(false);
+            cancel.set(true);
+            dialog.setTitle("Canceling export…");
+        });
+        new Thread(() -> {
+            File tmp=null;
+            String result="MP4 saved";
+            try {
+                tmp=File.createTempFile("movie-", ".mp4",getCacheDir());
+                MovieExport.write(getApplicationContext(),snapshot,tmp,sound,cancel,value ->
+                        runOnUiThread(() -> {
+                            if (cancel.get()) return;
+                            progress.setIndeterminate(false);
+                            progress.setProgress(value);
+                            dialog.setTitle("Rendering MP4 video · "+value+"%");
+                        }));
+                if (cancel.get()) throw new InterruptedIOException();
+                runOnUiThread(() -> {
+                    button.setEnabled(false);
+                    dialog.setTitle("Saving video…");
+                });
+                try (OutputStream out=getContentResolver().openOutputStream(target,"wt")) {
+                    java.nio.file.Files.copy(tmp.toPath(),out);
+                }
+            } catch (Exception e) {
+                result=cancel.get()?"Export canceled":"Could not save MP4. Check available storage and AVC/AAC support.";
+                if (!cancel.get()) android.util.Log.e("Partita","Video export failed",e);
+            } finally {
+                if (tmp!=null) tmp.delete();
+            }
+            String message=result;
+            runOnUiThread(() -> {
+                movieDialog=null;
+                if (!isDestroyed()) {
+                    dialog.dismiss();
+                    toast(message);
+                }
+            });
+        },"Partita movie").start();
     }
     private void exportMidi() {
         if (service.busy || service.midi==null) return;

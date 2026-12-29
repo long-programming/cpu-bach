@@ -41,7 +41,7 @@ tasks.register('copyMusic', Sync) {
     from('..') {
         include 'partita/__init__.py', 'partita/classic.py', 'partita/data/*', 'partita/music.py',
                 'partita/fonts/Partita-Chamber.sf2', 'partita/fonts/README.md',
-                'partita/sound.py', 'partita/bank.py', 'partita/systems.py', 'partita/counterpoint.py',
+                'partita/video.py', 'partita/sound.py', 'partita/bank.py', 'partita/systems.py', 'partita/counterpoint.py',
                 'partita/invention.py', 'partita/midi.py', 'partita/concert.py', 'partita/planner.py',
                 'research/__init__.py', 'research/disc.py', 'research/score.py',
                 'research/instruments.py', 'research/soundfont.py'

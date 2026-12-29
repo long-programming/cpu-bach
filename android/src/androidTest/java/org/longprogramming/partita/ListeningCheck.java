@@ -37,9 +37,37 @@ public final class ListeningCheck extends Instrumentation {
         }
         public void onServiceDisconnected(ComponentName name) {}
     };
-    private boolean systems;
+    private boolean systems, movie;
+    private void checkMovie(Context ctx) throws Exception {
+        Selection choice=new Selection();
+        choice.mode=7;
+        choice.seed=51949;
+        AtomicBoolean cancel=new AtomicBoolean();
+        String score=Music.render(ctx,choice,cancel).toString();
+        java.io.File out=java.io.File.createTempFile("video-", ".mp4",ctx.getCacheDir());
+        android.media.MediaExtractor media=new android.media.MediaExtractor();
+        try {
+            MovieExport.write(ctx,score,out,"{}",cancel,value -> {});
+            media.setDataSource(out.getPath());
+            boolean audio=false, video=false;
+            for (int i=0;i<media.getTrackCount();i++) {
+                android.media.MediaFormat format=media.getTrackFormat(i);
+                if (Math.abs(format.getLong("durationUs")-86333333L)>100000L)
+                    throw new Exception("Wrong track duration: "+format);
+                String mime=format.getString("mime");
+                audio|="audio/mp4a-latm".equals(mime) && format.getInteger("channel-count")==2;
+                video|="video/avc".equals(mime) && format.getInteger("width")==1080
+                        && format.getInteger("height")==1080;
+            }
+            if (!video || !audio) throw new Exception("Missing AVC or stereo AAC");
+        } finally {
+            media.release();
+            out.delete();
+        }
+    }
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        movie = args != null && "true".equals(args.getString("movie"));
         systems = args != null && "true".equals(args.getString("systems"));
         start();
     }
@@ -51,6 +79,12 @@ public final class ListeningCheck extends Instrumentation {
         int status=Activity.RESULT_CANCELED;
         try {
             if (!ctx.getPackageName().endsWith(".debug")) throw new Exception("Use the debug build");
+            if (movie) {
+                checkMovie(ctx);
+                result.putString("result","MP4 passed");
+                status=Activity.RESULT_OK;
+                return;
+            }
             if (systems) {
                 result.putString("result", SystemCheck.capture(ctx));
                 status=Activity.RESULT_OK;

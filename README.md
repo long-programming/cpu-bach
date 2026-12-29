@@ -78,6 +78,20 @@ Use **Sound and tempo** on KDE or **Sound** on Android. **Restore C.P.U. Bach Cl
 * For Classic, the US playback routine at `0x40658` converts the opening pulse to a timer period. With the [nominal 240 Hz clock](https://3dodev.com/documentation/development/opera/pf25/ppgfldr/mgsfldr/mprfldr/getaudiotime), the player rounds 14,400 divided by the period and the number of subdivisions per beat. The tempo stays constant through the selection, including both sections of Prelude & fugue. Run `.venv/bin/python -m research.verify_tempo` with the verified US disc and Classic library to compare 64 opening timers. This checks integer timing up to playback entry and the period conversion. Console timing and tempo changes during a performance remain unverified.
 * For a slower interpretation, try 85% playback speed. The range is 50–125%. Choose **Partita form defaults** for the earlier fixed tempo per form. MIDI stores the score tempo and instruments. WAV, FLAC and MP3 capture the performance with speed, tuning, mixing and acoustics applied.
 
+## Export a score video
+
+In a build from this source, choose **Export → MP4 video** on Android or **Export → MP4** on KDE. Choose a destination and keep the app open until the export finishes. Rendering runs locally. This feature requires a new Android build and is unavailable in the linked 0.4.1 APK.
+
+Every composer uses the selected performance, including its instrument, speed, tuning, mixer and acoustics. Video export applies up to 14 dB of gain while keeping sample peaks below −2 dBFS. The square 1080 × 1080 movie runs at 30 fps with H.264 video, stereo AAC and a one-second reverb tail.
+
+* For the original example, choose **Cellular automata**, seed **51949**, harpsichord and 90 BPM. Each row shows one generation of 16 cells. Gold marks the current generation. The last bar plays a closing chord.
+* In other modes, each row shows one bar. A lit cell indicates one or more note onsets in that sixteenth of the bar. The lower piano roll shows four bars with exact score timing. Sustained notes continue across page boundaries.
+* KDE needs FFmpeg with the libx264 and AAC encoders on PATH. Android uses the device's AVC surface encoder and AAC codec. Allow space for a temporary uncompressed WAV and MP4. On Android, rotating the screen may cancel the export and the document picker can leave an empty file after cancellation.
+
+Run `python3 -m unittest tests.test_video` for shared timeline checks. With PyQt6, FluidSynth and FFmpeg installed, run `QT_QPA_PLATFORM=offscreen python3 -m tests.video_export` for a local encoding check. With both debug APKs installed, run the device check with
+`adb shell am instrument -w -e movie true org.longprogramming.partita.debug.test/org.longprogramming.partita.ListeningCheck`.
+It renders seed 51949 in the app cache and checks the MP4 tracks, dimensions and durations.
+
 ## Choosing a composer
 
 Both apps show one group at a time. Choose a group in the KDE sidebar or tap the gold composer name on Android. **Bach and Studio** contains C.P.U. Bach and Studio variations. **Historical** contains Einfall, Minuet, Trio and the dice waltz. The following original systems work offline without a disc.
